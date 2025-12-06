@@ -48,6 +48,7 @@ import com.byagowi.persiancalendar.global.whatToShowOnWidgets
 import com.byagowi.persiancalendar.global.widgetTransparency
 import com.byagowi.persiancalendar.ui.settings.SettingsColor
 import com.byagowi.persiancalendar.ui.settings.SettingsMultiSelect
+import com.byagowi.persiancalendar.ui.settings.SettingsNextAthanColor
 import com.byagowi.persiancalendar.ui.settings.SettingsSlider
 import com.byagowi.persiancalendar.ui.settings.SettingsSwitch
 import com.byagowi.persiancalendar.utils.preferences
@@ -140,6 +141,9 @@ fun ColumnScope.WidgetColoringSettings() {
             isBackgroundPick = false,
             key = PREF_SELECTED_WIDGET_TEXT_COLOR
         )
+    }
+    this.AnimatedVisibility(!prefersWidgetsDynamicColors) {
+        SettingsNextAthanColor()
     }
     this.AnimatedVisibility(!prefersWidgetsDynamicColors) {
         SettingsColor(

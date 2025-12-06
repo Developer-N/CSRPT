@@ -127,7 +127,7 @@
     <string name="muharram">محرم</string>
     <string name="safar">صفر</string>
     <string name="rajab">رجب</string>
-    <string name="shaban">شعبان</string>
+    <string name="shabaan">شعبان</string>
     <string name="ramadan">رمضان</string>
     <string name="shawwal">شوال</string>
     <string name="january">اوجاق</string>
@@ -158,7 +158,6 @@
     <string name="friday_short">جو</string>
     <string name="none">هیچبری</string>
     <string name="nepali_calendar_short">نپالجە</string>
-    <string name="country_emoji">🇹🇷</string>
     <string name="season">موسم</string>
     <string name="nepal">نپال</string>
     <string name="summer">یاز</string>
@@ -179,7 +178,6 @@
     <string name="tropical">تروپیقال</string>
     <string name="calculator">حساب ماكینەسی</string>
     <string name="chinese">چین</string>
-    <string name="lock">كلیدلە</string>
     <string name="yes">أوت</string>
     <string name="save">قید ایت</string>
     <string name="vibration">تیترەشیم</string>

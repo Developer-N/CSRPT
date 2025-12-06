@@ -205,7 +205,7 @@ private fun Header() {
                 val language by language.collectAsState()
                 Text(
                     buildString {
-                        val version = numeral.format(number = "10.0.5", skipSeparators = true)
+                        val version = numeral.format(number = "10.0.6", skipSeparators = true)
                         // Don't use local numeral if version name is multi-parted (debug and nightly builds)
 //                            if ("-" in BuildConfig.VERSION_NAME) BuildConfig.VERSION_NAME
 //                            else numeral.format(BuildConfig.VERSION_NAME, skipSeparators = true)

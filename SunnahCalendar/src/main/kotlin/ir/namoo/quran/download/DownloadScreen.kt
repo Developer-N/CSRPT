@@ -1,6 +1,5 @@
 package ir.namoo.quran.download
 
-import android.widget.Toast
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -46,6 +45,7 @@ import com.byagowi.persiancalendar.ui.common.NavigationOpenNavigationRailIcon
 import com.byagowi.persiancalendar.ui.theme.appTopAppBarColors
 import com.byagowi.persiancalendar.ui.utils.materialCornerExtraLargeTop
 import ir.namoo.commons.utils.isNetworkConnected
+import ir.namoo.commons.utils.toastMessage
 import ir.namoo.quran.settings.QariSelector
 import org.koin.androidx.compose.koinViewModel
 
@@ -74,10 +74,10 @@ fun SharedTransitionScope.DownloadScreen(
     Scaffold(topBar = {
         TopAppBar(
             title = {
-            Text(text = stringResource(id = R.string.download_audios))
-        }, navigationIcon = {
+                Text(text = stringResource(id = R.string.download_audios))
+            }, navigationIcon = {
                 NavigationOpenNavigationRailIcon(animatedContentScope, openDrawer)
-        }, colors = appTopAppBarColors()
+            }, colors = appTopAppBarColors()
         )
     }) { paddingValues ->
         Surface(
@@ -136,15 +136,9 @@ fun SharedTransitionScope.DownloadScreen(
                             state = selectedStates.find { it.sura == chapter.sura }
                                 ?: QuranDownloadItemState(1),
                             onDownload = {
-                                if (isNetworkConnected(context)) viewModel.downloadFiles(
-                                    context,
-                                    chapter.sura
-                                )
-                                else Toast.makeText(
-                                    context,
-                                    context.getString(R.string.network_error_message),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                if (isNetworkConnected(context))
+                                    viewModel.downloadFiles(context, chapter.sura)
+                                else context.toastMessage(context.getString(R.string.network_error_message))
                             },
                             onDelete = { showDeleteDialog = true },
                             onCancel = { viewModel.cancelDownload(chapter.sura) })

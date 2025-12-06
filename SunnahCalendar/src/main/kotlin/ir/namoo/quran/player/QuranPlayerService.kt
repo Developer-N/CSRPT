@@ -2,7 +2,6 @@ package ir.namoo.quran.player
 
 import android.app.PendingIntent
 import android.content.Intent
-import android.os.Build
 import android.widget.Toast
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -31,9 +30,10 @@ import ir.namoo.quran.utils.getAyaFileName
 import ir.namoo.quran.utils.getQuranDirectoryInInternal
 import ir.namoo.quran.utils.getQuranDirectoryInSD
 import ir.namoo.quran.utils.playerSpeed
+import ir.namoo.quran.utils.quranVolume
+import ir.namoo.quran.utils.translateVolume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import java.io.File
@@ -47,19 +47,39 @@ class QuranPlayerService : MediaSessionService(), MediaSession.Callback, Player.
     private val quranRepository: QuranRepository by inject()
 
     private val serviceScope = CoroutineScope(Dispatchers.Main)
+    private lateinit var player: Player
 
     override fun onCreate() {
         applyAppLanguage(this)
         super.onCreate()
-        val player = ExoPlayer.Builder(this).setAudioAttributes(AudioAttributes.DEFAULT, true)
+        player = ExoPlayer.Builder(this).setAudioAttributes(AudioAttributes.DEFAULT, true)
             .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_LOCAL).build()
 
         player.addListener(this)
 
         session = MediaSession.Builder(this, player).setId("QuranPlayer").build()
         serviceScope.launch {
-            playerSpeed.collectLatest { speed ->
+            playerSpeed.collect { speed ->
                 session?.player?.setPlaybackSpeed(speed)
+            }
+        }
+        serviceScope.launch {
+            quranVolume.collect { newVolume ->
+                val currentItem = session?.player?.currentMediaItem
+                val isTranslate = currentItem?.mediaMetadata?.artist?.startsWith("تفسیر") == true
+                if (!isTranslate) {
+                    session?.player?.volume = newVolume
+                }
+            }
+        }
+
+        serviceScope.launch {
+            translateVolume.collect { newVolume ->
+                val currentItem = session?.player?.currentMediaItem
+                val isTranslate = currentItem?.mediaMetadata?.artist?.startsWith("تفسیر") == true
+                if (isTranslate) {
+                    session?.player?.volume = newVolume
+                }
             }
         }
     }
@@ -67,6 +87,12 @@ class QuranPlayerService : MediaSessionService(), MediaSession.Callback, Player.
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         super.onMediaItemTransition(mediaItem, reason)
         mediaItem?.let {
+            val isTranslate = it.mediaMetadata.artist?.startsWith("تفسیر") == true
+            player.volume = if (isTranslate) {
+                translateVolume.value
+            } else {
+                quranVolume.value
+            }
             currentSura = it.mediaMetadata.title.toString().split("|")[0].digitsOf().toInt()
             currentAya = it.mediaMetadata.title.toString().split("|")[1].digitsOf().toInt()
             session?.setSessionActivity(
@@ -83,6 +109,7 @@ class QuranPlayerService : MediaSessionService(), MediaSession.Callback, Player.
             )
         }
     }
+
 
     override fun onPlaybackStateChanged(playbackState: Int) {
         val isSuraViewOpen = appPrefsLite.getBoolean(PREF_IS_SURA_VIEW_IS_OPEN, false)

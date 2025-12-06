@@ -77,6 +77,7 @@ fun SharedTransitionScope.SettingsScreen(
                 PageTypeComponent(viewModel=viewModel, reload=reload)
                 TranslateItems(viewModel)
                 QaraatItems(viewModel)
+                VolumeBalanceSettings()
                 FontSettingItems(viewModel)
             }
         }

@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LiveHelp
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.ExpandMore
@@ -89,6 +90,7 @@ fun HelpFixAthanProblemDialog(onDismiss: () -> Unit) {
     var isPostNotificationGranted by remember { mutableStateOf(false) }
     var isIgnoringBatteryOptimizations by remember { mutableStateOf(false) }
     var showAlarmManagerDialog by remember { mutableStateOf(false) }
+    var isXiaomiDevice by remember { mutableStateOf(false) }
 
     val postNotificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -102,6 +104,11 @@ fun HelpFixAthanProblemDialog(onDismiss: () -> Unit) {
                 Lifecycle.Event.ON_CREATE -> {}
                 Lifecycle.Event.ON_START -> {}
                 Lifecycle.Event.ON_RESUME -> {
+                    // Check if device is Xiaomi
+                    isXiaomiDevice = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
+                            Build.MANUFACTURER.equals("Redmi", ignoreCase = true) ||
+                            Build.MANUFACTURER.equals("POCO", ignoreCase = true)
+
                     isPhoneStateGranted = phoneStatePermission.status.isGranted
 
                     isShowOverlayGranted = Settings.canDrawOverlays(context)
@@ -216,6 +223,26 @@ fun HelpFixAthanProblemDialog(onDismiss: () -> Unit) {
                             Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                                 data = Uri.fromParts("package", context.packageName, null)
                             })
+                    })
+
+                if (isXiaomiDevice) FixAthanItem(
+                    icon = Icons.AutoMirrored.Default.OpenInNew,
+                    title = stringResource(id = R.string.xiaomi_background_popup_permission_title),
+                    subtitle = stringResource(id = R.string.xiaomi_background_popup_permission_msg),
+                    isOk = false,
+                    onClick = {
+                        try {
+                            val intent = Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+                                putExtra("extra_pkgname", context.packageName)
+                            }
+                            context.startActivity(intent)
+                        } catch (_: Exception) {
+                            val intent =
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = "package:${context.packageName}".toUri()
+                                }
+                            context.startActivity(intent)
+                        }
                     })
 
                 OutlinedCard(modifier = Modifier.padding(4.dp), onClick = {

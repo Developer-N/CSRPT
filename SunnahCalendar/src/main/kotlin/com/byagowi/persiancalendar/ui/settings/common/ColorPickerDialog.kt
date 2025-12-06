@@ -188,6 +188,129 @@ fun ColorPickerDialog(
 }
 
 @Composable
+fun NextAthanColorPickerDialog(
+    title: String,
+    initialColor: Color,
+    persistColor: (Color) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    val color = rememberSaveable(
+        saver = Saver(save = { it.value.toArgb() }, restore = { Animatable(Color(it)) })
+    ) { Animatable(initialColor) }
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    AppDialog(
+        title = { if (!isLandscape) Text(title) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismissRequest()
+                persistColor(color.value)
+            }) { Text(stringResource(R.string.accept)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.cancel)) }
+        },
+        onDismissRequest = onDismissRequest,
+    ) {
+        var showEditor by rememberSaveable { mutableStateOf(false) }
+        val background = with(LocalDensity.current) { createCheckerBoard(4.dp.toPx()) }
+        val coroutineScope = rememberCoroutineScope()
+        ColorBox(
+            modifier = Modifier
+                .padding(vertical = if (isLandscape) 0.dp else 16.dp)
+                .align(Alignment.CenterHorizontally)
+                .shadow(if (isLandscape) 0.dp else 16.dp),
+            color = color.value,
+            size = if (isLandscape) 64.dp else 120.dp,
+            shape = MaterialTheme.shapes.large,
+            background = background,
+            outlineWidth = 2.dp,
+            onClick = { showEditor = !showEditor }
+        ) {
+            if (showEditor) CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Ltr
+            ) {
+                var transientValue by remember { mutableStateOf<String?>(null) }
+                BasicTextField(
+                    value = transientValue ?: "#%08X".format(Locale.ENGLISH, color.value.toArgb()),
+                    onValueChange = { newValue ->
+                        if (newValue.length != 9) transientValue = newValue else runCatching {
+                            val newColor = Color(newValue.toColorInt())
+                            transientValue = null
+                            coroutineScope.launch {
+                                color.animateTo(newColor, appColorAnimationSpec)
+                            }
+                        }.onFailure { transientValue = newValue }
+                    },
+                    singleLine = false,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    textStyle = TextStyle.Default.copy(
+                        textAlign = TextAlign.Center,
+                        color = animateColor(
+                            if (color.value.compositeOver(Color.White).isLight) Color.Black
+                            else Color.White
+                        ).value,
+                        fontSize = if (isLandscape) MaterialTheme.typography.labelSmall.fontSize
+                        else TextStyle.Default.fontSize
+                    ),
+                )
+            }
+        }
+        (0..2).forEach {
+            Slider(
+                value = when (it) {
+                    0 -> color.value.red
+                    1 -> color.value.green
+                    2 -> color.value.blue
+                    else -> color.value.alpha
+                },
+                onValueChange = { value ->
+                    val newColor = when (it) {
+                        0 -> color.value.copy(red = value)
+                        1 -> color.value.copy(green = value)
+                        2 -> color.value.copy(blue = value)
+                        else -> color.value.copy(alpha = value)
+                    }
+                    coroutineScope.launch { color.snapTo(newColor) }
+                },
+                colors = when (it) {
+                    0 -> Color(0xFFFF1744)
+                    1 -> Color(0xFF00C853)
+                    2 -> Color(0xFF448AFF)
+                    else -> Color(0xFFA0A0A0)
+                }.let { tint ->
+                    SliderDefaults.colors().copy(
+                        activeTrackColor = tint, thumbColor = tint,
+                        inactiveTrackColor = tint.copy(alpha = .2f),
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp)
+                    .then(if (isLandscape) Modifier.height(36.dp) else Modifier),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+            foregroundColors.forEach { entry ->
+                ColorBox(
+                    modifier = Modifier
+                        .padding(vertical = if (isLandscape) 0.dp else 16.dp, horizontal = 4.dp)
+                        .shadow(if (isLandscape) 0.dp else 4.dp),
+                    color = entry,
+                    size = if (isLandscape) 32.dp else 40.dp,
+                    shape = MaterialTheme.shapes.small,
+                    background = background,
+                    outlineWidth = 1.dp,
+                    onClick = {
+                        coroutineScope.launch { color.animateTo(entry, appColorAnimationSpec) }
+                    },
+                )
+            }
+        }
+    }
+}
+
+
+@Composable
 fun ColorBox(
     modifier: Modifier = Modifier,
     color: Color,

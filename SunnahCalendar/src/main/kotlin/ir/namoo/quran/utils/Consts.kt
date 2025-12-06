@@ -124,3 +124,6 @@ const val PREF_HIDE_TOOLBAR_ON_SCROLL = "hide_toolbar_on_scroll"
 
 const val PREF_MUSHAF_TEXT_SIZE ="pref_mushaf_text_size"
 const val DEFAULT_MUSHAF_TEXT_SIZE = 24f
+
+const val PREF_MANUAL_QURAN_VOLUME = "manual_quran_volume"
+const val PREF_MANUAL_TRANSLATE_VOLUME = "manual_translate_volume"

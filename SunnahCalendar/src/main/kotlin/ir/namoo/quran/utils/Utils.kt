@@ -45,8 +45,17 @@ var chapterException: Throwable? = null
 private val playerSpeed_ = MutableStateFlow(DEFAULT_PLAYER_SPEED)
 val playerSpeed = playerSpeed_.asStateFlow()
 
+private val quranVolume_ = MutableStateFlow(1.0f)
+val quranVolume = quranVolume_.asStateFlow()
+
+private val translateVolume_ = MutableStateFlow(1.0f)
+val translateVolume = translateVolume_.asStateFlow()
+
+
 fun initQuranUtils(context: Context) {
     val prefs = context.appPrefsLite
+    quranVolume_.value = prefs.getFloat(PREF_MANUAL_QURAN_VOLUME, 1.0f)
+    translateVolume_.value = prefs.getFloat(PREF_MANUAL_TRANSLATE_VOLUME, 1.0f)
     playerSpeed_.value = prefs.getFloat(PREF_PLAYER_SPEED, DEFAULT_PLAYER_SPEED)
     uthmanTahaFont = Typeface.createFromAsset(context.assets, "fonts/Quran_UthmanTahaN1B.ttf")
     vazirmatnFont = Typeface.createFromAsset(context.assets, "fonts/Vazirmatn.ttf")
@@ -84,6 +93,15 @@ fun initQuranUtils(context: Context) {
 fun updatePlayerSpeedGlobal(speed: Float) {
     playerSpeed_.value = speed
 }
+
+fun updateQuranVolumeGlobal(volume: Float) {
+    quranVolume_.value = volume
+}
+
+fun updateTranslateVolumeGlobal(volume: Float) {
+    translateVolume_.value = volume
+}
+
 
 fun getSelectedQuranDirectoryPath(context: Context): String {
     val inPref = context.appPrefsLite.getString(PREF_STORAGE_PATH, "-") ?: "-"

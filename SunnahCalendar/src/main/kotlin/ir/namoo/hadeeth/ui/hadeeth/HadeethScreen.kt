@@ -144,14 +144,14 @@ fun SharedTransitionScope.HadeethScreen(
                     ) {
 
                         Text(
-                            text = numeral.format(hadeeth.title),
+                            text = numeral.format(hadeeth.title, skipSeparators = true),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 18.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         Text(
-                            text = numeral.format(hadeeth.hadeeth),
+                            text = numeral.format(hadeeth.hadeeth, skipSeparators = true),
                             color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 18.sp,
                             textAlign = TextAlign.Justify
@@ -203,7 +203,7 @@ fun SharedTransitionScope.HadeethScreen(
                                 shape = MaterialTheme.shapes.medium
                             )
                             .padding(vertical = 2.dp, horizontal = 4.dp),
-                        text = numeral.format(hadeeth.explanation),
+                        text = numeral.format(hadeeth.explanation, skipSeparators = true),
                         textAlign = TextAlign.Justify,
                         fontSize = 16.sp,
                         color = MaterialTheme.colorScheme.onSurface
@@ -242,10 +242,13 @@ fun SharedTransitionScope.HadeethScreen(
                                         .padding(vertical = 4.dp),
                                 ) {
                                     Text(
-                                        text = numeral.format("${index + 1}. "), fontSize = 20.sp
+                                        text = numeral.format(
+                                            "${index + 1}. ",
+                                            skipSeparators = true
+                                        ), fontSize = 20.sp
                                     )
                                     Text(
-                                        text = numeral.format(text),
+                                        text = numeral.format(text, skipSeparators = true),
                                         textAlign = TextAlign.Justify,
                                         fontSize = 16.sp,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -315,7 +318,7 @@ fun SharedTransitionScope.HadeethScreen(
                                     shape = MaterialTheme.shapes.medium
                                 )
                                 .padding(vertical = 2.dp, horizontal = 4.dp),
-                            text = numeral.format(reference),
+                            text = numeral.format(reference, skipSeparators = true),
                             textAlign = TextAlign.Justify,
                             fontSize = 16.sp,
                             color = MaterialTheme.colorScheme.onSurface
@@ -346,7 +349,7 @@ private fun SharedTransitionScope.HadeethTopBar(
             text = numeral.format(
                 stringResource(
                     R.string.hadeeth_number, hadeethID
-                )
+                ), skipSeparators = true
             )
         )
     }, navigationIcon = {

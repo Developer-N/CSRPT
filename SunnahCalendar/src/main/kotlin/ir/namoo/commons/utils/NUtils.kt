@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package ir.namoo.commons.utils
 
 import android.annotation.SuppressLint

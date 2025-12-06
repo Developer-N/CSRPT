@@ -30,8 +30,8 @@ android {
         applicationId = "ir.namoo.religiousprayers"
         minSdk = 23
         targetSdk = 36
-        versionCode = 12400
-        versionName = "12.4.0"
+        versionCode = 12410
+        versionName = "12.4.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // It lowers the APK size and prevents crash in AboutScreen in API 21-23
         vectorDrawables.useSupportLibrary = true
@@ -91,7 +91,7 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         // Maybe we can drop the only native dependency? At least it works and doesn't lead to crash
         // jniLibs.excludes.add("lib/*/libandroidx.graphics.path.so")
-        resources.excludes += "/META-INF/INDEX.LIST"
+//        resources.excludes += "/META-INF/INDEX.LIST"
     }
 
     bundle {
@@ -105,8 +105,28 @@ android {
         targetCompatibility = javaVersion
     }
 
-    lint { disable += listOf("MissingTranslation") }
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        checkAllWarnings = true
+        checkReleaseBuilds = true
+        checkDependencies = true
+        checkTestSources = true
+        checkGeneratedSources = true
+        baseline = file("lint-baseline.xml") // To update: ./gradlew updateLintBaseline
+        disable += listOf(
+            "MissingTranslation",
+            "SelectableText",
+            "IconLocation",
+            "DuplicateStrings",
+        )
+    }
 
+    kotlin {
+        compilerOptions {
+            allWarningsAsErrors.set(true)
+        }
+    }
     applicationVariants.all {
         val variant = this
         variant.outputs.map { it as com.android.build.gradle.internal.api.BaseVariantOutputImpl }

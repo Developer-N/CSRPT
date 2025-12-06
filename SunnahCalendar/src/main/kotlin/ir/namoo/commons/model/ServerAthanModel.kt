@@ -14,3 +14,10 @@ data class ServerAthanModel(
     @SerialName("file_title")
     val fileTitle: String
 )
+
+@Serializable
+data class ServerAthanModelResponse(
+    val status: Int,
+    val data: List<ServerAthanModel>,
+    val msg: String
+)

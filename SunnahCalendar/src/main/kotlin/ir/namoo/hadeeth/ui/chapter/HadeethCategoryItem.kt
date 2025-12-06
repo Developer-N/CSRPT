@@ -56,7 +56,7 @@ fun HadeethCategoryItem(
             }
             Text(
                 modifier = Modifier.padding(8.dp),
-                text = numeral.format(hadeethsCount.toInt()),
+                text = numeral.format(hadeethsCount.toInt().toString(), skipSeparators = true),
                 fontWeight = FontWeight.SemiBold
             )
         }

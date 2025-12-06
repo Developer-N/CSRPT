@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -112,10 +113,10 @@ fun PlayerComponent(
                         ),
                         component = rememberImageComponent {
                             +ShimmerPlugin(
-                                Shimmer.Flash(
-                                    baseColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    highlightColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
+                                Shimmer.Fade(
+                                    baseColor = Color.White,
+                                    highlightColor = Color.LightGray
+                                ),
                             )
                         },
                         failure = {

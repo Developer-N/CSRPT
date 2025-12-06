@@ -350,4 +350,14 @@
     <string name="card_copied">شماره کارت کپی شد! 😃</string>
     <string name="donate_page_in_site">صفحه حمایت مالی در سایت</string>
 
+    <string name="volume_balance_settings">تنظیمات تعادل صدا</string>
+    <string name="quran_volume">صدای قرآن</string>
+    <string name="translate_volume">صدای ترجمه</string>
+
+    <string name="next_athan_text_color">رنگ نوشته اذان بعدی در ویجت</string>
+    <string name="next_athan_text_color_summary">انتخاب رنگ دلخواه برای نوشته‌ اذان بعدی در ویجت</string>
+
+    <string name="xiaomi_background_popup_permission_title">باز کردن پنجره‌های جدید و نمایش بر روی صفحه قفل (شیائومی)</string>
+    <string name="xiaomi_background_popup_permission_msg">در گوشی‌های شیائومی، برنامه نیاز دارد تا بتواند هنگام اجرا در پس‌زمینه، پنجره‌های جدید باز کند و روی صفحه قفل اعلان‌ها را نمایش دهد. این مجوزها در صفحهٔ اطلاعات برنامه، در بخش «سایر مجوزها» با عنوان «باز کردن پنجره‌های جدید هنگام اجرا در پس‌زمینه» و «نمایش بر روی صفحه قفل» قرار دارند و باید حتماً فعال باشند تا اذان‌ها و یادآورها به‌درستی نمایش داده شوند. آن‌ها را فعال کنید و از این خطا چشم پوشی کنید!</string>
+
 </resources>

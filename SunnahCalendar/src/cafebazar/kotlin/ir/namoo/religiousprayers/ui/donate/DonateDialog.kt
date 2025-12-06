@@ -69,7 +69,7 @@ fun DonateDialog(onDismiss: () -> Unit, copyCardNumber: () -> Unit) {
     var cardCopied by remember { mutableStateOf(false) }
 
     val localSecurityCheck = SecurityCheck.Enable(
-        rsaPublicKey = "MIHNMA0GCSqGSIb3DQEBAQUAA4G7ADCBtwKBrwDMdhcAmgA0aRJg3DacVasl9U+QtN2Oo4xegf3M4ceIvYh94y6KMuy/7dWXC/Jdp+bH36MHRwFYIgb1qb74cRKvkMPeUoGa1ay5biHnPHmfAGqPmrNIrk+1fu02NRL378qXMsRAgcCT2OLLUPyeOFV0r806XfTBZsrLs1Ck4Y+0gMUSXzrFO9zyuEOL3VNyuJn/DKcrBFzND3k2hnIu+Y6v+/sBNZb60O3YgR3Qe4UCAwEAAQ=="
+        rsaPublicKey = "your-key"
     )
     val paymentConfiguration = PaymentConfiguration(
         localSecurityCheck = localSecurityCheck

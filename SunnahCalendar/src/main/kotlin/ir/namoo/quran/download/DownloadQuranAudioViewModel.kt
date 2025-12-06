@@ -2,9 +2,11 @@ package ir.namoo.quran.download
 
 import android.app.DownloadManager
 import android.content.Context
+import android.util.Log
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.byagowi.persiancalendar.utils.logException
 import ir.namoo.quran.chapters.data.ChapterEntity
 import ir.namoo.quran.chapters.data.ChapterRepository
 import ir.namoo.quran.db.FileDownloadEntity
@@ -17,6 +19,7 @@ import ir.namoo.quran.utils.getQuranDirectoryInSD
 import ir.namoo.quran.utils.getSelectedQuranDirectoryPath
 import ir.namoo.quran.utils.getSuraFileName
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,16 +52,27 @@ class DownloadQuranAudioViewModel(
 
     private val _inProgressDownload = mutableStateListOf<FileDownloadEntity>()
 
+    private var progressUpdateJob: Job? = null
 
     init {
-        viewModelScope.launch {
-            runCatching {
-                while (true) {
-                    delay(1000)
-                    _inProgressDownload.forEach { inProgress ->
-                        val selectedQariId =
-                            _qariList.find { it.folderName == _selectedQari.value }?.id ?: -1
-                        if (inProgress.qariId == selectedQariId) updateProgress(inProgress.sura)
+        startProgressMonitoring()
+    }
+
+    private fun startProgressMonitoring() {
+        progressUpdateJob?.cancel()
+        progressUpdateJob = viewModelScope.launch(Dispatchers.Default) {
+            while (true) {
+                delay(1000)
+                if (_inProgressDownload.isNotEmpty()) {
+                    val selectedQariId =
+                        _qariList.find { it.folderName == _selectedQari.value }?.id ?: -1
+
+                    _inProgressDownload.toList().forEach { inProgress ->
+                        if (inProgress.qariId == selectedQariId) {
+                            withContext(Dispatchers.Main) {
+                                updateProgress(inProgress)
+                            }
+                        }
                     }
                 }
             }
@@ -108,13 +122,18 @@ class DownloadQuranAudioViewModel(
 
     fun downloadFiles(context: Context, sura: Int) {
         viewModelScope.launch {
-            _isLoading.value = true
             val qari = _qariList.find { it.folderName == _selectedQari.value } ?: return@launch
-            downloadRepository.getAllDownloads()
-                .filter { it.sura == sura && it.qariId == qari.id }.forEach {
-                    downloadRepository.delete(it.id)
-                    quranDownloader.cancelDownload(it.downloadRequest)
-                }
+            _inProgressDownload.filter { it.qariId == qari.id && it.sura == sura }.forEach { item ->
+                _inProgressDownload.remove(item)
+            }
+
+            withContext(Dispatchers.IO) {
+                downloadRepository.getAllDownloads()
+                    .filter { it.sura == sura && it.qariId == qari.id }.forEach {
+                        downloadRepository.delete(it.id)
+                        quranDownloader.cancelDownload(it.downloadRequest)
+                    }
+            }
 
             val destFile =
                 getSelectedQuranDirectoryPath(context) + File.separator + qari.folderName + File.separator + getSuraFileName(
@@ -141,13 +160,11 @@ class DownloadQuranAudioViewModel(
             downloadRepository.getAllDownloads().lastOrNull()?.let {
                 _inProgressDownload.add(it)
             }
-            _isLoading.value = false
         }
     }
 
     fun cancelDownload(sura: Int) {
         viewModelScope.launch {
-            _isLoading.value = true
             val selectedQariId = _qariList.find { it.folderName == _selectedQari.value }?.id ?: -1
             val downloadInfo = downloadRepository.getAllDownloads()
                 .find { it.sura == sura && it.qariId == selectedQariId } ?: return@launch
@@ -160,13 +177,11 @@ class DownloadQuranAudioViewModel(
             _selectedStateList[index] = _selectedStateList[index].copy(
                 isDownloading = false, progress = 0f, totalSize = 0
             )
-            _isLoading.value = false
         }
     }
 
     fun deleteFiles(context: Context, sura: Int) {
         viewModelScope.launch {
-            _isLoading.value = true
             val ayaCount = _chapters.find { it.sura == sura }?.ayaCount ?: return@launch
             val folderName = _selectedQari.value
             for (aya in 1..ayaCount) {
@@ -185,18 +200,19 @@ class DownloadQuranAudioViewModel(
             }
             val index = _selectedStateList.indexOfFirst { it.sura == sura }
             _selectedStateList[index] = _selectedStateList[index].copy(isDownloaded = false)
-            _isLoading.value = false
         }
     }
 
-    private fun updateProgress(sura: Int) {
+    private fun updateProgress(inProgress: FileDownloadEntity) {
+        Log.e("updateProgress", "updateProgress: $inProgress")
         val selectedQariId = _qariList.find { it.folderName == _selectedQari.value }?.id ?: -1
         val downloadInfo =
-            _inProgressDownload.find { it.sura == sura && it.qariId == selectedQariId } ?: return
+            _inProgressDownload.find { it.sura == inProgress.sura && it.qariId == selectedQariId }
+                ?: return
         val query = DownloadManager.Query().setFilterById(downloadInfo.downloadRequest)
         val cursor = quranDownloader.getDownloadManager()?.query(query)
         if (cursor == null) {
-            val index = _selectedStateList.indexOfFirst { it.sura == sura }
+            val index = _selectedStateList.indexOfFirst { it.sura == inProgress.sura }
             _selectedStateList[index] = _selectedStateList[index].copy(
                 isDownloaded = true,
                 isDownloading = false,
@@ -214,7 +230,7 @@ class DownloadQuranAudioViewModel(
                 val downloadedBytes = cursor.getLong(bytesDownloadedIndex)
                 val isFinished = downloadedBytes == totalBytes && totalBytes > 0
                 if (isFinished) _inProgressDownload.remove(downloadInfo)
-                val index = _selectedStateList.indexOfFirst { it.sura == sura }
+                val index = _selectedStateList.indexOfFirst { it.sura == inProgress.sura }
                 _selectedStateList[index] = if (isFinished) _selectedStateList[index].copy(
                     isDownloaded = true,
                     isDownloading = false,
@@ -233,58 +249,65 @@ class DownloadQuranAudioViewModel(
     }
 
     private fun checkFiles(context: Context, folderName: String, sura: Int) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
+
+            val chapter = _chapters.find { it.sura == sura } ?: return@launch
+            val internalZip =
+                getQuranDirectoryInInternal(context) + File.separator + folderName + File.separator +
+                        getSuraFileName(sura)
+            val externalZip =
+                getQuranDirectoryInSD(context) + File.separator + folderName + File.separator +
+                        getSuraFileName(sura)
+
             runCatching {
-                val chapter = _chapters.find { it.sura == sura } ?: return@launch
-                withContext(Dispatchers.IO) {
-                    val internalZip =
-                        getQuranDirectoryInInternal(context) + File.separator + folderName + File.separator + getSuraFileName(
-                            sura
-                        )
-                    File(internalZip).let {
-                        if (it.exists()) {
-                            ZipFile(it).extractAll(it.parent)
-                            it.delete()
-                        }
-                    }
-                    val externalZip =
-                        getQuranDirectoryInSD(context) + File.separator + folderName + File.separator + getSuraFileName(
-                            sura
-                        )
-                    File(externalZip).let {
-                        if (it.exists()) {
-                            ZipFile(it).extractAll(it.parent)
-                            it.delete()
-                        }
-                    }
-                    for (aya in 1..chapter.ayaCount) {
-                        val internalFile = File(
-                            getQuranDirectoryInInternal(context) + File.separator + folderName + File.separator + getAyaFileName(
-                                sura, aya
-                            )
-                        )
-                        val externalFile = File(
-                            getQuranDirectoryInSD(context) + File.separator + folderName + File.separator + getAyaFileName(
-                                sura, aya
-                            )
-                        )
-                        if (!internalFile.exists() && !externalFile.exists()) {
-                            withContext(Dispatchers.Default) {
-                                val index = _selectedStateList.indexOfFirst { it.sura == sura }
-                                _selectedStateList[index] = _selectedStateList[index].copy(
-                                    isChecking = false, isDownloaded = false
-                                )
-                            }
-                            return@withContext
-                        }
-                    }
-                    withContext(Dispatchers.Default) {
-                        val index = _selectedStateList.indexOfFirst { it.sura == sura }
-                        _selectedStateList[index] =
-                            _selectedStateList[index].copy(isChecking = false, isDownloaded = true)
+                File(internalZip).let {
+                    if (it.exists()) {
+                        ZipFile(it).extractAll(it.parent)
+                        it.delete()
                     }
                 }
+                File(externalZip).let {
+                    if (it.exists()) {
+                        ZipFile(it).extractAll(it.parent)
+                        it.delete()
+                    }
+                }
+                var allFilesExist = true
+
+                for (aya in 1..chapter.ayaCount) {
+                    val internalFile = File(
+                        getQuranDirectoryInInternal(context) + File.separator + folderName +
+                                File.separator + getAyaFileName(sura, aya)
+                    )
+                    val externalFile = File(
+                        getQuranDirectoryInSD(context) + File.separator + folderName +
+                                File.separator + getAyaFileName(sura, aya)
+                    )
+                    if (!internalFile.exists() && !externalFile.exists()) {
+                        allFilesExist = false
+                        break
+                    }
+                }
+                val index = _selectedStateList.indexOfFirst { it.sura == sura }
+                _selectedStateList[index] =
+                    _selectedStateList[index].copy(isChecking = false, isDownloaded = allFilesExist)
+            }.onFailure {
+                val index = _selectedStateList.indexOfFirst { it.sura == sura }
+                _selectedStateList[index] =
+                    _selectedStateList[index].copy(isChecking = false, isDownloaded = false)
+                File(internalZip).let { file ->
+                    if (file.exists()) file.delete()
+                }
+                File(externalZip).let { file ->
+                    if (file.exists()) file.delete()
+                }
+                logException(it)
             }
         }
     }//end of checkFiles
+
+    override fun onCleared() {
+        super.onCleared()
+        progressUpdateJob?.cancel()
+    }
 }

@@ -42,7 +42,7 @@ room = "2.8.4"
 multidex = "2.0.1"
 
 koin-bom = "4.1.1"
-ktor = "3.3.2"
+ktor = "3.3.3"
 logback = "3.0.0"
 landscapist-bom = "2.6.1"
 media = "1.8.0"

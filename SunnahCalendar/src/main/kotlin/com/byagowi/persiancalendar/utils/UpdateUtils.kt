@@ -50,6 +50,7 @@ import com.byagowi.persiancalendar.ADD_EVENT
 import com.byagowi.persiancalendar.AgeWidget
 import com.byagowi.persiancalendar.BuildConfig
 import com.byagowi.persiancalendar.DEFAULT_SELECTED_WIDGET_BACKGROUND_COLOR
+import com.byagowi.persiancalendar.DEFAULT_SELECTED_WIDGET_NEXT_ATHAN_TEXT_COLOR
 import com.byagowi.persiancalendar.DEFAULT_SELECTED_WIDGET_TEXT_COLOR
 import com.byagowi.persiancalendar.DEFAULT_WIDGET_TEXT_SCALE
 import com.byagowi.persiancalendar.IRAN_TIMEZONE_ID
@@ -65,6 +66,7 @@ import com.byagowi.persiancalendar.PREF_GEOCODED_CITYNAME
 import com.byagowi.persiancalendar.PREF_SELECTED_DATE_AGE_WIDGET
 import com.byagowi.persiancalendar.PREF_SELECTED_DATE_AGE_WIDGET_START
 import com.byagowi.persiancalendar.PREF_SELECTED_WIDGET_BACKGROUND_COLOR
+import com.byagowi.persiancalendar.PREF_SELECTED_WIDGET_NEXT_ATHAN_TEXT_COLOR
 import com.byagowi.persiancalendar.PREF_SELECTED_WIDGET_TEXT_COLOR
 import com.byagowi.persiancalendar.PREF_TITLE_AGE_WIDGET
 import com.byagowi.persiancalendar.PREF_WIDGET_TEXT_SCALE
@@ -171,6 +173,9 @@ private var latestJdnUpdate: Jdn? = null
 private var selectedWidgetTextColor = DEFAULT_SELECTED_WIDGET_TEXT_COLOR
 
 @ColorInt
+private var selectedWidgetNextAthanTextColor = DEFAULT_SELECTED_WIDGET_NEXT_ATHAN_TEXT_COLOR
+
+@ColorInt
 private var selectedWidgetBackgroundColor = DEFAULT_SELECTED_WIDGET_BACKGROUND_COLOR
 
 @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
@@ -256,6 +261,7 @@ fun update(context: Context, updateDate: Boolean) {
     // endregion
 
     selectedWidgetTextColor = getWidgetTextColor(preferences)
+    selectedWidgetNextAthanTextColor = getWidgetNextAthanTextColor(preferences)
     selectedWidgetBackgroundColor = getWidgetBackgroundColor(preferences)
 
     roundPixelSize = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) 16 * context.resources.dp
@@ -357,8 +363,7 @@ private fun updateLauncherIcon(date: AbstractDate, context: Context) {
     val actions = buildList {
         add(
             ComponentName(
-                context,
-                MainActivity::class.java
+                context, MainActivity::class.java
             ) to (if (!isDynamicIconEnabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             else PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
         )
@@ -446,6 +451,10 @@ private fun getWidgetBackgroundColor(
 private fun getWidgetTextColor(
     preferences: SharedPreferences, key: String = PREF_SELECTED_WIDGET_TEXT_COLOR
 ) = preferences.getString(key, null)?.toColorInt() ?: DEFAULT_SELECTED_WIDGET_TEXT_COLOR
+
+private fun getWidgetNextAthanTextColor(
+    preferences: SharedPreferences, key: String = PREF_SELECTED_WIDGET_NEXT_ATHAN_TEXT_COLOR
+) = preferences.getString(key, null)?.toColorInt() ?: DEFAULT_SELECTED_WIDGET_NEXT_ATHAN_TEXT_COLOR
 
 fun createAgeRemoteViews(
     context: Context,
@@ -625,7 +634,7 @@ private fun createMonthRemoteViews(context: Context, height: Int?, widgetId: Int
         context.readDaysDeviceEvents(
             monthStartJdn - startingWeekDay,
             (daysRowsCount * 7).days,
-            10,
+            250,
         )
     } else EventsStore.empty()
     val weekStart = weekStart.value
@@ -1108,7 +1117,11 @@ fun create1x1RemoteViews(
     widgetId: Int,
 ): RemoteViews {
     val scale = preferences.getWidgetTextScale(widgetId)
-    val remoteViews = RemoteViews(context.packageName, R.layout.widget1x1)
+    val remoteViews = RemoteViews(
+        context.packageName,
+        if (scale == DEFAULT_WIDGET_TEXT_SCALE) R.layout.widget1x1_autosize
+        else R.layout.widget1x1,
+    )
     remoteViews.setRoundBackground(R.id.widget_layout1x1_background, width, height)
     remoteViews.setDirection(R.id.widget_layout1x1, context.resources)
     remoteViews.setupForegroundTextColors(R.id.textPlaceholder1_1x1, R.id.textPlaceholder2_1x1)
@@ -1118,8 +1131,10 @@ fun create1x1RemoteViews(
     remoteViews.setTextViewText(R.id.textPlaceholder1_1x1, numeral.value.format(date.dayOfMonth))
     remoteViews.setTextViewText(R.id.textPlaceholder2_1x1, date.monthName)
     remoteViews.setOnClickPendingIntent(R.id.widget_layout1x1, context.launchAppPendingIntent())
-    remoteViews.setTextViewTextSizeDp(R.id.textPlaceholder1_1x1, 40 * scale)
-    remoteViews.setTextViewTextSizeDp(R.id.textPlaceholder2_1x1, 15 * scale)
+    if (scale != DEFAULT_WIDGET_TEXT_SCALE) {
+        remoteViews.setTextViewTextSizeDp(R.id.textPlaceholder1_1x1, 38 * scale)
+        remoteViews.setTextViewTextSizeDp(R.id.textPlaceholder2_1x1, 15 * scale)
+    }
     return remoteViews
 }
 
@@ -1366,9 +1381,9 @@ fun create4x2RemoteViews(
                     remoteViews.setAlpha(viewId, .6f)
                     remoteViews.setDynamicTextColor(viewId)
                 } else remoteViews.setTextColor(
-                    viewId, ColorUtils.setAlphaComponent(selectedWidgetTextColor, 180)
+                    viewId, ColorUtils.setAlphaComponent(selectedWidgetTextColor, 255)
                 )
-            } else remoteViews.setupForegroundTextColors(viewId)
+            } else remoteViews.setupForegroundTextColors(viewId, isNextAthan = true)
         }
 
         val difference = timeClock - clock
@@ -1382,7 +1397,6 @@ fun create4x2RemoteViews(
             )
         )
 
-        remoteViews.setImageViewResource(R.id.refresh_icon, R.drawable.ic_widget_refresh)
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             0,
@@ -1392,7 +1406,11 @@ fun create4x2RemoteViews(
         remoteViews.setOnClickPendingIntent(R.id.refresh_wrapper, pendingIntent)
 
         remoteViews.setViewVisibility(R.id.widget4x2_owghat, View.VISIBLE)
-    } else remoteViews.setViewVisibility(R.id.widget4x2_owghat, View.GONE)
+        remoteViews.setViewVisibility(R.id.textPlaceholder2_4x2, View.VISIBLE)
+    } else {
+        remoteViews.setViewVisibility(R.id.widget4x2_owghat, View.GONE)
+        remoteViews.setViewVisibility(R.id.textPlaceholder2_4x2, View.GONE)
+    }
 
     setEventsInWidget(context.resources, jdn, remoteViews, R.id.holiday_4x2, R.id.event_4x2)
 
@@ -1851,17 +1869,25 @@ private fun RemoteViews.setDynamicTextColor(
     @IdRes id: Int, @AttrRes attr: Int = android.R.attr.colorForeground
 ): Unit = setColorAttr(id, "setTextColor", attr)
 
+@JvmSynthetic
 @RequiresApi(Build.VERSION_CODES.S)
 private fun RemoteViews.setAlpha(@IdRes viewId: Int, value: Float): Unit =
     setFloat(viewId, "setAlpha", value)
 
-private fun RemoteViews.setupForegroundTextColors(@IdRes vararg ids: Int) {
+private fun RemoteViews.setupForegroundTextColors(
+    @IdRes vararg ids: Int,
+    isNextAthan: Boolean = false
+) {
     ids.forEach {
         if (prefersWidgetsDynamicColors) setDynamicTextColor(it)
-        else setTextColor(it, selectedWidgetTextColor)
+        else setTextColor(
+            it,
+            if (isNextAthan) selectedWidgetNextAthanTextColor else selectedWidgetTextColor
+        )
     }
 }
 
+@JvmSynthetic
 private fun RemoteViews.setTextViewTextOrHideIfEmpty(viewId: Int, text: CharSequence) {
     if (text.isBlank()) setViewVisibility(viewId, View.GONE)
     else {
@@ -1881,12 +1907,9 @@ fun Context.launchAppPendingIntent(
         )
     } else Intent(this, MainActivity::class.java)
     return PendingIntent.getActivity(
-        this,
-        0,
-        activityIntent.setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK.let {
+        this, 0, activityIntent.setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK.let {
             if (action != null) it or Intent.FLAG_ACTIVITY_CLEAR_TASK else it
-        }),
-        PendingIntent.FLAG_UPDATE_CURRENT or when {
+        }), PendingIntent.FLAG_UPDATE_CURRENT or when {
             isMutable -> PendingIntent.FLAG_MUTABLE
             else -> PendingIntent.FLAG_IMMUTABLE
         }
@@ -1966,9 +1989,9 @@ fun createNRemoteViews(
                 remoteViews.setAlpha(viewId, .6f)
                 remoteViews.setDynamicTextColor(viewId)
             } else remoteViews.setTextColor(
-                viewId, ColorUtils.setAlphaComponent(selectedWidgetTextColor, 180)
+                viewId, ColorUtils.setAlphaComponent(selectedWidgetTextColor, 255)
             )
-        } else remoteViews.setupForegroundTextColors(viewId)
+        } else remoteViews.setupForegroundTextColors(viewId, isNextAthan = true)
     }
     remoteViews.setOnClickPendingIntent(R.id.n_widget_layout, context.launchAppPendingIntent())
     return remoteViews

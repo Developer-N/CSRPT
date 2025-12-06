@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.byagowi.persiancalendar.ui.athan
 
 import android.content.Context
@@ -8,10 +10,13 @@ import android.telephony.TelephonyManager
 import androidx.core.content.getSystemService
 import com.byagowi.persiancalendar.utils.logException
 
+// The whole thing probably won't work on modern Android but given our notifications use
+// we don't care about this anymore.
 class PreventPhoneCallIntervention(private val onCallDetect: () -> Unit) {
     var stopListener = {}
         private set
 
+    @JvmSynthetic
     private fun onStateChange(state: Int) {
         if (state == TelephonyManager.CALL_STATE_RINGING ||
             state == TelephonyManager.CALL_STATE_OFFHOOK
@@ -39,10 +44,9 @@ class PreventPhoneCallIntervention(private val onCallDetect: () -> Unit) {
         } else startFallbackListener(telephonyManager)
     }
 
-    @Suppress("DEPRECATION")
+    @Suppress("OVERRIDE_DEPRECATION")
     private fun startFallbackListener(telephonyManager: TelephonyManager) {
         val listener = object : PhoneStateListener() {
-            @Deprecated("", ReplaceWith(""))
             override fun onCallStateChanged(state: Int, incomingNumber: String) =
                 onStateChange(state)
         }

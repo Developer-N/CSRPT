@@ -1,6 +1,5 @@
 package ir.namoo.quran.settings
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -41,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.byagowi.persiancalendar.R
+import com.byagowi.persiancalendar.global.numeral
 import com.skydoves.landscapist.ImageOptions
 import com.skydoves.landscapist.components.rememberImageComponent
 import com.skydoves.landscapist.glide.GlideImage
@@ -67,6 +68,7 @@ fun QaraatItems(viewModel: SettingViewModel = koinViewModel()) {
     val selectedPath by viewModel.selectedPath.collectAsState()
     val playNextSura by viewModel.playNextSura.collectAsState()
     val speed by viewModel.playerSpeed.collectAsState()
+    val numeral by numeral.collectAsState()
 
     val playTypeList = listOf(
         stringResource(id = R.string.arabic_translate),
@@ -83,13 +85,15 @@ fun QaraatItems(viewModel: SettingViewModel = koinViewModel()) {
             text = stringResource(id = R.string.select_qari_translate_for_play)
         )
         SelectQariAndTranslateToPlay(modifier = Modifier, viewModel)
-        MyBtnGroup(title = stringResource(id = R.string.play_type),
+        MyBtnGroup(
+            title = stringResource(id = R.string.play_type),
             items = playTypeList,
             checkedItem = playTypeList[playType - 1],
             onCheckChanged = { viewModel.updatePlayType(playTypeList.indexOf(it) + 1) })
-        MySwitchBox(modifier = Modifier
-            .padding(vertical = 8.dp, horizontal = 8.dp)
-            .fillMaxWidth(),
+        MySwitchBox(
+            modifier = Modifier
+                .padding(vertical = 8.dp, horizontal = 8.dp)
+                .fillMaxWidth(),
             checked = playNextSura,
             label = stringResource(id = R.string.play_next_sura),
             onCheckChanged = { play -> viewModel.updatePlayNextSura(play) })
@@ -103,32 +107,30 @@ fun QaraatItems(viewModel: SettingViewModel = koinViewModel()) {
                 )
                 .padding(4.dp)
         ) {
+            Text(
+                text = stringResource(id = R.string.quran_player_speed),
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp, horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = stringResource(id = R.string.quran_player_speed),
-                    fontWeight = FontWeight.SemiBold
+                Slider(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 4.dp, horizontal = 8.dp),
+                    value = speed,
+                    onValueChange = { viewModel.updatePlayerSpeed(it) },
+                    valueRange = 1f..2f,
+                    steps = 3
                 )
-                AnimatedContent(targetState = speed, label = "speed") {
-                    Text(
-                        text = "${it}x",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = numeral.format("${speed}x"))
             }
-            Slider(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp, horizontal = 8.dp),
-                value = speed,
-                onValueChange = { viewModel.updatePlayerSpeed(it) },
-                valueRange = 1f..2f,
-                steps = 3
-            )
         }
         MyBtnGroup(
             modifier = Modifier.padding(8.dp),
@@ -159,8 +161,8 @@ fun SelectQariAndTranslateToPlay(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        QariSelector(modifier = Modifier
-            .padding(4.dp, 2.dp),
+        QariSelector(
+            modifier = Modifier.padding(4.dp, 2.dp),
             title = qariList.find { it.folderName == selectedQari }?.name
                 ?: stringResource(id = R.string.select_qari),
             enable = !isQariLoading,
@@ -168,8 +170,8 @@ fun SelectQariAndTranslateToPlay(
             selected = selectedQari,
             onSelectChange = { viewModel.updateSelectedQari(it) })
 
-        QariSelector(modifier = Modifier
-            .padding(4.dp, 2.dp),
+        QariSelector(
+            modifier = Modifier.padding(4.dp, 2.dp),
             title = translateList.find { it.folderName == selectedTranslate }?.name
                 ?: stringResource(id = R.string.select_translate_to_play),
             enable = !isQariLoading,
@@ -191,8 +193,7 @@ fun QariSelector(
 
     var expanded by remember { mutableStateOf(false) }
     val rotate by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f, label = "rotate",
-        animationSpec = spring(
+        targetValue = if (expanded) 180f else 0f, label = "rotate", animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow
         )
     )
@@ -235,19 +236,20 @@ fun QariSelector(
                 contentDescription = "",
                 tint = MaterialTheme.colorScheme.primary
             )
-            else GlideImage(modifier = Modifier
-                .size(34.dp)
-                .clip(MaterialTheme.shapes.large),
+            else GlideImage(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(MaterialTheme.shapes.large),
                 imageModel = { qari.photoLink.trim() },
                 imageOptions = ImageOptions(
                     contentScale = ContentScale.Fit, alignment = Alignment.Center
                 ),
                 component = rememberImageComponent {
                     +ShimmerPlugin(
-                        Shimmer.Flash(
-                            baseColor = MaterialTheme.colorScheme.surfaceContainer,
-                            highlightColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
+                        Shimmer.Fade(
+                            baseColor = Color.White,
+                            highlightColor = Color.LightGray
+                        ),
                     )
                 },
                 failure = {
@@ -258,7 +260,8 @@ fun QariSelector(
                     )
                 })
         }
-        DropdownMenu(expanded = expanded,
+        DropdownMenu(
+            expanded = expanded,
             shape = MaterialTheme.shapes.extraLarge,
             onDismissRequest = { expanded = false }) {
             list.forEach { qari ->
@@ -273,19 +276,20 @@ fun QariSelector(
                         contentDescription = qari.name,
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    else GlideImage(modifier = Modifier
-                        .size(32.dp)
-                        .clip(MaterialTheme.shapes.large),
+                    else GlideImage(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(MaterialTheme.shapes.large),
                         imageModel = { qari.photoLink.trim() },
                         imageOptions = ImageOptions(
                             contentScale = ContentScale.Fit, alignment = Alignment.Center
                         ),
                         component = rememberImageComponent {
                             +ShimmerPlugin(
-                                shimmer = Shimmer.Flash(
-                                    baseColor = MaterialTheme.colorScheme.surface,
-                                    highlightColor = MaterialTheme.colorScheme.primary
-                                )
+                                Shimmer.Fade(
+                                    baseColor = Color.White,
+                                    highlightColor = Color.LightGray
+                                ),
                             )
                         },
                         failure = {

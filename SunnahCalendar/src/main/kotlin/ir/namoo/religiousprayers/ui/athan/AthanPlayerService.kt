@@ -7,6 +7,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.utils.applyAppLanguage
 
 class AthanPlayerService : MediaSessionService(), MediaSession.Callback, Player.Listener {
@@ -23,7 +24,8 @@ class AthanPlayerService : MediaSessionService(), MediaSession.Callback, Player.
 
         player?.let { player ->
             player.addListener(this)
-            session = MediaSession.Builder(this, player).setId("AthanPlayer").build()
+            session = MediaSession.Builder(this, player)
+                .setId("AthanPlayer-" + Jdn.today().toPersianDate().dayOfMonth).build()
         }
     }
 

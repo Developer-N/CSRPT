@@ -246,7 +246,7 @@ fun SharedTransitionScope.HadeethChapterScreen(
                                             .fillMaxWidth()
                                             .padding(4.dp),
                                         text = stringResource(R.string.hadeeth_chapters) + numeral.format(
-                                            " ($totalItems)"
+                                            " ($totalItems)", skipSeparators = true
                                         ),
                                         textAlign = TextAlign.Center,
                                         fontWeight = FontWeight.SemiBold,
@@ -279,7 +279,7 @@ fun SharedTransitionScope.HadeethChapterScreen(
                                                         shape = MaterialTheme.shapes.extraLarge
                                                     )
                                                     .padding(horizontal = 10.dp),
-                                                text = numeral.format(page),
+                                                text = numeral.format(page.toString(), skipSeparators = true),
                                                 fontWeight = if (currentPage == page) FontWeight.Bold else FontWeight.Normal,
                                                 fontSize = if (currentPage == page) 16.sp else 14.sp,
                                                 color = if (currentPage == page) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -327,7 +327,10 @@ fun SharedTransitionScope.HadeethChapterScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(4.dp),
-                                        text = numeral.format("${index + 1 + (currentPage - 1) * perPage}. ${chapter.title}"),
+                                        text = numeral.format(
+                                            "${index + 1 + (currentPage - 1) * perPage}. ${chapter.title}",
+                                            skipSeparators = true
+                                        ),
                                         textAlign = TextAlign.Justify
                                     )
                                 }

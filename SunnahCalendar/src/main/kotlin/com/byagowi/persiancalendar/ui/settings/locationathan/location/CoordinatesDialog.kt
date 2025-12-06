@@ -1,11 +1,11 @@
 package com.byagowi.persiancalendar.ui.settings.locationathan.location
 
-import android.location.Geocoder
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,19 +34,15 @@ import com.byagowi.persiancalendar.PREF_LATITUDE
 import com.byagowi.persiancalendar.PREF_LONGITUDE
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.global.coordinates
-import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.ui.common.AppDialog
 import com.byagowi.persiancalendar.ui.common.SwitchWithLabel
 import com.byagowi.persiancalendar.ui.theme.appCrossfadeSpec
 import com.byagowi.persiancalendar.utils.friendlyName
-import com.byagowi.persiancalendar.utils.logException
+import com.byagowi.persiancalendar.utils.geocode
 import com.byagowi.persiancalendar.utils.preferences
 import com.byagowi.persiancalendar.utils.saveLocation
 import io.github.persiancalendar.praytimes.Coordinates
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 @Composable
@@ -73,8 +69,7 @@ fun CoordinatesDialog(
     // and no need to save as below remember also isn't saved
     var changeCounter by remember { mutableIntStateOf(0) }
     val numeral by numeral.collectAsState()
-    fun parseDouble(value: String): Double? =
-        numeral.parseDouble(value.replace("°", ""))
+    fun parseDouble(value: String): Double? = numeral.parseDouble(value.replace("°", ""))
     AppDialog(
         title = { Text(stringResource(R.string.coordinates)) },
         neutralButton = {
@@ -166,24 +161,18 @@ fun CoordinatesDialog(
                 cityName.orEmpty(),
                 label = "summary",
                 transitionSpec = appCrossfadeSpec,
-            ) { state -> Text(state, style = MaterialTheme.typography.titleSmall) }
+            ) { state ->
+                SelectionContainer { Text(state, style = MaterialTheme.typography.titleSmall) }
+            }
         }
         val context = LocalContext.current
         LaunchedEffect(changeCounter) {
-            launch(Dispatchers.IO) {
-                runCatching {
-                    val latitude = parseDouble(state[0].value) ?: 0.0
-                    val longitude = parseDouble(state[1].value) ?: 0.0
-                    val geocoder =
-                        Geocoder(context, language.value.asSystemLocale()).getFromLocation(
-                            latitude, longitude, 20
-                        )
-                    withContext(Dispatchers.Main.immediate) {
-                        val result = geocoder?.getOrNull(0)
-                        cityName = result?.friendlyName
-                        countryCode = result?.countryCode
-                    }
-                }.onFailure(logException)
+            val latitude = parseDouble(state[0].value) ?: return@LaunchedEffect
+            val longitude = parseDouble(state[1].value) ?: return@LaunchedEffect
+            if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return@LaunchedEffect
+            geocode(context, Coordinates(latitude, longitude, .0)) {
+                cityName = it?.friendlyName
+                countryCode = it?.countryCode
             }
         }
     }

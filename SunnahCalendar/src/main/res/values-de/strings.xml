@@ -3,12 +3,12 @@
     <string name="code">de</string>
     <string name="muharram">Muharram</string>
     <string name="safar">Safar</string>
-    <string name="rabi_al_awwal">Rabi\' al-awwal</string>
-    <string name="rabi_al_thani">Rabi\' al-Thani</string>
+    <string name="rabi_alawwal">Rabi’ al-awwal</string>
+    <string name="rabi_althani">Rabi’ al-Thani</string>
     <string name="jumada_al_awwal">Jumada al-awwal</string>
     <string name="jumada_al_thani">Jumada al-Thani</string>
     <string name="rajab">Rajab</string>
-    <string name="shaban">Sha\'ban</string>
+    <string name="shabaan">Sha’ban</string>
     <string name="ramadan">Ramadan</string>
     <string name="shawwal">Shawwal</string>
     <string name="dhu_al_qidah">Dhu al-Qidah</string>
@@ -25,14 +25,12 @@
     <string name="october">Oktober</string>
     <string name="november">November</string>
     <string name="december">Dezember</string>
-    <string name="country_emoji">🇩🇪🇦🇹🇨🇭</string>
     <string name="app_name">Persischer Kalender</string>
     <string name="return_to_today">Zurück zum heutigen Tag</string>
     <string name="close">Schließen</string>
     <string name="animal_year_name_pig">Schwein</string>
     <string name="days_distance">Distanz</string>
     <string name="animal_year_name_snake">Schlange</string>
-    <string name="date_copied_clipboard">%1$s wurde in die Zwischenablage kopiert.</string>
     <string name="date_converter">Datumskonverter</string>
     <string name="converter">Konverter</string>
     <string name="animal_year_name_horse">Pferd</string>
@@ -59,7 +57,7 @@
     <string name="continue_button">Weiter</string>
     <string name="accept">OK</string>
     <string name="add">Hinzufügen</string>
-    <string name="device_does_not_support">Das Gerät unterstützt diese Aktion nicht</string>
+    <string name="not_supported_action">Das Gerät unterstützt diese Aktion nicht</string>
     <string name="calendar">Kalender</string>
     <string name="year_name">Name des Jahres</string>
     <string name="widget_mini_name">Persischer Kalender (klein)</string>
@@ -96,7 +94,7 @@
     <string name="athan_gap_summary">Wie lange vor dem Adhan soll der Alarm ausgelöst werden (in Minuten)</string>
     <string name="abdulbasit">Abdul-Basit Abdel-Samad</string>
     <string name="nothing_scheduled">Nichts geplant</string>
-    <string name="ask_for_calendar_permission">Möchten Sie Ihre persönlichen Ereignisse aus dem Kalender Ihres Geräts aktivieren?</string>
+    <string name="ask_calendar_permission">Möchten Sie Ihre persönlichen Ereignisse aus dem Kalender Ihres Geräts aktivieren?</string>
     <string name="compass_not_found">Kompasssensor nicht gefunden</string>
     <string name="set_location">Um den Standort von Sonne und Mond sowie die Qibla-Richtung zu erhalten, legen Sie den Standort in den Einstellungen fest.</string>
     <string name="east">Ost</string>
@@ -152,7 +150,7 @@
     <string name="altitude_praytime">in Meter (optional)</string>
     <string name="athan">Adhan</string>
     <string name="in_city_time">in %1$s</string>
-    <string name="gps_internet_desc">Aktivieren Sie bitte die GPS- und Internetverbindung Ihres Geräts, um Ihren Standort zu finden.\n\nDie App benötigt dies nur einmal, aber wenn Sie sich an einen neuen Standort begeben, ist der Zugriff auf GPS und Internet erneut erforderlich.</string>
+    <string name="gps_internet_description">Aktivieren Sie bitte die GPS- und Internetverbindung Ihres Geräts, um Ihren Standort zu finden.\n\nDie App benötigt dies nur einmal, aber wenn Sie sich an einen neuen Standort begeben, ist der Zugriff auf GPS und Internet erneut erforderlich.</string>
     <string name="athan_alarm">Adhan Alarm</string>
     <string name="athan_alarm_summary">Gebete zur Auslösung des Alarms für</string>
     <string name="enable_ascending_athan_volume">Das Adhanvolumen erreicht in einer Minute den Höchstwert</string>
@@ -167,11 +165,10 @@
     <string name="default_athan_summary">Zurück zum Standard Adhan</string>
     <string name="location_access">Standortzugriff</string>
     <string name="calendar_access">Kalenderzugriff</string>
-    <string name="gpl_logo">GPL Logo</string>
     <string name="version">Version %1$s</string>
     <string name="week_number">Wochennummer</string>
     <string name="week_number_summary">Wochennummer im Kalender anzeigen</string>
-    <string name="wait_for_gps">Bitte warten... Wenn nach einer Minute nichts erscheint, sollten Sie andere Optionen ausprobieren</string>
+    <string name="wait_for_gps">Bitte warten… Wenn nach einer Minute nichts erscheint, sollten Sie andere Optionen ausprobieren</string>
     <string name="moon_in_scorpio">Der Mond steht im Skorpion</string>
     <string name="sunrise_sun_view">Sonnenaufgang</string>
     <string name="midday_sun_view">Mittag</string>
@@ -189,7 +186,7 @@
     <string name="select_month">Monat auswählen</string>
     <string name="spring_equinox">Frühlings-Tagundnachtgleiche des Jahres %1$s: %2$s</string>
     <string name="day">Tag</string>
-    <string name="date_exception">Der eingegebene Tag ist nicht gültig.</string>
+    <string name="incorrect_date">Der eingegebene Tag ist nicht gültig.</string>
     <string name="midnight">Mitternacht</string>
     <string name="select_day">Tag auswählen</string>
     <string name="sunset_sun_view">Sonnenuntergang</string>
@@ -223,7 +220,7 @@
     <string name="n_till">%1$s bis zu %2$s</string>
     <string name="shift_work_days_head">Dauer</string>
     <string name="device_information">Geräteinformationen</string>
-    <string name="month_overview">Ereignisse des Monats</string>
+    <string name="month_events">Ereignisse des Monats</string>
     <string name="widget_background_color">Widget Hintergrundfarbe</string>
     <string name="select_widgets_background_color">Benutzerdefinierte Farbe für Widgethintergrund auswählen</string>
     <string name="prefer_linear_date_summary">2000/1/1 statt 1. Januar 2000 in Widget und Meldung zu verwenden</string>
@@ -351,7 +348,6 @@
     <string name="calculator">Rechner</string>
     <string name="chinese_calendar">Chinesischer Kalender</string>
     <string name="tropical">Tropisch</string>
-    <string name="lock">Sperren</string>
     <string name="full_screen">Vollbild</string>
     <string name="screensaver_settings">Bildschirmschoner Einstellungen</string>
     <string name="exit_full_screen">Vollbild beenden</string>
@@ -374,8 +370,6 @@
         <item quantity="other">%1$s Jahre</item>
     </plurals>
     <string name="sun_view">Ansicht der Sonne</string>
-    <string name="enable_new_interface">Neue Schnittstelle Aktivieren</string>
-    <string name="are_you_sure">Sind Sie sicher?</string>
     <string name="high_latitudes_angle_based">Winkelbasiert</string>
     <string name="high_latitudes_one_seventh">Ein Siebtel</string>
     <string name="none">Keine</string>

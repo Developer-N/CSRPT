@@ -111,7 +111,7 @@ class PrayTimeRepository(
             emit(DataState.Loading)
             when (val result = remoteRepository.getAthansOrAlarms(type)) {
                 is DataResult.Error -> emit(DataState.Error(result.message))
-                is DataResult.Success<*> -> emit(DataState.Success(result.data))
+                is DataResult.Success -> emit(DataState.Success(result.data))
             }
         }.onFailure {
             emit(DataState.Error("Error getAthansOrAlarms: message: ${it.message}"))

@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.media.AudioManager
 import android.net.Uri
-import android.os.PowerManager
 import androidx.annotation.RawRes
 import androidx.core.app.ActivityCompat
 import androidx.core.app.AlarmManagerCompat
@@ -59,7 +58,6 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 // https://stackoverflow.com/a/69505596
 fun Resources.getRawUri(@RawRes rawRes: Int) = "%s://%s/%s/%s".format(
@@ -104,14 +102,6 @@ fun startAthan(context: Context, prayTime: String, intendedTime: Long?) {
 private fun startAthanBody(context: Context, prayTime: String) {
     runCatching {
         debugLog("Alarms: startAthanBody for $prayTime")
-
-        runCatching {
-            @Suppress("DEPRECATION")
-            context.getSystemService<PowerManager>()?.newWakeLock(
-                PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.SCREEN_DIM_WAKE_LOCK,
-                "persiancalendar:alarm"
-            )?.acquire(30.seconds.inWholeMilliseconds)
-        }.onFailure(logException)
         val setting = AthanSettingsDB.getInstance(context.applicationContext)
             .athanSettingsDAO().getAllAthanSettings().find { prayTime.contains(it.athanKey) }
             ?: return@runCatching

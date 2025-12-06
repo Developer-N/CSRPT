@@ -334,4 +334,15 @@
     <string name="card_copied">Card Copied!</string>
     <string name="donate_page_in_site">Donate page in site.</string>
 
+    <string name="volume_balance_settings">Volume balance settings</string>
+    <string name="quran_volume">quran volume</string>
+    <string name="translate_volume">translate volume</string>
+
+    <string name="next_athan_text_color">Next athan text color</string>
+    <string name="next_athan_text_color_summary">Select next athan text color</string>
+
+    <string name="xiaomi_background_popup_permission_title">Background Pop-up Windows (Xiaomi)</string>
+    <string name="xiaomi_background_popup_permission_msg">On Xiaomi devices, the app needs permission to open new windows while running in the background. This permission is located in the application info page, under \"Other permissions\" section with the title \"Display pop-up windows while running in the background\" and must be enabled for Athan and reminders to work properly.</string>
+
+
 </resources>

@@ -18,6 +18,7 @@ class HadeethRepository(
             if (localData.isEmpty()) {
                 when (val result = onlineRepository.getLanguages()) {
                     is DataResult.Success -> {
+                        @Suppress("UNCHECKED_CAST")
                         result.data as List<Language>
                         localRepository.deleteAllLanguages()
                         localRepository.insertLanguages(result.data.toLanguageEntities())
@@ -29,6 +30,7 @@ class HadeethRepository(
             } else emit(DataState.Success(localData))
 
         }.onFailure {
+            Log.e("HadeethRepository", "Error getLanguages: ${it.message}",it)
             emit(DataState.Error(it.message ?: "Unknown error!"))
         }
     }.flowOn(Dispatchers.IO)
@@ -40,9 +42,12 @@ class HadeethRepository(
             if (localData.isEmpty()) {
                 when (val result = onlineRepository.getCategories(language)) {
                     is DataResult.Success -> {
+                        @Suppress("UNCHECKED_CAST")
                         result.data as List<Category>
                         localRepository.deleteAllCategories(language)
-                        localRepository.insertCategories(result.data.toCategoryEntities(language))
+                        localRepository.insertCategories(
+                            result.data.toCategoryEntities(language)
+                        )
                         emit(DataState.Success(localRepository.getCategories(language)))
                     }
 
@@ -98,7 +103,7 @@ class HadeethRepository(
 
     suspend fun getSettings() = localRepository.getSettings()
 
-    suspend fun clearCachedData(){
+    suspend fun clearCachedData() {
         localRepository.deleteAllCategories()
         localRepository.deleteAllLanguages()
     }

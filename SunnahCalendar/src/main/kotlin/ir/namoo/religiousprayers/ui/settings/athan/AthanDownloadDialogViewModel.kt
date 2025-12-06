@@ -10,7 +10,7 @@ import ir.namoo.commons.downloader.DownloadResult
 import ir.namoo.commons.downloader.downloadFile
 import ir.namoo.commons.model.Athan
 import ir.namoo.commons.model.AthanDB
-import ir.namoo.commons.model.ServerAthanModel
+import ir.namoo.commons.model.ServerAthanModelResponse
 import ir.namoo.commons.repository.DataState
 import ir.namoo.commons.repository.PrayTimeRepository
 import ir.namoo.commons.utils.getAthansDirectoryPath
@@ -43,7 +43,8 @@ class AthanDownloadDialogViewModel(
                     }
 
                     is DataState.Success -> {
-                        val athans = state.data as List<ServerAthanModel>
+                        state.data as ServerAthanModelResponse
+                        val athans = state.data.data
                         _athansState.addAll(athans.map { athan ->
                             AthanState(
                                 id = athan.id,

@@ -1,5 +1,6 @@
 package com.byagowi.persiancalendar.ui.settings
 
+import android.annotation.SuppressLint
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -67,13 +68,16 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.core.graphics.toColorInt
 import com.byagowi.persiancalendar.DEFAULT_SELECTED_WIDGET_BACKGROUND_COLOR
+import com.byagowi.persiancalendar.DEFAULT_SELECTED_WIDGET_NEXT_ATHAN_TEXT_COLOR
 import com.byagowi.persiancalendar.DEFAULT_SELECTED_WIDGET_TEXT_COLOR
+import com.byagowi.persiancalendar.PREF_SELECTED_WIDGET_NEXT_ATHAN_TEXT_COLOR
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.global.spacedComma
 import com.byagowi.persiancalendar.ui.common.AppDialog
 import com.byagowi.persiancalendar.ui.settings.common.ColorBox
 import com.byagowi.persiancalendar.ui.settings.common.ColorPickerDialog
+import com.byagowi.persiancalendar.ui.settings.common.NextAthanColorPickerDialog
 import com.byagowi.persiancalendar.ui.theme.animateColor
 import com.byagowi.persiancalendar.ui.theme.appCrossfadeSpec
 import com.byagowi.persiancalendar.ui.theme.appSliderColor
@@ -109,6 +113,7 @@ fun LazyListScope.settingsSection(
     item { Column { content() } }
 }
 
+@SuppressLint("ComposableLambdaParameterNaming")
 @Composable
 fun SettingsSectionLayout(@StringRes title: Int, subtitle: @Composable () -> String? = { null }) {
     Column(
@@ -211,6 +216,45 @@ fun SettingsColor(
                 Locale.ENGLISH, 0xFFFFFFFF and color.toArgb().toLong()
             ) else "#%06X".format(Locale.ENGLISH, 0xFFFFFF and color.toArgb())
             context.preferences.edit { putString(key, colorResult) }
+        },
+    ) { showDialog = false }
+}
+
+@Composable
+fun SettingsNextAthanColor() {
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    var persistedColor by remember {
+        val initialColor = Color(
+            context.preferences.getString(PREF_SELECTED_WIDGET_NEXT_ATHAN_TEXT_COLOR, null)
+                ?.toColorInt()
+                ?: DEFAULT_SELECTED_WIDGET_NEXT_ATHAN_TEXT_COLOR
+        )
+        mutableStateOf(initialColor)
+    }
+    SettingsLayout(
+        title = stringResource(R.string.next_athan_text_color),
+        summary = stringResource(R.string.next_athan_text_color_summary),
+        modifier = Modifier
+            .clickable { showDialog = true }
+            .semantics(mergeDescendants = true) { this.hideFromAccessibility() }
+            .clearAndSetSemantics {},
+    ) {
+        ColorBox(
+            color = animateColor(persistedColor).value,
+            size = widgetSize.dp,
+            shape = MaterialTheme.shapes.large,
+            outlineColor = MaterialTheme.colorScheme.outline,
+            outlineWidth = 2.dp,
+        )
+    }
+    if (showDialog) NextAthanColorPickerDialog(
+        title = stringResource(R.string.next_athan_text_color),
+        initialColor = persistedColor,
+        persistColor = { color ->
+            persistedColor = color
+            val colorResult ="#%06X".format(Locale.ENGLISH, 0xFFFFFF and color.toArgb())
+            context.preferences.edit { putString(PREF_SELECTED_WIDGET_NEXT_ATHAN_TEXT_COLOR, colorResult) }
         },
     ) { showDialog = false }
 }
@@ -330,6 +374,7 @@ fun SettingsMultiSelect(
     }
 }
 
+@SuppressLint("ComposableLambdaParameterNaming,ComposableLambdaParameterPosition")
 @Composable
 fun SettingsSwitch(
     key: String,

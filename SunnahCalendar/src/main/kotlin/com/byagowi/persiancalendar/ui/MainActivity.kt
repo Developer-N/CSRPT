@@ -247,36 +247,30 @@ class MainActivity : BaseActivity() {
                             }
                         }
                     )
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        prayTimeRepository.sendEvent("Open Donate Dialog").collectLatest { state ->
-                            when (state) {
-                                is DataState.Error -> {}
-                                DataState.Loading -> {}
-                                is DataState.Success<*> -> {}
-                            }
-                        }
-                    }
+                    sendEvent()
                 }
                 //Show Donate Dialog every 2 month
-                lifecycleScope.launch(Dispatchers.IO) {
-                    delay(10000)
-                    val calendar = Calendar.getInstance()
-                    val lastShowDay = appPrefsLite.getInt(
-                        PREF_LAST_SHOW_DONATE_DIALOG,
-                        calendar[Calendar.DAY_OF_YEAR] - 60
-                    )
-                    val pInfo: PackageInfo =
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            packageManager.getPackageInfo(
-                                packageName, PackageManager.PackageInfoFlags.of(0)
-                            )
-                        } else {
-                            packageManager.getPackageInfo(packageName, 0)
+                LaunchedEffect(key1 = Unit) {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        delay(10000)
+                        val calendar = Calendar.getInstance()
+                        val lastShowDay = appPrefsLite.getInt(
+                            PREF_LAST_SHOW_DONATE_DIALOG,
+                            calendar[Calendar.DAY_OF_YEAR] - 60
+                        )
+                        val pInfo: PackageInfo =
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                packageManager.getPackageInfo(
+                                    packageName, PackageManager.PackageInfoFlags.of(0)
+                                )
+                            } else {
+                                packageManager.getPackageInfo(packageName, 0)
+                            }
+                        val lastUpdateDay =
+                            Date(pInfo.lastUpdateTime).toGregorianCalendar()[Calendar.DAY_OF_YEAR]
+                        if (calendar[Calendar.DAY_OF_YEAR] - lastShowDay >= 60 && calendar[Calendar.DAY_OF_YEAR] - lastUpdateDay > 1) {
+                            showDonateDialog = true
                         }
-                    val lastUpdateDay =
-                        Date(pInfo.lastUpdateTime).toGregorianCalendar()[Calendar.DAY_OF_YEAR]
-                    if (calendar[Calendar.DAY_OF_YEAR] - lastShowDay >= 60 && calendar[Calendar.DAY_OF_YEAR] - lastUpdateDay > 1) {
-                        showDonateDialog = true
                     }
                 }
             }
@@ -339,6 +333,18 @@ class MainActivity : BaseActivity() {
         super.onResume()
         update(applicationContext, false)
         ++resumeToken_.value
+    }
+
+    private fun sendEvent() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            prayTimeRepository.sendEvent("Open Donate Dialog").collectLatest { state ->
+                when (state) {
+                    is DataState.Error -> {}
+                    DataState.Loading -> {}
+                    is DataState.Success<*> -> {}
+                }
+            }
+        }
     }
 }
 

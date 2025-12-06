@@ -34,6 +34,8 @@ import ir.namoo.quran.utils.PREF_FARSI_FULL_TRANSLATE
 import ir.namoo.quran.utils.PREF_HIDE_TOOLBAR_ON_SCROLL
 import ir.namoo.quran.utils.PREF_KURDISH_FONT
 import ir.namoo.quran.utils.PREF_KURDISH_FONT_SIZE
+import ir.namoo.quran.utils.PREF_MANUAL_QURAN_VOLUME
+import ir.namoo.quran.utils.PREF_MANUAL_TRANSLATE_VOLUME
 import ir.namoo.quran.utils.PREF_PAGE_TYPE
 import ir.namoo.quran.utils.PREF_PLAYER_SPEED
 import ir.namoo.quran.utils.PREF_PLAY_NEXT_SURA
@@ -44,6 +46,8 @@ import ir.namoo.quran.utils.PREF_SELECTED_QARI
 import ir.namoo.quran.utils.PREF_STORAGE_PATH
 import ir.namoo.quran.utils.PREF_TRANSLATE_TO_PLAY
 import ir.namoo.quran.utils.getRootDirs
+import ir.namoo.quran.utils.quranVolume
+import ir.namoo.quran.utils.translateVolume
 import ir.namoo.quran.utils.updatePlayerSpeedGlobal
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -382,6 +386,15 @@ class SettingViewModel(
             prefs.edit { putBoolean(PREF_HIDE_TOOLBAR_ON_SCROLL, hide) }
             _hideToolbarOnScroll.value = hide
         }
+    }
+    //##################################################################
+
+    override fun onCleared() {
+        prefs.edit {
+            putFloat(PREF_MANUAL_QURAN_VOLUME, quranVolume.value)
+            putFloat(PREF_MANUAL_TRANSLATE_VOLUME, translateVolume.value)
+        }
+        super.onCleared()
     }
 
 }//end of class SettingViewModel

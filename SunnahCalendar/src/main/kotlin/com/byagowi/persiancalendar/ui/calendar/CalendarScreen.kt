@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.CalendarContract
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -203,6 +202,7 @@ import com.byagowi.persiancalendar.utils.monthFormatForSecondaryCalendar
 import com.byagowi.persiancalendar.utils.monthName
 import com.byagowi.persiancalendar.utils.otherCalendarFormat
 import com.byagowi.persiancalendar.utils.preferences
+import com.byagowi.persiancalendar.utils.showUnsupportedActionToast
 import com.byagowi.persiancalendar.utils.supportedYearOfIranCalendar
 import com.byagowi.persiancalendar.utils.update
 import ir.namoo.commons.utils.openUrlInCustomTab
@@ -838,7 +838,7 @@ private fun Search(viewModel: CalendarViewModel) {
                     state = lazyListState,
                     contentPadding = WindowInsets.safeDrawing.only(
                         sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-                    ).asPaddingValues()
+                    ).asPaddingValues(),
                 ) {
                     items(items) {
                         Box(
@@ -882,7 +882,6 @@ private fun SharedTransitionScope.Toolbar(
     today: Jdn,
     hasToolbarHeight: Boolean,
 ) {
-    val context = LocalContext.current
     val activity = LocalActivity.current
 
     val selectedMonthOffset by viewModel.selectedMonthOffset.collectAsState()
@@ -972,10 +971,9 @@ private fun SharedTransitionScope.Toolbar(
                 if (isYearView && yearViewCalendar != null) AppScreenModesDropDown(
                     yearViewCalendar,
                     onValueChange = viewModel::changeYearViewCalendar,
-                    label = { stringResource(it.title) },
                     values = enabledCalendars.takeIf { it.size > 1 } ?: language.defaultCalendars,
                     small = subtitle.isNotEmpty(),
-                ) else Crossfade(title, label = "title") { title ->
+                ) { stringResource(it.title) } else Crossfade(title, label = "title") { title ->
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleLarge,
@@ -1338,8 +1336,7 @@ fun addEvent(
                             withDismissAction = true,
                         ) == SnackbarResult.ActionPerformed
                     ) context.bringMarketPage("com.google.android.calendar")
-                } else Toast.makeText(context, R.string.device_does_not_support, Toast.LENGTH_SHORT)
-                    .show()
+                } else showUnsupportedActionToast(context)
             }
             addEventData = null
         }

@@ -13,7 +13,6 @@ import android.os.BatteryManager
 import android.os.Build
 import android.view.InputDevice
 import android.view.RoundedCorner
-import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -25,13 +24,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -79,6 +76,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.getSystemService
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.ui.common.AppIconButton
@@ -90,6 +88,7 @@ import com.byagowi.persiancalendar.ui.theme.appTopAppBarColors
 import com.byagowi.persiancalendar.ui.utils.openHtmlInBrowser
 import com.byagowi.persiancalendar.ui.utils.shareTextFile
 import com.byagowi.persiancalendar.utils.logException
+import com.byagowi.persiancalendar.utils.showUnsupportedActionToast
 import kotlinx.html.body
 import kotlinx.html.h1
 import kotlinx.html.head
@@ -143,11 +142,7 @@ fun SharedTransitionScope.DeviceInformationScreen(
                                 "com.android.systemui", "com.android.systemui.egg.MLandActivity"
                             ).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
-                    }.onFailure(logException).onFailure {
-                        Toast.makeText(
-                            context, R.string.device_does_not_support, Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    }.onFailure(logException).onFailure { showUnsupportedActionToast(context) }
                 }
             },
         )
@@ -157,9 +152,9 @@ fun SharedTransitionScope.DeviceInformationScreen(
                     val listState = rememberLazyListState()
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.windowInsetsPadding(
-                            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
-                        ),
+                        contentPadding = WindowInsets.safeDrawing.only(
+                            sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+                        ).asPaddingValues(),
                     ) {
                         item {
                             Box(
@@ -192,7 +187,6 @@ fun SharedTransitionScope.DeviceInformationScreen(
                                 }
                             }
                         }
-                        item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.systemBars)) }
                     }
                     ScrollShadow(listState)
                 }
@@ -365,10 +359,8 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
             )
         },
         "%.1fHz".format(
-            Locale.ENGLISH, when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> activity.display?.refreshRate
-                else -> @Suppress("DEPRECATION") activity.windowManager?.defaultDisplay?.refreshRate
-            } ?: 0f
+            Locale.ENGLISH,
+            ActivityCompat.getDisplayOrDefault(activity).refreshRate,
         ),
     ),
     Item("DPI", activity.resources?.displayMetrics?.densityDpi?.toString()),
@@ -467,7 +459,7 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
                     |Installer Package Name: ${
                         @Suppress("DEPRECATION") activity.packageManager?.getInstallerPackageName(
                             activity.packageName
-                        )?.toString().orEmpty()
+                        ).orEmpty()
                     }
                     """.trimMargin("|").trim()
                 }

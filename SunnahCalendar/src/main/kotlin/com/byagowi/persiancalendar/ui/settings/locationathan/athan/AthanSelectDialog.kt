@@ -45,6 +45,7 @@ import com.byagowi.persiancalendar.utils.debugAssertNotNull
 import com.byagowi.persiancalendar.utils.getRawUri
 import com.byagowi.persiancalendar.utils.logException
 import com.byagowi.persiancalendar.utils.preferences
+import com.byagowi.persiancalendar.utils.showUnsupportedActionToast
 import java.io.File
 
 @Composable
@@ -118,14 +119,11 @@ fun AthanSelectDialog(onDismissRequest: () -> Unit) {
                 R.string.theme_default to {
                     runCatching {
                         deviceRingtone.launch(Unit)
-                    }.onFailure(logException).onFailure { onDismissRequest() }
+                    }.onFailure(logException).onFailure {
+                        showUnsupportedActionToast(context)
+                    }.onFailure { onDismissRequest() }
                 },
                 R.string.more to {
-                    if (language.isPersianOrDari) Toast.makeText(
-                        context,
-                        "پرونده‌ای صوتی، برای نمونه «mp3»، انتخاب کنید",
-                        Toast.LENGTH_LONG
-                    ).show()
                     runCatching {
                         soundFilePicker.launch(
                             arrayOf(
@@ -139,7 +137,14 @@ fun AthanSelectDialog(onDismissRequest: () -> Unit) {
                                 "audio/x-wav", // wav
                             )
                         )
-                    }.onFailure(logException).onFailure { onDismissRequest() }
+                        if (language.isPersianOrDari) Toast.makeText(
+                            context,
+                            "پرونده‌ای صوتی، برای نمونه «mp3»، انتخاب کنید",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }.onFailure(logException).onFailure {
+                        showUnsupportedActionToast(context)
+                    }.onFailure { onDismissRequest() }
                 },
             )
         }.forEach { (stringId, callback) ->

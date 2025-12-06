@@ -72,7 +72,10 @@ import com.byagowi.persiancalendar.ui.utils.AppBlendAlpha
 import com.byagowi.persiancalendar.ui.utils.SettingsHorizontalPaddingItem
 import com.byagowi.persiancalendar.ui.utils.SettingsItemHeight
 import com.byagowi.persiancalendar.ui.utils.getFileName
+import com.byagowi.persiancalendar.utils.debugAssertNotNull
+import com.byagowi.persiancalendar.utils.logException
 import com.byagowi.persiancalendar.utils.preferences
+import com.byagowi.persiancalendar.utils.showUnsupportedActionToast
 import java.io.File
 import kotlin.random.Random
 
@@ -91,7 +94,7 @@ fun ThemeDialog(onDismissRequest: () -> Unit) {
     val anyThemeHasGradient = themesToCheck.any { it.hasGradient }
     val anyThemeIsDynamicColors = themesToCheck.any { it.isDynamicColors }
     AppDialog(
-        title = { Text(stringResource(R.string.select_skin)) },
+        title = { Text(stringResource(R.string.skin)) },
         onDismissRequest = onDismissRequest,
         dismissButton = {
             TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.accept)) }
@@ -241,24 +244,28 @@ private fun ColumnScope.FontPicker(
         Column(Modifier.padding(start = 24.dp)) {
             Row {
                 Button(onClick = {
-                    if (language.isPersianOrDari) Toast.makeText(
-                        context, "پرونده‌ای در قالب ttf یا otf انتخاب کنید", Toast.LENGTH_LONG
-                    ).show()
-                    fontPicker.launch(
-                        listOf(
-                            "font/ttf",
-                            "font/otf",
-                            "font/sfnt",
-                            "font/collection",
-                            "font/truetype",
-                            "font/opentype",
-                            "application/x-font-ttf",
-                            "application/x-font-otf",
-                        ).let {
-                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) it + "application/octet-stream"
-                            else it
-                        }.toTypedArray()
-                    )
+                    runCatching {
+                        fontPicker.launch(
+                            listOf(
+                                "font/ttf",
+                                "font/otf",
+                                "font/sfnt",
+                                "font/collection",
+                                "font/truetype",
+                                "font/opentype",
+                                "application/x-font-ttf",
+                                "application/x-font-otf",
+                            ).let {
+                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) it + "application/octet-stream"
+                                else it
+                            }.toTypedArray()
+                        )
+                        if (language.isPersianOrDari) Toast.makeText(
+                            context, "پرونده‌ای در قالب ttf یا otf انتخاب کنید", Toast.LENGTH_LONG
+                        ).show()
+                    }.onFailure(logException).onFailure {
+                        showUnsupportedActionToast(context)
+                    }.getOrNull().debugAssertNotNull
                 }) { Text(stringResource(R.string.select_font)) }
                 this.AnimatedVisibility(
                     customFontToken != null,
@@ -297,7 +304,11 @@ private fun ColumnScope.ImagePicker(showMore: Boolean) {
             Row {
                 FilledIconButton(onClick = {
                     val mediaType = ActivityResultContracts.PickVisualMedia.ImageOnly
-                    imagePicker.launch(PickVisualMediaRequest(mediaType))
+                    runCatching {
+                        imagePicker.launch(PickVisualMediaRequest(mediaType))
+                    }.onFailure(logException).onFailure {
+                        showUnsupportedActionToast(context)
+                    }.getOrNull().debugAssertNotNull
                 }) { Icon(Icons.Default.Image, null) }
                 this.AnimatedVisibility(
                     customImageName != null,

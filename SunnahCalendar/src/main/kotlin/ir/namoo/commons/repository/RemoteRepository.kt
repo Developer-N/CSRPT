@@ -15,7 +15,7 @@ import ir.namoo.commons.model.CityModel
 import ir.namoo.commons.model.CountryModel
 import ir.namoo.commons.model.PrayTimesResponse
 import ir.namoo.commons.model.ProvinceModel
-import ir.namoo.commons.model.ServerAthanModel
+import ir.namoo.commons.model.ServerAthanModelResponse
 import ir.namoo.commons.model.ServerResponseModel
 import ir.namoo.commons.model.UpdateModel
 
@@ -88,7 +88,7 @@ class RemoteRepository(private val httpClient: HttpClient) {
             val result =
                 httpClient.get(if (type == 1) "$BASE_API_URL/app/athans" else "$BASE_API_URL/app/alarms")
             return when (result.status) {
-                HttpStatusCode.OK -> DataResult.Success(result.body<ServerResponseModel<List<ServerAthanModel>>>().data)
+                HttpStatusCode.OK -> DataResult.Success(result.body<ServerAthanModelResponse>())
                 else -> DataResult.Error("Error getAthansOrAlarms")
             }
         }.onFailure { return DataResult.Error("Error getAthansOrAlarms, message: ${it.message}") }

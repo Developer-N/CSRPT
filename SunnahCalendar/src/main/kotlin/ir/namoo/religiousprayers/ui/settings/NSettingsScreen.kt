@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.byagowi.persiancalendar.DEFAULT_PRAY_TIME_METHOD
 import com.byagowi.persiancalendar.PREF_ASR_HANAFI_JURISTIC
 import com.byagowi.persiancalendar.PREF_GEOCODED_CITYNAME
 import com.byagowi.persiancalendar.PREF_LATITUDE
@@ -33,6 +32,7 @@ import com.byagowi.persiancalendar.PREF_LONGITUDE
 import com.byagowi.persiancalendar.PREF_PRAY_TIME_METHOD
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.global.asrMethod
+import com.byagowi.persiancalendar.global.calculationMethod
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.ui.settings.SettingsClickable
 import com.byagowi.persiancalendar.ui.settings.SettingsSingleSelect
@@ -93,7 +93,7 @@ fun ColumnScope.NAthanSettings(
     val prefs = context.preferences
     val coroutineScope = rememberCoroutineScope()
     val allAthansSetting = athanSettings.athanSettingsDAO().getAllAthanSettings()
-
+    val calculationMethod by calculationMethod.collectAsState()
     run {
         var showHelpDialog by remember { mutableStateOf(false) }
         ElevatedButton(
@@ -156,10 +156,10 @@ fun ColumnScope.NAthanSettings(
             isChecked
         })
     SettingsSingleSelect(
-        PREF_PRAY_TIME_METHOD,
-        CalculationMethod.entries.map { stringResource(it.titleStringId) },
-        CalculationMethod.entries.map { it.name },
-        DEFAULT_PRAY_TIME_METHOD,
+        key = PREF_PRAY_TIME_METHOD,
+        entries = CalculationMethod.entries.map { stringResource(it.titleStringId) },
+        entryValues = CalculationMethod.entries.map { it.name },
+        persistedValue = calculationMethod.name,
         dialogTitleResId = R.string.pray_methods_calculation,
         title = stringResource(R.string.pray_methods)
     )
