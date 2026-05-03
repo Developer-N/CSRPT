@@ -1,6 +1,9 @@
 package ir.namoo.hadeeth.ui.chapter
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.namoo.commons.repository.DataState
@@ -8,21 +11,19 @@ import ir.namoo.hadeeth.repository.CategoryEntity
 import ir.namoo.hadeeth.repository.HadeethList
 import ir.namoo.hadeeth.repository.HadeethRepository
 import ir.namoo.hadeeth.repository.LanguageEntity
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 class HadeethChapterViewModel(private val hadeethRepository: HadeethRepository) : ViewModel() {
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading = _isLoading.asStateFlow()
+    private val _isLoading = mutableStateOf(false)
+    val isLoading by _isLoading
 
     private val _languages = mutableStateListOf<LanguageEntity>()
     val languages = _languages
 
-    private val _selectedLanguage = MutableStateFlow("fa")
-    val selectedLanguage = _selectedLanguage.asStateFlow()
+    private val _selectedLanguage = mutableStateOf("fa")
+    val selectedLanguage by _selectedLanguage
 
     private val _categories = mutableStateListOf<CategoryEntity>()
     val categories = _categories
@@ -30,29 +31,29 @@ class HadeethChapterViewModel(private val hadeethRepository: HadeethRepository) 
     private val _selectedParent = mutableStateListOf<String>()
     val selectedParent = _selectedParent
 
-    private val _chapters = MutableStateFlow<HadeethList?>(null)
-    val chapters = _chapters.asStateFlow()
+    private val _chapters = mutableStateOf<HadeethList?>(null)
+    val chapters by _chapters
 
-    private val _currentPage = MutableStateFlow(1)
-    val currentPage = _currentPage.asStateFlow()
+    private val _currentPage = mutableIntStateOf(1)
+    val currentPage by _currentPage
 
-    private val _perPage = MutableStateFlow(20)
-    val perPage = _perPage.asStateFlow()
+    private val _perPage = mutableIntStateOf(20)
+    val perPage by _perPage
 
-    private val _lastPage = MutableStateFlow(1)
-    val lastPage = _lastPage.asStateFlow()
+    private val _lastPage = mutableIntStateOf(1)
+    val lastPage by _lastPage
 
-    private val _totalItems = MutableStateFlow(0)
-    val totalItems = _totalItems.asStateFlow()
+    private val _totalItems = mutableIntStateOf(0)
+    val totalItems by _totalItems
 
-    private val _route = MutableStateFlow("")
-    val route = _route.asStateFlow()
+    private val _route = mutableStateOf("")
+    val route by _route
 
-    private val _isChapterLoading = MutableStateFlow(false)
-    val isChapterLoading = _isChapterLoading.asStateFlow()
+    private val _isChapterLoading = mutableStateOf(false)
+    val isChapterLoading by _isChapterLoading
 
-    private val _showRetry = MutableStateFlow(false)
-    val showRetry = _showRetry.asStateFlow()
+    private val _showRetry = mutableStateOf(false)
+    val showRetry by _showRetry
 
     fun loadData() {
         viewModelScope.launch {
@@ -129,10 +130,10 @@ class HadeethChapterViewModel(private val hadeethRepository: HadeethRepository) 
 
     private fun updateRoute() {
         _route.value = ""
-        _perPage.value = 20
-        _currentPage.value = 1
-        _lastPage.value = 1
-        _totalItems.value = 0
+        _perPage.intValue = 20
+        _currentPage.intValue = 1
+        _lastPage.intValue = 1
+        _totalItems.intValue = 0
         selectedParent.forEach { parent ->
             _route.value += " / ${categories.find { it.categoryID == parent }?.title ?: "-"}"
         }
@@ -140,8 +141,8 @@ class HadeethChapterViewModel(private val hadeethRepository: HadeethRepository) 
 
     fun loadNextPage() {
         viewModelScope.launch {
-            if (_currentPage.value < _lastPage.value) {
-                _currentPage.value++
+            if (_currentPage.intValue < _lastPage.intValue) {
+                _currentPage.intValue++
                 loadChapters()
             }
         }
@@ -149,8 +150,8 @@ class HadeethChapterViewModel(private val hadeethRepository: HadeethRepository) 
 
     fun loadPreviousPage() {
         viewModelScope.launch {
-            if (_currentPage.value > 1) {
-                _currentPage.value--
+            if (_currentPage.intValue > 1) {
+                _currentPage.intValue--
                 loadChapters()
             }
         }
@@ -158,7 +159,7 @@ class HadeethChapterViewModel(private val hadeethRepository: HadeethRepository) 
 
     fun updateCurrentPage(page: Int) {
         viewModelScope.launch {
-            _currentPage.value = page
+            _currentPage.intValue = page
             loadChapters()
         }
     }
@@ -171,8 +172,8 @@ class HadeethChapterViewModel(private val hadeethRepository: HadeethRepository) 
         hadeethRepository.getHadeethList(
             _selectedLanguage.value,
             _selectedParent.last().toInt(),
-            currentPage.value,
-            perPage.value
+            currentPage,
+            perPage,
         ).collectLatest { state ->
             when (state) {
                 is DataState.Error -> {
@@ -189,10 +190,10 @@ class HadeethChapterViewModel(private val hadeethRepository: HadeethRepository) 
                 is DataState.Success -> {
                     _isChapterLoading.value = false
                     _chapters.value = state.data
-                    _currentPage.value = state.data.meta.currentPage
-                    _perPage.value = state.data.meta.perPage
-                    _lastPage.value = state.data.meta.lastPage
-                    _totalItems.value = state.data.meta.totalItems
+                    _currentPage.intValue = state.data.meta.currentPage
+                    _perPage.intValue = state.data.meta.perPage
+                    _lastPage.intValue = state.data.meta.lastPage
+                    _totalItems.intValue = state.data.meta.totalItems
                 }
             }
         }
@@ -206,10 +207,10 @@ class HadeethChapterViewModel(private val hadeethRepository: HadeethRepository) 
             _languages.clear()
             _selectedParent.clear()
             _chapters.value = null
-            _currentPage.value = 1
-            _perPage.value = 20
-            _lastPage.value = 1
-            _totalItems.value = 0
+            _currentPage.intValue = 1
+            _perPage.intValue = 20
+            _lastPage.intValue = 1
+            _totalItems.intValue = 0
             _route.value = ""
             loadData()
             _isLoading.value = false

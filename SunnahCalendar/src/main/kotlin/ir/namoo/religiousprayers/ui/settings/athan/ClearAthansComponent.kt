@@ -29,61 +29,73 @@ import androidx.compose.ui.unit.dp
 import com.byagowi.persiancalendar.R
 
 @Composable
-fun ClearAthansComponent(onClear: () -> Unit) {
+fun ClearAthansComponent(onClear: () -> Unit, modifier: Modifier = Modifier) {
     var showDialog by remember { mutableStateOf(false) }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(8.dp), contentAlignment = Alignment.Center
+            .padding(8.dp),
+        contentAlignment = Alignment.Center,
     ) {
         ElevatedButton(
             onClick = { showDialog = true },
-            colors = ButtonDefaults.elevatedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            colors = ButtonDefaults.elevatedButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) {
             Text(
                 text = stringResource(id = R.string.clear_added_athans),
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
             )
             Spacer(modifier = Modifier.padding(4.dp))
             Icon(
                 imageVector = Icons.Default.Delete,
-                contentDescription = stringResource(id = R.string.clear_added_athans)
+                contentDescription = stringResource(id = R.string.clear_added_athans),
             )
         }
 
         AnimatedVisibility(visible = showDialog) {
-            AlertDialog(onDismissRequest = { showDialog = false }, confirmButton = {
-                ElevatedButton(
-                    onClick = {
-                        showDialog = false
-                        onClear()
-                    },
-                    colors = ButtonDefaults.elevatedButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
+            AlertDialog(
+                onDismissRequest = { showDialog = false },
+                confirmButton = {
+                    ElevatedButton(
+                        onClick = {
+                            showDialog = false
+                            onClear()
+                        },
+                        colors = ButtonDefaults.elevatedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.yes),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(modifier = Modifier.padding(4.dp))
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.delete),
+                        )
+                    }
+                },
+                dismissButton = {
+                    ElevatedButton(onClick = { showDialog = false }) {
+                        Text(
+                            text = stringResource(id = R.string.no),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                },
+                title = { Text(text = stringResource(id = R.string.warning)) },
+                text = {
                     Text(
-                        text = stringResource(id = R.string.yes), fontWeight = FontWeight.SemiBold
+                        text = stringResource(id = R.string.all_added_athans_will_cleared),
+                        fontWeight = FontWeight.SemiBold,
                     )
-                    Spacer(modifier = Modifier.padding(4.dp))
+                },
+                icon = {
                     Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.delete)
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = stringResource(id = R.string.warning),
                     )
-                }
-            }, dismissButton = {
-                ElevatedButton(onClick = { showDialog = false }) {
-                    Text(text = stringResource(id = R.string.no), fontWeight = FontWeight.SemiBold)
-                }
-            }, title = { Text(text = stringResource(id = R.string.warning)) }, text = {
-                Text(
-                    text = stringResource(id = R.string.all_added_athans_will_cleared),
-                    fontWeight = FontWeight.SemiBold
-                )
-            }, icon = {
-                Icon(
-                    imageVector = Icons.Default.Warning,
-                    contentDescription = stringResource(id = R.string.warning)
-                )
-            })
+                },
+            )
         }
 
     }
@@ -91,9 +103,9 @@ fun ClearAthansComponent(onClear: () -> Unit) {
 
 @Preview(name = "day", locale = "fa", showBackground = true)
 @Preview(
-    name = "night", locale = "fa", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES
+    name = "night", locale = "fa", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES,
 )
 @Composable
-fun PrevClearDialog() {
-    ClearAthansComponent {}
+private fun PrevClearDialog() {
+    ClearAthansComponent(onClear = {})
 }

@@ -19,8 +19,6 @@
     <string name="abdulbasit">அப்துல் பாசித் அப்துல் சமத்</string>
     <string name="custom_notification_is_set">தனிப்பயன் அறிவிப்பு இப்போது அமைக்கப்பட்டது</string>
     <string name="default_athan">இயல்புநிலை இறைஅழைப்பு</string>
-    <string name="default_athan_summary">இயல்புநிலை இறைஅழைப்புக்குத் திரும்பு</string>
-    <string name="returned_to_default">இயல்புநிலைக்கு திரும்பியது</string>
     <string name="athan_volume">இறைஅழைப்பு ஒலியளவு</string>
     <string name="athan_volume_summary">அறிவிப்பொலி அளவை அமை</string>
     <string name="athan_disabled_summary">இறைஅழைப்பு அறிவிப்பொலியை அமைக்க, ஒரு இடத்தைத் தேர்வுசெய்க அல்லது மேலே உள்ள ஆயங்களை உள்ளிடவும்</string>
@@ -32,9 +30,6 @@
     <string name="licenses">உரிமம்</string>
     <string name="about_license_title">பயன்பாடு உரிமம்</string>
     <string name="about_license_sum">இறை நாட்காட்டியில் பயன்படுத்தப்படும் சிபிஎல்ப3 மற்றும் பிற உரிம விதிமுறைகளைச் சரிபார்.</string>
-    <string name="about_support_developers">உருவாக்குபவர் உதவி</string>
-    <string name="about_report_bug">அறிவிலிவேள்வியில் பிழையைப் புகாரளி</string>
-    <string name="about_report_bug_sum">விருப்பமான பிழை அறிக்கையிடல் அல்லது புதிய சிறப்புக்கூறுக் கோருவது, அறிவிலிவேள்வி கணக்குத் தேவை</string>
     <string name="about_send_mail">மின்னஞ்சல்</string>
     <string name="about_email_sum">ஆசிரியர்களுக்கு மின்னஞ்சலை அனுப்பவும்</string>
     <string name="about_no_client">மின்னஞ்சல் வாடிக்கையாளர் எதுவும் நிறுவப்படவில்லை</string>
@@ -81,11 +76,11 @@
     <string name="theme_modern">புதுமை</string>
     <string name="theme_aqua">நீர்</string>
     <string name="theme_black">கருப்பு</string>
-    <string name="shamsi_calendar">பாரசீக நேரம்</string>
-    <string name="islamic_calendar">இசுலாம் நேரம்</string>
+    <string name="persian_calendar">பாரசீக நேரம்</string>
+    <string name="hijri_calendar">இசுலாம் நேரம்</string>
     <string name="gregorian_calendar">கிரிகோரி நேரம்</string>
-    <string name="shamsi_calendar_short">பாரசீகம்</string>
-    <string name="islamic_calendar_short">இசுலாம்</string>
+    <string name="persian_calendar_short">பாரசீகம்</string>
+    <string name="hijri_calendar_short">இசுலாம்</string>
     <string name="gregorian_calendar_short">கிரிகோரி</string>
     <string name="shift_work_morning">காலை</string>
     <string name="shift_work_off">அணை</string>
@@ -98,20 +93,12 @@
     <string name="method_makkah">உம் அல்-குரூரா பல்கலைக்கழகம், மக்கா</string>
     <string name="method_karachi">இசுலாம் அறிவியல் பல்கலைக்கழகம், கராச்சி</string>
     <string name="method_tehran">உலகம் இயற்பியல் நிறுவனம், தெஅரான் பல்கலைக்கழகம்</string>
-    <string name="iran_holidays">ஈரானில் விடுமுறை</string>
-    <string name="iran_ancient">பண்டைய ஈரான்</string>
-    <string name="iran_others">பிற ஈரான் நிகழ்வுகள்</string>
-    <string name="international">பன்னாட்டு நிகழ்வுகள்</string>
-    <string name="afghanistan_holidays">ஆப்கானிச்தானில் விடுமுறை</string>
-    <string name="afghanistan_others">பிற ஆப்கானிச்தான் நிகழ்வுகள்</string>
-    <string name="iran_official_events">ஈரான், அலுவல்சார்</string>
-    <string name="afghanistan_events">ஆப்கானிச்தான்</string>
     <string name="other_holidays">மற்றவர்கள்</string>
     <string name="view_source">மூலத்தைக் காண்க</string>
     <string name="widget_customization_other_calendars">1x4 மற்றும் 2x2 நிரல்பலகைகளில் உள்ள பிற நாட்காட்டிகள்</string>
     <string name="widget_customization_non_holiday_events">2x2 நிரல்பலகை மற்றும் அறிவிப்பில் விடுமுறை அல்லாத</string>
-    <string name="widget_customization_owghat">நிரல்பலகை மற்றும் அறிவிப்பில் வழிபடு நேரங்கள்</string>
-    <string name="widget_customization_owghat_location">2x2 இல் வழிபாடு நேரங்களின் இடம் மற்றும் அறிவிப்பு</string>
+    <string name="widget_customization_times">நிரல்பலகை மற்றும் அறிவிப்பில் வழிபடு நேரங்கள்</string>
+    <string name="widget_customization_times_location">2x2 இல் வழிபாடு நேரங்களின் இடம் மற்றும் அறிவிப்பு</string>
     <string name="farvardin">ஃபாரவார்டின்</string>
     <string name="ordibehesht">ஆர்டிப்இசச்</string>
     <string name="khordad">கோர்டாட்</string>
@@ -161,7 +148,7 @@
     <string name="friday_short">வெ</string>
     <string name="sun_view">ஞாயிறு பார்வை</string>
     <string name="asr_hanafi_juristic">அனாஃபி எச்ஆர் சூரிக் முறை</string>
-    <string name="month_pray_times">திங்களின் தொழுகை நேரம்</string>
+    <string name="month_pray_times">திங்களின் தொழுகை நேரங்கள்</string>
     <string name="high_latitudes_method">உயர் குறுங்கோடுகள் முறை</string>
     <string name="high_latitudes_night_middle">நடுஇரவு முறை</string>
     <string name="high_latitudes_angle_based">கோணம் அடிப்படையிலானது</string>
@@ -173,7 +160,6 @@
     <string name="nepali_calendar_short">நேபாளி</string>
     <string name="season">பருவம்</string>
     <string name="show_secondary_calendar">இரண்டாம் நிலை நாட்காட்டியைக் காட்டு</string>
-    <string name="nepal">நேபாளம்</string>
     <string name="solar_eclipse">ஞாயிறு மறைப்பு</string>
     <string name="lunar_eclipse">திங்கள் மறைப்பு</string>
     <string name="summer">கோடை காலம்</string>
@@ -193,7 +179,6 @@
     <string name="moon">நிலா</string>
     <string name="tropical">வெப்பமண்டல</string>
     <string name="calculator">கணிப்பான்</string>
-    <string name="chinese_calendar">சீன நாட்காட்டி</string>
     <string name="chinese">சீன</string>
     <string name="live_wallpaper_settings">நேரடி சுவர்த்தாள் அமைப்புகள்</string>
     <string name="screensaver_settings">திரைக் காப்பி அமைப்புகள்</string>
@@ -211,8 +196,6 @@
     <string name="yes">ஆம்</string>
     <string name="sample_inputs">மாதிரி உள்ளீடுகள்</string>
     <string name="year_view">ஆண்டு பார்வை</string>
-    <string name="daily_schedule">நாள் அட்டவணை</string>
-    <string name="exempt_app_battery_optimization">அறிவிப்பின் சரியான செயல்பாட்டிற்கு மின்கலம் உகப்பாக்கம் விதிவிலக்குக்குப் பயன்பாட்டைச் சேர்க்க விரும்புகிறீர்களா?</string>
     <string name="widget_background_transparency">நிரல்பலகை பின்னணி வெளிப்படைத்தன்மை</string>
     <string name="save">சேமி</string>
     <string name="holidays_in_red">சிவப்பு நிறத்தில் விடுமுறை</string>
@@ -225,10 +208,6 @@
     <plurals name="work_days">
         <item quantity="one">%1$s பணி நாள்</item>
         <item quantity="other">%1$s பணி நாள்கள்</item>
-    </plurals>
-    <plurals name="seconds">
-        <item quantity="one">%1$s நொடி</item>
-        <item quantity="other">%1$s நொடிகள்</item>
     </plurals>
     <plurals name="minutes">
         <item quantity="one">%1$s நிமையம்</item>
@@ -263,8 +242,6 @@
     <string name="more">மேலும்</string>
     <string name="cancel">விடு</string>
     <string name="continue_button">தொடர்</string>
-    <string name="outdated_app">காலாவதியானதால், பொருட்கள் செம்மையில்லாததாக இருக்கக்கூடும்</string>
-    <string name="update">புதுப்பி</string>
     <string name="calendar">நாட்காட்டி</string>
     <string name="date_converter">தேதி மாற்றி</string>
     <string name="converter">மாற்றி</string>
@@ -308,7 +285,6 @@
     <string name="moon_in_scorpio">நிலா விருச்சிகத்தில் உள்ளது</string>
     <string name="events">நிகழ்வுகள்</string>
     <string name="no_event">இந்த நாளில் நிகழ்வு அல்லது சந்திப்பு இல்லை</string>
-    <string name="warn_if_events_not_set">விருப்பமான விடுமுறைகள் மற்றும் நிகழ்வுகளைத் தேர்ந்தெடுத்து காட்ட, அமைப்புகளைப் பார்வையிடவும்</string>
     <string name="ask_calendar_permission">உங்கள் கருவியின் நாட்காட்டியிலிருந்து உங்கள் தனிப்பட்ட நிகழ்வுகளை இயக்க விரும்புகிறீர்களா?</string>
     <string name="sunrise_sun_view">புலர்</string>
     <string name="midday_sun_view">நண்பகல்</string>
@@ -322,7 +298,7 @@
     <string name="maghrib">மாலை வழிபாடு</string>
     <string name="isha">இரவு வழிபாடு</string>
     <string name="midnight">யாமம்</string>
-    <string name="spring_equinox">ஆண்டின் வசந்த சம இராப்பகல் நாள் நேரம் %1$s: %2$s</string>
+    <string name="spring_equinox">ஆண்டின் வசந்த சம இராப்பகல் நாள் நேரம் %1$s</string>
     <string name="select_type_date">தேதி வகையைத் தேர்ந்தெடு</string>
     <string name="year">ஆண்டு</string>
     <string name="select_year">ஆண்டைத் தேர்ந்தெடு</string>
@@ -336,7 +312,6 @@
     <string name="level">நிலை</string>
     <string name="stop">நிறுத்து</string>
     <string name="resume">மீண்டும் தொடங்கு</string>
-    <string name="set_location">ஞாயிறு மற்றும் நிலா இருப்பிடம் மற்றும் முத்தம் திசையை வைத்திருக்க, அமைப்புகளில் இருப்பிடத்தை அமை.</string>
     <string name="north">வடக்கு</string>
     <string name="east">கிழக்கு</string>
     <string name="south">தெற்கு</string>
@@ -362,8 +337,8 @@
     <string name="week_start_summary">வாரத் தொடக்க நாளைத் தேர்ந்தெடு</string>
     <string name="week_ends">வார இறுதி நாள்கள்</string>
     <string name="week_ends_summary">வார இறுதி நாட்களைத் தேர்ந்தெடு</string>
-    <string name="islamic_offset">இசுலாம் எதிரீடு</string>
-    <string name="islamic_offset_summary">ஒரு எண்ணைச் சேர்ப்பதன் மூலம் இசுலாம் நாட்காட்டியைச் சரிசெய்</string>
+    <string name="hijri_offset">இசுலாம் எதிரீடு</string>
+    <string name="hijri_offset_summary">ஒரு எண்ணைச் சேர்ப்பதன் மூலம் இசுலாம் நாட்காட்டியைச் சரிசெய்</string>
     <string name="clock_in_24">24 மணி காட்டி</string>
     <string name="showing_clock_in_24">24 மணி நேர வடிவில் மணிகாட்டியைக் காட்டு</string>
     <string name="widget_text_color">நிரல்பலகை உரை நிறம்</string>
@@ -418,4 +393,6 @@
     <string name="large_day_number_on_notification">அறிவிப்பில் பெரிய நாள் எண்</string>
     <string name="pref_ui">பயனர் இடைமுகம்</string>
     <string name="week">வாரம்</string>
+    <string name="bold_text">தடி உரை</string>
+    <string name="widget_text_size">உரை அளவு</string>
 </resources>

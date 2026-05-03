@@ -13,7 +13,7 @@ import com.byagowi.persiancalendar.KEY_EXTRA_PRAYER_TIME
 import com.byagowi.persiancalendar.MONTH_NEXT_COMMAND
 import com.byagowi.persiancalendar.MONTH_PREV_COMMAND
 import com.byagowi.persiancalendar.MONTH_RESET_COMMAND
-import com.byagowi.persiancalendar.ui.calendar.AddEventData
+import com.byagowi.persiancalendar.utils.AddEventData
 import com.byagowi.persiancalendar.utils.debugLog
 import com.byagowi.persiancalendar.utils.logException
 import com.byagowi.persiancalendar.utils.showUnsupportedActionToast
@@ -28,13 +28,15 @@ import ir.namoo.religiousprayers.ui.azkar.startAzkar
 class BroadcastReceivers : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         context ?: return
-        when (val action = intent?.action) {
+        when (val action = intent?.action ?: return) {
             Intent.ACTION_BOOT_COMPLETED,
             TelephonyManager.ACTION_PHONE_STATE_CHANGED,
-            BROADCAST_RESTART_APP -> startWorker(context)
+            BROADCAST_RESTART_APP,
+                -> startWorker(context)
 
-            Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> update(context, true)
-            Intent.ACTION_TIME_CHANGED, Intent.ACTION_SCREEN_ON -> update(context, false)
+            Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_SCREEN_ON,
+                -> update(context, true)
 
             BROADCAST_UPDATE_APP -> update(context, true)
 
@@ -57,7 +59,6 @@ class BroadcastReceivers : BroadcastReceiver() {
                 startAzkar(context, name, intendedTime)
             }
 
-            null -> Unit
             else -> {
                 if (action.startsWith(MONTH_PREV_COMMAND)) {
                     action.replace(MONTH_PREV_COMMAND, "").toIntOrNull()?.let { id ->

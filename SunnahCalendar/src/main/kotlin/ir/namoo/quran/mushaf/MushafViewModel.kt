@@ -1,68 +1,44 @@
 package ir.namoo.quran.mushaf
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
 import androidx.compose.runtime.mutableStateListOf
 import androidx.core.content.edit
 import androidx.core.text.HtmlCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
-import com.byagowi.persiancalendar.R
-import com.google.common.util.concurrent.ListenableFuture
-import com.google.common.util.concurrent.MoreExecutors
-import ir.namoo.commons.utils.appPrefsLite
-import ir.namoo.commons.utils.digitsOf
+import androidx.media3.common.util.UnstableApi
+import ir.namoo.commons.PREF_AUTO_SCROLL
 import ir.namoo.quran.chapters.data.ChapterEntity
 import ir.namoo.quran.chapters.data.ChapterRepository
-import ir.namoo.quran.db.FileDownloadEntity
-import ir.namoo.quran.db.FileDownloadRepository
 import ir.namoo.quran.db.LastVisitedRepository
 import ir.namoo.quran.db.QCFChapters
-import ir.namoo.quran.download.QuranDownloader
-import ir.namoo.quran.player.QuranPlayerService
-import ir.namoo.quran.player.getPlayList
-import ir.namoo.quran.player.isQuranDownloaded
-import ir.namoo.quran.player.isTranslateDownloaded
+import ir.namoo.quran.download.QuranAudioDownloadCoordinator
+import ir.namoo.quran.player.QuranPlayerCoordinator
 import ir.namoo.quran.qari.QariEntity
 import ir.namoo.quran.qari.QariRepository
 import ir.namoo.quran.settings.data.QuranSettingRepository
+import ir.namoo.quran.sura.data.QuranEntity
 import ir.namoo.quran.sura.data.QuranRepository
 import ir.namoo.quran.sura.data.TafsirEntity
 import ir.namoo.quran.sura.data.TranslateItem
 import ir.namoo.quran.sura.data.TranslateType
 import ir.namoo.quran.utils.DEFAULT_MUSHAF_TEXT_SIZE
-import ir.namoo.quran.utils.DEFAULT_PLAY_NEXT_SURA
-import ir.namoo.quran.utils.DEFAULT_SELECTED_QARI
-import ir.namoo.quran.utils.DEFAULT_TRANSLATE_TO_PLAY
 import ir.namoo.quran.utils.PREF_BOOKMARK_VERSE
 import ir.namoo.quran.utils.PREF_FARSI_FULL_TRANSLATE
 import ir.namoo.quran.utils.PREF_HIDE_TOOLBAR_ON_SCROLL
 import ir.namoo.quran.utils.PREF_IS_SURA_VIEW_IS_OPEN
 import ir.namoo.quran.utils.PREF_MUSHAF_TEXT_SIZE
-import ir.namoo.quran.utils.PREF_PLAY_NEXT_SURA
-import ir.namoo.quran.utils.PREF_SELECTED_QARI
-import ir.namoo.quran.utils.PREF_TRANSLATE_TO_PLAY
-import ir.namoo.quran.utils.getAyaFileName
 import ir.namoo.quran.utils.getMushafFolder
-import ir.namoo.quran.utils.getQuranDirectoryInInternal
-import ir.namoo.quran.utils.getQuranDirectoryInSD
-import ir.namoo.quran.utils.getSelectedQuranDirectoryPath
-import ir.namoo.quran.utils.getSuraFileName
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 class MushafViewModel(
@@ -71,9 +47,8 @@ class MushafViewModel(
     private val quranSettingRepository: QuranSettingRepository,
     private val qariRepository: QariRepository,
     private val prefs: SharedPreferences,
-    private val quranDownloader: QuranDownloader,
-    private val downloadRepository: FileDownloadRepository,
-    private val lastVisitedRepository: LastVisitedRepository
+    private val downloadCoordinator: QuranAudioDownloadCoordinator,
+    private val lastVisitedRepository: LastVisitedRepository,
 ) : ViewModel() {
 
     val pagesList = 1..604
@@ -87,6 +62,9 @@ class MushafViewModel(
     private val _currentPage = MutableStateFlow(1)
     val currentPage = _currentPage.asStateFlow()
 
+    private val _autoScroll = MutableStateFlow(true)
+    val autoScroll = _autoScroll.asStateFlow()
+
     private val _error = MutableStateFlow("")
     val error = _error.asStateFlow()
 
@@ -98,6 +76,15 @@ class MushafViewModel(
 
     private val chapters = mutableStateListOf<QCFChapters>()
     private val normalChapters = mutableStateListOf<ChapterEntity>()
+
+    private val playerCoordinator = QuranPlayerCoordinator(
+        scope = viewModelScope,
+        qariRepository = qariRepository,
+        prefs = prefs,
+        getChapter = { sura -> normalChapters.find { it.sura == sura } },
+        getSuraName = ::getNormalSuraName,
+        onPlaybackLocationChanged = { location -> syncPlaybackPage(location.sura, location.aya) },
+    )
 
 
     private val _isPaginatingUp = MutableStateFlow(false)
@@ -113,6 +100,11 @@ class MushafViewModel(
     val bookmarkedVerse = _bookmarkedVerse.asStateFlow()
 
     private var saveSettingsJob: Job? = null
+    private var loadPageJob: Job? = null
+    private var paginateUpJob: Job? = null
+    private var paginateDownJob: Job? = null
+    private var pageLoadToken = 0L
+    private val pagesMutex = Mutex()
 
     private val _isFontsDownloaded = MutableStateFlow(false)
     val isFontsDownloaded = _isFontsDownloaded.asStateFlow()
@@ -124,6 +116,9 @@ class MushafViewModel(
             val fontsFolder = File(getMushafFolder(context) + "/QCF2BSMLfonts")
             _isFontsDownloaded.value = fontsFolder.exists() && fontsFolder.listFiles()?.size == 607
             _fontSize.value = prefs.getFloat(PREF_MUSHAF_TEXT_SIZE, DEFAULT_MUSHAF_TEXT_SIZE)
+            _hideTopBar.value = prefs.getBoolean(PREF_HIDE_TOOLBAR_ON_SCROLL, false)
+            _autoScroll.value = prefs.getBoolean(PREF_AUTO_SCROLL, true)
+
             chapters.clear()
             chapters.addAll(chapterRepository.getQCFChapters())
             normalChapters.clear()
@@ -131,130 +126,207 @@ class MushafViewModel(
         }
     }
 
-
     fun loadPage(sura: Int, aya: Int) {
-        viewModelScope.launch {
+        loadPageJob?.cancel()
+        paginateUpJob?.cancel()
+        paginateDownJob?.cancel()
+        val requestToken = ++pageLoadToken
+        loadPageJob = viewModelScope.launch {
             _isLoading.value = true
+            _error.value = ""
             _hideTopBar.value = prefs.getBoolean(PREF_HIDE_TOOLBAR_ON_SCROLL, false)
-            val quran = quranRepository.getQuran(sura, aya) ?: return@launch
-            val chapter = chapters.find { it.id == quran.surahID }
-            _suraInfo.value = (quran.surahID) to (chapter?.text ?: "")
-            _pages.clear()
-            val currentPage = quran.page
-            if (currentPage in pagesList) {
-                val page = getPageState(currentPage)
-                if (!_pages.contains(page))
-                    _pages.add(page)
-            }
-            _currentPage.value = currentPage
+            _autoScroll.value = prefs.getBoolean(PREF_AUTO_SCROLL, true)
 
-            if (currentPage > 1) {
-                val page = getPageState(currentPage - 1)
-                if (!_pages.contains(page))
-                    _pages.add(0, page)
-            }
-            if (currentPage < 604) {
-                val page = getPageState(currentPage + 1)
-                if (!_pages.contains(page))
-                    _pages.add(page)
+            val loadResult = runCatching {
+                quranRepository.getQuran(sura, aya)?.let { quran ->
+                    val pageResult = buildLoadedPageState(quran)
+                    pagesMutex.withLock {
+                        if (requestToken == pageLoadToken) {
+                            _suraInfo.value = pageResult.sura to pageResult.chapterName
+                            _pages.clear()
+                            _pages.addAll(pageResult.pages)
+                            _currentPage.value = pageResult.currentPage
+                        }
+                    }
+                }
             }
 
-            _isLoading.value = false
+            if (requestToken == pageLoadToken) _isLoading.value = false
+            loadResult.exceptionOrNull()?.let(::handlePagingFailure)
         }
     }
 
     fun loadNextPages() {
-        if (_isPaginatingDown.value) return
-        viewModelScope.launch {
+        if (paginateDownJob?.isActive == true || _isPaginatingDown.value) return
+        val requestToken = pageLoadToken
+        paginateDownJob = viewModelScope.launch {
             _isPaginatingDown.value = true
-            val lastPage = _pages.lastOrNull()?.page ?: run {
-                _isPaginatingDown.value = false
-                return@launch
-            }
-            if (lastPage < pagesList.last) {
-                val nextPage = lastPage + 1
-                for (page in nextPage..nextPage + 2) {
-                    if (page in pagesList && _pages.none { it.page == page }) {
-                        val p = getPageState(page)
-                        if (!_pages.contains(p))
-                            _pages.add(p)
+
+            val paginationResult = runCatching {
+                val snapshot = snapshotLoadedPages()
+                val lastPage = snapshot.lastPage
+                if (lastPage != null && lastPage < pagesList.last) {
+                    val pagesToAppend = mutableListOf<PageState>()
+                    for (page in lastPage + 1..(lastPage + 2).coerceAtMost(pagesList.last)) {
+                        if (page !in snapshot.loadedPages) {
+                            pagesToAppend.add(getPageState(page))
+                        }
+                    }
+
+                    if (pagesToAppend.isNotEmpty()) {
+                        pagesMutex.withLock {
+                            if (requestToken == pageLoadToken) {
+                                pagesToAppend.forEach { pageState ->
+                                    if (_pages.none { it.page == pageState.page }) _pages.add(
+                                        pageState,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
+
             _isPaginatingDown.value = false
+            paginationResult.exceptionOrNull()?.let(::handlePagingFailure)
         }
     }
 
     fun loadPreviousPages() {
-        if (_isPaginatingUp.value) return
-        viewModelScope.launch {
+        if (paginateUpJob?.isActive == true || _isPaginatingUp.value) return
+        val requestToken = pageLoadToken
+        paginateUpJob = viewModelScope.launch {
             _isPaginatingUp.value = true
-            val firstPage = _pages.firstOrNull()?.page ?: run {
-                _isPaginatingUp.value = false
-                return@launch
-            }
-            if (firstPage > pagesList.first) {
-                val pagesToLoad = mutableListOf<PageState>()
-                val startPage = (firstPage - 1)
-                val endPage = (firstPage - 3).coerceAtLeast(pagesList.first)
 
-                for (page in startPage downTo endPage) {
-                    if (page in pagesList && _pages.none { it.page == page }) {
-                        pagesToLoad.add(getPageState(page))
+            val paginationResult = runCatching {
+                val snapshot = snapshotLoadedPages()
+                val firstPage = snapshot.firstPage
+                if (firstPage != null && firstPage > pagesList.first) {
+                    val startPage = (firstPage - 2).coerceAtLeast(pagesList.first)
+                    val pagesToPrepend = mutableListOf<PageState>()
+                    for (page in startPage until firstPage) {
+                        if (page !in snapshot.loadedPages) {
+                            pagesToPrepend.add(getPageState(page))
+                        }
                     }
-                }
-                if (pagesToLoad.isNotEmpty()) {
-                    pagesToLoad.reversed().forEach { p ->
-                        if (!_pages.contains(p))
-                            _pages.add(0, p)
+
+                    if (pagesToPrepend.isNotEmpty()) {
+                        pagesMutex.withLock {
+                            if (requestToken == pageLoadToken) {
+                                pagesToPrepend.reversed().forEach { pageState ->
+                                    if (_pages.none { it.page == pageState.page }) _pages.add(
+                                        0,
+                                        pageState,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
+
             _isPaginatingUp.value = false
+            paginationResult.exceptionOrNull()?.let(::handlePagingFailure)
         }
+    }
+
+    private data class LoadedPageState(
+        val sura: Int,
+        val chapterName: String,
+        val currentPage: Int,
+        val pages: List<PageState>,
+    )
+
+    private data class LoadedPagesSnapshot(
+        val firstPage: Int?,
+        val lastPage: Int?,
+        val loadedPages: Set<Int>,
+    )
+
+    private suspend fun syncPlaybackPage(sura: Int, aya: Int) {
+        if (!_autoScroll.value) return
+        val verse = quranRepository.getQuran(sura, aya) ?: return
+        val targetPage = verse.page
+        val hasTargetPage = pagesMutex.withLock { _pages.any { it.page == targetPage } }
+        if (hasTargetPage) {
+            if (_currentPage.value != targetPage) _currentPage.value = targetPage
+        } else {
+            loadPage(sura, aya)
+        }
+    }
+
+    private suspend fun snapshotLoadedPages(): LoadedPagesSnapshot = pagesMutex.withLock {
+        LoadedPagesSnapshot(
+            firstPage = _pages.firstOrNull()?.page,
+            lastPage = _pages.lastOrNull()?.page,
+            loadedPages = _pages.map(PageState::page).toSet(),
+        )
+    }
+
+    private suspend fun buildLoadedPageState(quran: QuranEntity): LoadedPageState {
+        val currentPage = quran.page
+        val chapterName = chapters.find { it.id == quran.surahID }?.text ?: ""
+        val pagesToShow = buildList {
+            if (currentPage in pagesList) add(getPageState(currentPage))
+            if (currentPage > pagesList.first) add(getPageState(currentPage - 1))
+            if (currentPage < pagesList.last) add(getPageState(currentPage + 1))
+        }.distinctBy(PageState::page).sortedBy(PageState::page)
+
+        return LoadedPageState(
+            sura = quran.surahID,
+            chapterName = chapterName,
+            currentPage = currentPage,
+            pages = pagesToShow,
+        )
+    }
+
+    private fun handlePagingFailure(throwable: Throwable) {
+        if (throwable is CancellationException) throw throwable
+        _error.value = throwable.message ?: ""
     }
 
     private suspend fun getPageState(page: Int): PageState {
         val verses = mutableListOf<Verse>()
-        val pageVerses = quranRepository.getQuranPage(page)
         val pageQuran = quranRepository.getQuranPage(page)
+        val qcfPage = quranRepository.getQuranQCFVerses(page)
         val activeTranslates = quranSettingRepository.getActiveTranslatesSettings()
         val tafsirs = quranRepository.getTafsirPage(page)
-        pageVerses.zip(pageQuran).forEachIndexed { index, (qcfVerse, normalVerse) ->
-            val words = quranRepository.getQPCVerses(qcfVerse.surahID, qcfVerse.verseID)
-            val verseText = StringBuilder()
-            words.forEach { word -> verseText.append("${word.text} ") }
+
+        pageQuran.forEach { normalVerse ->
             val translates = mutableListOf<TranslateItem>()
-            for (translate in activeTranslates) {
-                translates.add(
-                    TranslateItem(
-                        normalVerse.verseID,
-                        translate.name,
-                        getTranslate(tafsirs[index], translate.name),
-                        when (translate.name) {
-                            "فارسی نور(خرم دل)" -> TranslateType.FARSI
-                            "صحیح - انگلیسی" -> TranslateType.ENGLISH
-                            else -> TranslateType.KURDISH
-                        }
+            val tafsir = tafsirs.find { it.id == normalVerse.id }
+            if (tafsir != null) {
+                for (translate in activeTranslates) {
+                    translates.add(
+                        TranslateItem(
+                            normalVerse.verseID,
+                            translate.name,
+                            getTranslate(tafsir, translate.name),
+                            when (translate.name) {
+                                "فارسی نور(خرم دل)" -> TranslateType.FARSI
+                                "صحیح - انگلیسی" -> TranslateType.ENGLISH
+                                else -> TranslateType.KURDISH
+                            },
+                        ),
                     )
-                )
+                }
             }
             verses.add(
                 Verse(
-                    id = qcfVerse.id,
-                    sura = qcfVerse.surahID,
-                    verseNumber = qcfVerse.verseID,
-                    verseQCFText = verseText.toString(),
+                    id = normalVerse.id,
+                    sura = normalVerse.surahID,
+                    verseNumber = normalVerse.verseID,
+                    verseQCFText = qcfPage.find { it.id == normalVerse.id }?.text ?: "-",
                     verseNormalText = normalVerse.quranArabic,
                     verseCleanText = normalVerse.quranClean,
                     note = normalVerse.note ?: "",
                     fav = normalVerse.fav,
-                    translates = translates
-                )
+                    translates = translates,
+                ),
             )
         }
         return PageState(
-            page = page, verses = verses
+            page = page, verses = verses,
         )
     }
 
@@ -316,6 +388,11 @@ class MushafViewModel(
             delay(1000)
             prefs.edit { putFloat(PREF_MUSHAF_TEXT_SIZE, newSize) }
         }
+    }
+
+    fun updateAutoScroll() {
+        _autoScroll.value = !_autoScroll.value
+        prefs.edit { putBoolean(PREF_AUTO_SCROLL, _autoScroll.value) }
     }
 
     fun addFontSize() {
@@ -396,301 +473,65 @@ class MushafViewModel(
     }
 
     // ====================================== Player
-    private lateinit var mediaController: ListenableFuture<MediaController>
-    lateinit var controller: MediaController
-    private lateinit var folderName: String
-    private lateinit var translateFolderName: String
-    private val qariList = mutableStateListOf<QariEntity>()
+    val playerUiState = playerCoordinator.playerUiState
 
-    private val _playingAya = MutableStateFlow(0)
-    val playingAya = _playingAya.asStateFlow()
-
-    private val _playingSura = MutableStateFlow(0)
-    val playingSura = _playingSura.asStateFlow()
-
-    private val _playingSuraName = MutableStateFlow("")
-    val playingSuraName = _playingSuraName.asStateFlow()
-
-    // ================= for PlayerUI
-    private val _isPlayerStoped = MutableStateFlow(true)
-    val isPlayerStoped = _isPlayerStoped.asStateFlow()
-
-    private val _isPlaying = MutableStateFlow(false)
-    val isPlaying = _isPlaying.asStateFlow()
-
-    private val _currentMediaItem = MutableStateFlow<MediaItem?>(null)
-    val currentMediaItem = _currentMediaItem.asStateFlow()
-
-    private val _currentPosition = MutableStateFlow(0L)
-    val currentPosition = _currentPosition.asStateFlow()
-
-    private val _duration = MutableStateFlow(0L)
-    val duration = _duration.asStateFlow()
-
-    private var handler = Handler(Looper.getMainLooper())
-
+    @UnstableApi
     fun setupPlayer(context: Context) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            runCatching {
-                val sessionToken = SessionToken(
-                    context, ComponentName(context, QuranPlayerService::class.java)
-                )
-                mediaController = MediaController.Builder(context, sessionToken).buildAsync()
-                mediaController.addListener({
-                    controller = mediaController.get()
-                    initController(context)
-                    if (controller.isPlaying) {
-                        controller.currentMediaItem.let { mediaItem ->
-                            _currentMediaItem.value = mediaItem
-                            mediaItem?.let {
-                                val sura =
-                                    it.mediaMetadata.title.toString().split("|")[0].digitsOf()
-                                        .toInt()
-                                val aya = it.mediaMetadata.title.toString().split("|")[1].digitsOf()
-                                    .toInt()
-                                _playingAya.value = aya
-                                _playingSura.value = sura
-                                _isPlaying.value = true
-                                _playingSuraName.value =
-                                    normalChapters.find { chapter -> chapter.sura == sura }?.nameArabic
-                                        ?: ""
-                                _isPlayerStoped.value = false
-                            }
-                        }
-                        startTimer()
-                    }
-                }, MoreExecutors.directExecutor())
-
-                loadFolders(context, getAyaFileName(1, 1))
-                qariList.clear()
-                qariList.addAll(qariRepository.getQariList())
-            }.onFailure { }
-            _isLoading.value = false
-        }
+        playerCoordinator.setupPlayer(context) { _isLoading.value = it }
     }
 
-    private suspend fun loadFolders(context: Context, fileName: String) =
-        withContext(Dispatchers.IO) {
-            folderName = if (File(
-                    getQuranDirectoryInInternal(context) + "/" + context.appPrefsLite.getString(
-                        PREF_SELECTED_QARI, DEFAULT_SELECTED_QARI
-                    ) + if (fileName.isNotEmpty()) "/$fileName" else ""
-                ).exists()
-            ) getQuranDirectoryInInternal(context) + "/" + context.appPrefsLite.getString(
-                PREF_SELECTED_QARI, DEFAULT_SELECTED_QARI
-            )
-            else getQuranDirectoryInSD(context) + "/" + context.appPrefsLite.getString(
-                PREF_SELECTED_QARI, DEFAULT_SELECTED_QARI
-            )
-
-            translateFolderName = if (File(
-                    getQuranDirectoryInInternal(context) + "/" + context.appPrefsLite.getString(
-                        PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY
-                    ) + if (fileName.isNotEmpty()) "/$fileName" else ""
-                ).exists()
-            ) getQuranDirectoryInInternal(context) + "/" + context.appPrefsLite.getString(
-                PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY
-            )
-            else getQuranDirectoryInSD(context) + "/" + context.appPrefsLite.getString(
-                PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY
-            )
-        }
-
+    @UnstableApi
     fun onPlay(context: Context, sura: Int, aya: Int) {
-        viewModelScope.launch {
-            loadFolders(context, getAyaFileName(sura, 2))
-            if (playingAya.value == aya && playingSura.value == sura) {
-                stop()
-                return@launch
-            }
-            _isPlaying.value = true
-            _isPlayerStoped.value = false
-            if (controller.isPlaying) controller.stop()
-            if (controller.mediaItemCount > 0) controller.clearMediaItems()
-            controller.addMediaItems(
-                getPlayList(
-                    context,
-                    sura,
-                    aya,
-                    folderName,
-                    translateFolderName,
-                    qariList,
-                    normalChapters.find { it.sura == sura })
-            )
-            controller.prepare()
-            controller.play()
-            startTimer()
-            _playingSura.value = sura
-            _playingSuraName.value = normalChapters.find { it.sura == sura }?.nameArabic ?: ""
-        }
-    }
-
-    private fun startTimer() {
-        viewModelScope.launch {
-            while (true) {
-                handler.post {
-                    _currentPosition.value = controller.currentPosition
-                }
-                delay(100)
-            }
-        }
+        playerCoordinator.onPlay(context, sura, aya)
     }
 
     fun pause() {
-        controller.pause()
-        _isPlaying.value = false
+        playerCoordinator.pause()
     }
 
     fun resume() {
-        controller.play()
-        startTimer()
-        _isPlaying.value = true
+        playerCoordinator.resume()
     }
 
     fun stop() {
-        controller.stop()
-        _playingAya.value = 0
-        _isPlayerStoped.value = true
+        playerCoordinator.stop()
     }
 
     fun seekTo(position: Long) {
-        _currentPosition.value = position
-        controller.seekTo(position)
+        playerCoordinator.seekTo(position)
     }
 
     fun next() {
-        controller.seekToNext()
+        playerCoordinator.next()
     }
 
     fun previous() {
-        controller.seekToPrevious()
+        playerCoordinator.previous()
     }
 
-    private fun initController(context: Context) {
-        controller.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                super.onMediaItemTransition(mediaItem, reason)
-                _currentMediaItem.value = mediaItem
-                mediaItem?.let {
-                    val sura = it.mediaMetadata.title.toString().split("|")[0].digitsOf().toInt()
-                    val aya = it.mediaMetadata.title.toString().split("|")[1].digitsOf().toInt()
-                    _playingAya.value = aya
-                    _playingSura.value = sura
-                    _isPlaying.value = true
-                    _playingSuraName.value =
-                        normalChapters.find { chapter -> chapter.sura == sura }?.nameArabic ?: ""
-                    _isPlayerStoped.value = false
-                    //scroll to playing page
-                    viewModelScope.launch {
-                        quranRepository.getQuran(sura, aya)?.let { verse ->
-                            val page = verse.page
-                            if (pages.none { p -> p.page == page }) {
-                                loadPage(sura, aya)
-                            } else {
-                                if (_currentPage.value != page) {
-                                    _currentPage.value = page
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                super.onPlaybackStateChanged(playbackState)
-                viewModelScope.launch {
-                    if (playbackState == Player.STATE_ENDED) {
-                        _playingAya.value = 0
-                        if (prefs.getBoolean(PREF_PLAY_NEXT_SURA, DEFAULT_PLAY_NEXT_SURA)) {
-                            val nextSura =
-                                if (_playingSura.value == 114) 1 else (_playingSura.value + 1)
-                            if (!isQuranDownloaded(context, nextSura)) {
-                                controller.stop()
-                                _isPlaying.value = false
-                                _isPlayerStoped.value = true
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.audio_files_error),
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            } else if (!isTranslateDownloaded(context, nextSura)) {
-                                controller.stop()
-                                _isPlaying.value = false
-                                _isPlayerStoped.value = true
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.audio_translate_files_error),
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            } else withContext(Dispatchers.IO) {
-                                onPlay(context, nextSura, 1)
-                            }
-                        } else {
-                            controller.stop()
-                            _isPlaying.value = false
-                            _isPlayerStoped.value = true
-                        }
-                    }
-                }
-            }
-
-            override fun onEvents(player: Player, events: Player.Events) {
-                super.onEvents(player, events)
-                _duration.value = player.duration
-            }
-        })
-    }
-
-    fun downloadQuranFiles(context: Context, sura: Int) {
+    fun downloadQuranFiles(sura: Int) {
         viewModelScope.launch {
-            val qari = qariList.find { folderName.contains(it.folderName) } ?: return@launch
-            downloadAudioFiles(context, qari, sura)
+            val qari = playerCoordinator.currentQuranQari() ?: return@launch
+            downloadAudioFiles(qari, sura)
         }
     }
 
-    fun downloadTranslateFiles(context: Context, sura: Int) {
+    fun downloadTranslateFiles(sura: Int) {
         viewModelScope.launch {
-            val qari =
-                qariList.find { translateFolderName.contains(it.folderName) } ?: return@launch
-            downloadAudioFiles(context, qari, sura)
+            val qari = playerCoordinator.currentTranslateQari() ?: return@launch
+            downloadAudioFiles(qari, sura)
         }
     }
 
-    private fun downloadAudioFiles(context: Context, qari: QariEntity, sura: Int) {
+    private fun downloadAudioFiles(qari: QariEntity, sura: Int) {
         viewModelScope.launch(Dispatchers.IO) {
-            val oldRequest = downloadRepository.getAllDownloads()
-                .filter { (it.sura == sura && it.folderPath.contains(qari.folderName)) }
-            oldRequest.forEach {
-                quranDownloader.cancelDownload(it.downloadRequest)
-                downloadRepository.delete(it.id)
-            }
-            val destFile =
-                getSelectedQuranDirectoryPath(context) + File.separator + qari.folderName + File.separator + getSuraFileName(
-                    sura
-                )
-
-            runCatching { if (File(destFile).exists()) File(destFile).delete() }
-            val url = qari.suraZipsBaseLink + getSuraFileName(sura)
-            val id = quranDownloader.downloadFile(
-                url = url,
-                destination = File(destFile),
-                chapterName = normalChapters.find { it.sura == sura }?.nameArabic ?: "-",
-                qari = qari.name
-            )
-            val downloadEntity = FileDownloadEntity(
-                downloadRequest = id,
-                downloadFile = url,
-                folderPath = destFile,
-                sura = sura,
-                qariId = qari.id
-            )
-            downloadRepository.insert(downloadEntity)
+            val chapter = normalChapters.find { it.sura == sura } ?: return@launch
+            downloadCoordinator.restartSingleDownload(qari, chapter)
         }
     }
 
     override fun onCleared() {
-        MediaController.releaseFuture(mediaController)
+        playerCoordinator.release()
         super.onCleared()
     }
 

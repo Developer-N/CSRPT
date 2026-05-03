@@ -26,41 +26,52 @@ import androidx.compose.ui.unit.dp
 import com.byagowi.persiancalendar.R
 
 @Composable
-fun LoadingUIElement(text: String = stringResource(id = R.string.loading)) {
+fun LoadingUIElement(
+    modifier: Modifier = Modifier,
+    text: String = stringResource(id = R.string.loading),
+) {
     val infiniteTransition = rememberInfiniteTransition(label = "infinite alpha")
     val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.1f, targetValue = 1f, animationSpec = infiniteRepeatable(
-            animation = tween(1000), repeatMode = RepeatMode.Restart
-        ), label = "alpha"
+        initialValue = 0.1f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1000), repeatMode = RepeatMode.Restart,
+        ),
+        label = "alpha",
     )
     val radius by infiniteTransition.animateFloat(
-        initialValue = 5f, targetValue = 15f, animationSpec = infiniteRepeatable(
-            animation = tween(1000), repeatMode = RepeatMode.Reverse
-        ), label = "radius"
+        initialValue = 5f, targetValue = 15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1000), repeatMode = RepeatMode.Reverse,
+        ),
+        label = "radius",
     )
     val color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(8.dp),
         shape = MaterialTheme.shapes.extraLarge,
         shadowElevation = 2.dp,
-        border = BorderStroke(width = 0.5.dp, color = color)
+        border = BorderStroke(width = 0.5.dp, color = color),
     ) {
-        Box(modifier = Modifier.drawBehind(onDraw = {
-            val height = size.height
-            val width = size.width
-            drawCircle(
-                color = color,
-                radius = radius.dp.toPx(),
-                center = Offset(x = 50f, y = height / 2),
-            )
-            drawCircle(
-                color = color,
-                radius = radius.dp.toPx(),
-                center = Offset(x = width - 50f, y = height / 2),
-            )
-        })) {
+        Box(
+            modifier = Modifier.drawBehind(
+                onDraw = {
+                    val height = size.height
+                    val width = size.width
+                    drawCircle(
+                        color = color,
+                        radius = radius.dp.toPx(),
+                        center = Offset(x = 50f, y = height / 2),
+                    )
+                    drawCircle(
+                        color = color,
+                        radius = radius.dp.toPx(),
+                        center = Offset(x = width - 50f, y = height / 2),
+                    )
+                },
+            ),
+        ) {
             Text(
                 modifier = Modifier
                     .padding(8.dp)
@@ -68,7 +79,7 @@ fun LoadingUIElement(text: String = stringResource(id = R.string.loading)) {
                     .fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 text = text,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -76,7 +87,7 @@ fun LoadingUIElement(text: String = stringResource(id = R.string.loading)) {
 
 @Preview(locale = "fa")
 @Composable
-fun LoadingUIElementPreview() {
+private fun LoadingUIElementPreview() {
     MaterialTheme {
         LoadingUIElement()
     }

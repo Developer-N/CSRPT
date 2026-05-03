@@ -37,6 +37,7 @@ class AthanSettingsViewModel(
     private val athanSettingsDB: AthanSettingsDB, private val athanDB: AthanDB
 ) : ViewModel() {
     private val mediaPlayer = MediaPlayer()
+    private var loadedAthanId: Int? = null
     private var athanId: Int = 0
     private lateinit var athanSettings: AthanSetting
     private val _isLoading = MutableStateFlow(false)
@@ -109,10 +110,12 @@ class AthanSettingsViewModel(
     val selectedBackground = _selectedBackground.asStateFlow()
 
     fun loadData(context: Context, id: Int) {
+        if (loadedAthanId == id && ::athanSettings.isInitialized) return
         viewModelScope.launch {
             _isLoading.value = true
 
             athanId = id
+            loadedAthanId = id
             athanSettings = athanSettingsDB.athanSettingsDAO().getSetting(id)
             _athanState.value = athanSettings.state
             _playType.value = athanSettings.playType
@@ -131,66 +134,43 @@ class AthanSettingsViewModel(
             _silentJummaMinute.value =
                 context.appPrefsLite.getInt(PREF_JUMMA_SILENT_MINUTE, DEFAULT_JUMMA_SILENT_MINUTE)
 
-            val cursor = RingtoneManager(context).cursor
             val tmpNames = mutableListOf<String>()
             val tmpUris = mutableListOf<Uri>()
-            while (cursor.moveToNext()) {
-                tmpNames.add(cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX))
-                tmpUris.add(
-                    "${cursor.getString(RingtoneManager.URI_COLUMN_INDEX)}/${
-                        cursor.getString(
-                            RingtoneManager.ID_COLUMN_INDEX
-                        )
-                    }".toUri()
-                )
+            RingtoneManager(context).cursor.use { cursor ->
+                while (cursor.moveToNext()) {
+                    tmpNames.add(cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX))
+                    tmpUris.add(
+                        "${cursor.getString(RingtoneManager.URI_COLUMN_INDEX)}/${
+                            cursor.getString(
+                                RingtoneManager.ID_COLUMN_INDEX
+                            )
+                        }".toUri()
+                    )
+                }
             }
             _systemRingtoneNames.value = tmpNames
             _systemRingtoneUris.value = tmpUris
 
-            _selectedAthan.value =
+            val allAthans = athanDB.athanDAO().getAllAthans()
+            val defaultAthanName =
                 if (athanId == 1) context.getString(R.string.default_fajr_athan_name)
                 else context.getString(R.string.default_athan_name)
-            if (athanSettings.athanURI.isNotEmpty()) {
-                _selectedAthan.value =
-                    if (athanSettings.athanURI.startsWith("content")) systemRingtoneNames.value[systemRingtoneUris.value.indexOf(
-                        athanSettings.athanURI.toUri()
-                    )]
-                    else when (athanSettings.athanURI) {
-                        "" -> if (athanSettings.athanKey == "FAJR") context.getString(R.string.default_fajr_athan_name)
-                        else context.getString(R.string.default_athan_name)
-
-                        else -> {
-                            val name = getFileNameFromLink(athanSettings.athanURI)
-                            val all = athanDB.athanDAO().getAllAthans()
-                            var n = ""
-                            for (a in all) if (a.link.contains(name)) n = a.name
-                            n
-                        }
-                    }
-            }
+            _selectedAthan.value = resolveSelectedName(
+                uriValue = athanSettings.athanURI,
+                defaultName = defaultAthanName,
+                allAthans = allAthans,
+            )
             _athanNames.value =
                 if (context.preferences.getBoolean(PREF_SHOW_SYSTEM_RINGTONES, false))
                     (getNames(if (athanId == 1) 1 else 0, context) + systemRingtoneNames.value)
                         .toList()
                 else
                     getNames(if (athanId == 1) 1 else 0, context).toList()
-            _selectedAlarm.value = context.getString(R.string.default_alert_before_name)
-            if (athanSettings.alertURI.isNotEmpty()) {
-                _selectedAlarm.value =
-                    if (athanSettings.alertURI.startsWith("content")) systemRingtoneNames.value[systemRingtoneUris.value.indexOf(
-                        athanSettings.alertURI.toUri()
-                    )]
-                    else when (athanSettings.alertURI) {
-                        "" -> context.getString(R.string.default_alert_before_name)
-                        else -> {
-                            val name = getFileNameFromLink(athanSettings.alertURI)
-                            val all = athanDB.athanDAO().getAllAthans()
-                            var n = ""
-                            for (a in all) if (a.link.contains(name)) n = a.name
-                            n
-                        }
-                    }
-            }
+            _selectedAlarm.value = resolveSelectedName(
+                uriValue = athanSettings.alertURI,
+                defaultName = context.getString(R.string.default_alert_before_name),
+                allAthans = allAthans,
+            )
             _alarmNames.value =
                 if (context.preferences.getBoolean(PREF_SHOW_SYSTEM_RINGTONES, false))
                     (getNames(2, context) + systemRingtoneNames.value).toList()
@@ -201,11 +181,29 @@ class AthanSettingsViewModel(
         }
     }
 
+    private fun resolveSelectedName(
+        uriValue: String,
+        defaultName: String,
+        allAthans: List<ir.namoo.commons.model.Athan>,
+    ): String {
+        if (uriValue.isEmpty()) return defaultName
+        if (uriValue.startsWith("content")) {
+            val ringtoneIndex = systemRingtoneUris.value.indexOf(uriValue.toUri())
+            return systemRingtoneNames.value.getOrNull(ringtoneIndex) ?: defaultName
+        }
+        val fileName = getFileNameFromLink(uriValue)
+        return allAthans.firstOrNull { it.link.contains(fileName) }?.name ?: defaultName
+    }
+
+    private fun persistSettings() {
+        athanSettingsDB.athanSettingsDAO().update(athanSettings)
+    }
+
     fun updateAthanState(context: Context) {
         viewModelScope.launch {
             athanSettings.apply { state = !state }
             _athanState.value = athanSettings.state
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
             update(context, true)
         }
     }
@@ -214,7 +212,7 @@ class AthanSettingsViewModel(
         viewModelScope.launch {
             athanSettings.playType = newPlayType
             _playType.value = newPlayType
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
         }
     }
 
@@ -222,7 +220,7 @@ class AthanSettingsViewModel(
         viewModelScope.launch {
             athanSettings.apply { playDoa = !playDoa }
             _playDoa.value = athanSettings.playDoa
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
         }
     }
 
@@ -230,7 +228,7 @@ class AthanSettingsViewModel(
         viewModelScope.launch {
             athanSettings.apply { isBeforeEnabled = !isBeforeEnabled }
             _enableBefore.value = athanSettings.isBeforeEnabled
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
             update(context, true)
         }
     }
@@ -239,7 +237,7 @@ class AthanSettingsViewModel(
         viewModelScope.launch {
             athanSettings.beforeAlertMinute = minutes
             _beforeMinute.value = minutes
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
             update(context, true)
         }
     }
@@ -248,7 +246,7 @@ class AthanSettingsViewModel(
         viewModelScope.launch {
             athanSettings.apply { isAfterEnabled = !isAfterEnabled }
             _enableAfter.value = athanSettings.isAfterEnabled
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
             update(context, true)
         }
     }
@@ -258,7 +256,7 @@ class AthanSettingsViewModel(
         viewModelScope.launch {
             athanSettings.afterAlertMinute = minutes
             _afterMinute.value = minutes
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
             update(context, true)
         }
     }
@@ -267,7 +265,7 @@ class AthanSettingsViewModel(
         viewModelScope.launch {
             athanSettings.apply { isSilentEnabled = !isSilentEnabled }
             _enableSilent.value = athanSettings.isSilentEnabled
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
             update(context, true)
         }
     }
@@ -276,7 +274,7 @@ class AthanSettingsViewModel(
         viewModelScope.launch {
             athanSettings.silentMinute = minutes
             _silentMinute.value = minutes
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
             update(context, true)
         }
     }
@@ -305,7 +303,7 @@ class AthanSettingsViewModel(
         viewModelScope.launch {
             athanSettings.apply { isAscending = !isAscending }
             _ascendingVolume.value = athanSettings.isAscending
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
         }
     }
 
@@ -313,61 +311,63 @@ class AthanSettingsViewModel(
         viewModelScope.launch {
             athanSettings.athanVolume = volume
             _volume.value = volume
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
         }
     }
 
     fun updateSelectedAthan(context: Context, selectedAthan: String) {
         viewModelScope.launch {
             val position = athanNames.value.indexOf(selectedAthan)
-            if (position == 0) {
+            if (position <= 0) {
                 athanSettings.athanURI = ""
                 _selectedAthan.value =
                     if (athanId == 1) context.getString(R.string.default_fajr_athan_name)
                     else context.getString(R.string.default_athan_name)
             } else {
-                val selectedName = athanNames.value[position]
+                val selectedName = athanNames.value.getOrNull(position) ?: return@launch
                 if (systemRingtoneNames.value.contains(selectedName)) {
                     val athanUri =
-                        systemRingtoneUris.value[systemRingtoneNames.value.indexOf(selectedName)]
+                        systemRingtoneUris.value.getOrNull(systemRingtoneNames.value.indexOf(selectedName))
+                            ?: return@launch
                     athanSettings.athanURI = athanUri.toString()
                     _selectedAthan.value = selectedName
-                } else for (d in athanDB.athanDAO()
-                    .getAllAthans()) if (selectedName == d.name) {
-                    val athanUri = getAthanUriFor(context, getFileNameFromLink(d.link))
-                    if (athanUri != null) {
-                        athanSettings.athanURI = athanUri.toString()
-                        _selectedAthan.value = selectedName
+                } else {
+                    athanDB.athanDAO().getAllAthans().firstOrNull { selectedName == it.name }?.let { athan ->
+                        getAthanUriFor(context, getFileNameFromLink(athan.link))?.let { athanUri ->
+                            athanSettings.athanURI = athanUri.toString()
+                            _selectedAthan.value = selectedName
+                        }
                     }
                 }
             }
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
         }
     }
 
     fun updateSelectedAlarm(context: Context, selectedAlarm: String) {
         viewModelScope.launch {
             val position = alarmNames.value.indexOf(selectedAlarm)
-            if (position == 0) {
+            if (position <= 0) {
                 athanSettings.alertURI = ""
                 _selectedAlarm.value = context.getString(R.string.default_alert_before_name)
             } else {
-                val selectedName = alarmNames.value[position]
+                val selectedName = alarmNames.value.getOrNull(position) ?: return@launch
                 if (systemRingtoneNames.value.contains(selectedName)) {
                     val alertUri =
-                        systemRingtoneUris.value[systemRingtoneNames.value.indexOf(selectedName)]
+                        systemRingtoneUris.value.getOrNull(systemRingtoneNames.value.indexOf(selectedName))
+                            ?: return@launch
                     athanSettings.alertURI = alertUri.toString()
                     _selectedAlarm.value = selectedName
-                } else for (d in athanDB.athanDAO()
-                    .getAllAthans()) if (selectedName == d.name) {
-                    val alertUri = getAthanUriFor(context, getFileNameFromLink(d.link))
-                    if (alertUri != null) {
-                        athanSettings.alertURI = alertUri.toString()
-                        _selectedAlarm.value = selectedName
+                } else {
+                    athanDB.athanDAO().getAllAthans().firstOrNull { selectedName == it.name }?.let { athan ->
+                        getAthanUriFor(context, getFileNameFromLink(athan.link))?.let { alertUri ->
+                            athanSettings.alertURI = alertUri.toString()
+                            _selectedAlarm.value = selectedName
+                        }
                     }
                 }
             }
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
         }
     }
 
@@ -396,63 +396,86 @@ class AthanSettingsViewModel(
         return res
     }
 
+    fun stopPlayback() {
+        _isAthanPlaying.value = false
+        _isAlarmPlaying.value = false
+        runCatching {
+            if (mediaPlayer.isPlaying) mediaPlayer.stop()
+            mediaPlayer.reset()
+        }.onFailure {
+            runCatching { mediaPlayer.reset() }.onFailure(logException)
+        }
+    }
+
+    private fun startPlayback(
+        context: Context,
+        activity: Activity?,
+        uri: Uri,
+        onPlaybackStarted: () -> Unit,
+        onPlaybackCompleted: () -> Unit,
+    ) {
+        stopPlayback()
+        onPlaybackStarted()
+        mediaPlayer.apply {
+            runCatching {
+                reset()
+                setDataSource(context, uri)
+                setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+                )
+                activity?.volumeControlStream = AudioManager.STREAM_ALARM
+                setOnCompletionListener { onPlaybackCompleted() }
+                prepare()
+                start()
+            }.onFailure {
+                onPlaybackCompleted()
+                logException(it)
+            }
+        }
+    }
+
     fun playAthan(context: Context, activity: Activity?) {
         viewModelScope.launch {
-            if (mediaPlayer.isPlaying) mediaPlayer.pause()
             if (isAthanPlaying.value) {
-                _isAthanPlaying.value = false
+                stopPlayback()
             } else {
-                _isAthanPlaying.value = true
-                _isAlarmPlaying.value = false
-
                 val uri = if (athanSettings.athanURI == "") if (athanSettings.athanKey == "FAJR")
                     getDefaultFajrAthanUri(context)
                 else getDefaultAthanUri(context)
                 else athanSettings.athanURI.toUri()
-                mediaPlayer.apply {
-                    runCatching {
-                        reset()
-                        setDataSource(context, uri)
-                        setAudioAttributes(
-                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
-                        )
-                        activity?.volumeControlStream = AudioManager.STREAM_ALARM
-                        setOnCompletionListener { _isAthanPlaying.value = false }
-                        prepare()
-                        start()
-                    }.onFailure(logException)
-                }
+                startPlayback(
+                    context = context,
+                    activity = activity,
+                    uri = uri,
+                    onPlaybackStarted = {
+                        _isAthanPlaying.value = true
+                        _isAlarmPlaying.value = false
+                    },
+                    onPlaybackCompleted = { _isAthanPlaying.value = false },
+                )
             }
         }
     }
 
     fun playAlarm(context: Context, activity: Activity?) {
         viewModelScope.launch {
-            if (mediaPlayer.isPlaying) mediaPlayer.pause()
             if (isAlarmPlaying.value) {
-                _isAlarmPlaying.value = false
+                stopPlayback()
             } else {
-                _isAlarmPlaying.value = true
-                _isAthanPlaying.value = false
-
                 val uri = if (athanSettings.alertURI == "")
                     getDefaultAlertUri(context)
                 else athanSettings.alertURI.toUri()
-                mediaPlayer.apply {
-                    runCatching {
-                        reset()
-                        setDataSource(context, uri)
-                        setAudioAttributes(
-                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
-                        )
-                        activity?.volumeControlStream = AudioManager.STREAM_ALARM
-                        setOnCompletionListener { _isAlarmPlaying.value = false }
-                        prepare()
-                        start()
-                    }.onFailure(logException)
-                }
+                startPlayback(
+                    context = context,
+                    activity = activity,
+                    uri = uri,
+                    onPlaybackStarted = {
+                        _isAlarmPlaying.value = true
+                        _isAthanPlaying.value = false
+                    },
+                    onPlaybackCompleted = { _isAlarmPlaying.value = false },
+                )
             }
         }
     }
@@ -462,7 +485,7 @@ class AthanSettingsViewModel(
             _isLoading.value = true
             athanSettings.backgroundUri = newBackground
             _selectedBackground.value = newBackground
-            athanSettingsDB.athanSettingsDAO().update(athanSettings)
+            persistSettings()
             _isLoading.value = false
         }
     }
@@ -470,7 +493,7 @@ class AthanSettingsViewModel(
     override fun onCleared() {
         super.onCleared()
         runCatching {
-            mediaPlayer.stop()
+            stopPlayback()
             mediaPlayer.release()
         }
     }

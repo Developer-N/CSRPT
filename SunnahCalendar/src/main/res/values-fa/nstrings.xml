@@ -111,6 +111,15 @@
     <string name="update_available">آپدیت جدید با تغییرات زیر از راه رسید، برنامه را آپدیت کنید تا عملکر برنامه پایدارتر باشد و بتوانید از امکانات جدید استفاده کنید.\n</string>
     <string name="download">دانلود</string>
     <string name="downloading">در حال دانلود</string>
+    <string name="download_athan_dialog_title">دانلود اذان</string>
+    <string name="download_alarm_dialog_title">دانلود هشدار</string>
+    <string name="athan_download_empty_message">فعلا موردی برای نمایش وجود ندارد. لطفا بعدا دوباره تلاش کنید.</string>
+    <string name="athan_preview_loading">در حال بارگذاری پیش نمایش…</string>
+    <string name="athan_preview_playing">پیش نمایش در حال پخش است</string>
+    <string name="athan_ready_to_download">آماده دانلود</string>
+    <string name="athan_downloaded_ready">دانلود شده و آماده استفاده</string>
+    <string name="preview_failed_message">پیش نمایش قابل پخش نیست.</string>
+    <string name="close_after_downloads_finish">منتظر اتمام دانلود</string>
     <string name="markets">بروزرسانی از فروشگاه</string>
 
     <string name="renew_location">تازه کردن موقعیت</string>
@@ -210,8 +219,18 @@
     <string name="alert">هشدار!</string>
     <string name="delete_note_alert_message">آیا از حذف یادداشت مطمئن هستید؟</string>
     <string name="delete_quran_audio_alert_message">آیا از حذف فایل های صوتی مطمئن هستید؟</string>
+    <string name="download_all">دانلود همه</string>
+    <string name="cancel_all_downloads">لغو همه</string>
+    <string name="download_queued">در صف</string>
+    <string name="download_overall_progress">پیشرفت کلی</string>
+    <string name="download_failed_count">ناموفق</string>
     <string name="download_completed_unzip">دانلود تمام شد! -> در حال استخراج فایل ها …</string>
     <string name="files_are_ready">فایل ها آماده هستند.</string>
+    <string name="quran_download_notification_channel_name">دانلود صوت قرآن</string>
+    <string name="quran_download_notification_title_single">در حال دانلود صوت قرآن - %1$s</string>
+    <string name="quran_download_notification_text_single">%1$s از %2$s سوره آماده است. سوره فعلی: %3$s (%4$s٪)</string>
+    <string name="quran_download_notification_title_multi">در حال دانلود صوت قرآن برای %1$s قاری</string>
+    <string name="quran_download_notification_text_multi">%1$s از %2$s سوره آماده است و %3$s مورد هنوز فعال یا در صف هستند.</string>
     <string name="sort_order">مرتب سازی فهرست</string>
     <string name="go_to_page">برو به صفحه</string>
     <string name="page">صفحه</string>
@@ -295,20 +314,31 @@
     <string name="select_from_gallery">انتخاب از گالری</string>
 
     <string name="help_fix_athan_problems">راهنمای رفع مشکل پخش اذان(کلیک کنید)</string>
-    <string name="help_fix_athan_problems_msg">برای رفع مشکل پخش اذان و عملکرد صحیح برنامه موارد زیر را بررسی کنید و گزینه هایی که علامت هشدار دارند مجوز مورد نظر را فعال کنید.</string>
+    <string name="help_fix_athan_problems_msg">برای رفع مشکل پخش اذان موارد زیر را بررسی کنید. موارد مهم بیشترین تاثیر را روی پخش به موقع اذان دارند، موارد پیشنهادی پایداری برنامه را بهتر می کنند و مورد شیائومی باید به صورت دستی تایید شود.</string>
+    <string name="help_fix_athan_summary_ready">همه بررسی های قابل انجام، مناسب هستند.</string>
+    <string name="help_fix_athan_summary_counts">باقی مانده: %1$d مورد مهم، %2$d مورد پیشنهادی، %3$d بررسی دستی</string>
 
     <string name="show_overly_permission_title">مجوز قرار گرفتن روی سایر برنامه ها</string>
     <string name="show_overly_permission_msg">این مجوز باید فعال باشد تا برنامه بتواند هنگام پخش اذان در حالت تمام صفحه روی برنامه های دیگر نشان داده شود.</string>
 
     <string name="phone_state_permission_title">مجوز بررسی وضعیت تلفن</string>
-    <string name="phone_state_permission_msg">برای جلوگیری از پخش اذان هنگام مکالمه با تلفن باید برنامه مجوز بررسی وضعیت تلفن را داشته باشد.</string>
+    <string name="phone_state_permission_msg">این مجوز کمک می کند هنگام تماس تلفنی، اذان پخش نشود.</string>
 
     <string name="post_notification_permission_title">مجوز نمایش اعلان</string>
-    <string name="post_notification_permission_msg">برای نمایش اعلان باید برنامه مجوز نمایش اعلان را داشته باشد.</string>
+    <string name="post_notification_permission_msg">در اندروید ۱۳ به بالا اگر از حالت پخش در اعلان یا یادآورها استفاده می کنید، مجوز اعلان را فعال کنید.</string>
 
 
     <string name="battery_optimization_title">بهینه سازی باتری</string>
-    <string name="battery_optimization_msg">برای اینکه برنامه در پس زمینه عملکرد درستی داشته باشد، اذان به موقع پخش شود و اعلان و ویجت ها به صورت خودکار بروزرسانی شوند باید برنامه را به لیست استثنا از بهینه سازی باتری اضافه کنید. (در صفحه باز شده روی بهینه نشده کلیک کنید، گزینه ی همه برنامه ها را انتخاب کنید، تقویم را پیدا کنید و روی آن کلیک کنید، گزینه بهینه سازی نشود را انتخاب کرده و روی تمام کلیک کنید. )</string>
+    <string name="battery_optimization_msg">برای اینکه برنامه در پس زمینه عملکرد درستی داشته باشد، اذان به موقع پخش شود و اعلان و ویجت ها به صورت خودکار بروزرسانی شوند، برنامه را از بهینه سازی باتری خارج کنید. (در صفحه باز شده روی بهینه نشده کلیک کنید، گزینه همه برنامه ها را انتخاب کنید، برنامه را پیدا کنید و گزینه بهینه سازی نشود را فعال کنید.)</string>
+
+    <string name="fix_athan_status_ready">فعال است</string>
+    <string name="fix_athan_status_needs_action">نیاز به اقدام</string>
+    <string name="fix_athan_status_recommended">پیشنهادی</string>
+    <string name="fix_athan_status_manual_check">بررسی دستی</string>
+    <string name="fix_athan_action_open_settings">باز کردن تنظیمات</string>
+    <string name="fix_athan_action_request_permission">اعطای مجوز</string>
+    <string name="fix_athan_action_mark_checked">فعال کردم</string>
+    <string name="fix_athan_action_mark_unchecked">عدم تایید</string>
 
     <string name="other_checks">روی این گزینه کلیک کنید و در صفحه ی باز شده، مجوزهای اعلان، سایر مجوزها، راه اندازی خودکار، بهینه سازی باتری و نمایش روی سایر برنامه ها را در صورت وجود بررسی کنید و از فعال بودن آن ها مطمئن شوید.
     \n
@@ -358,6 +388,8 @@
     <string name="next_athan_text_color_summary">انتخاب رنگ دلخواه برای نوشته‌ اذان بعدی در ویجت</string>
 
     <string name="xiaomi_background_popup_permission_title">باز کردن پنجره‌های جدید و نمایش بر روی صفحه قفل (شیائومی)</string>
-    <string name="xiaomi_background_popup_permission_msg">در گوشی‌های شیائومی، برنامه نیاز دارد تا بتواند هنگام اجرا در پس‌زمینه، پنجره‌های جدید باز کند و روی صفحه قفل اعلان‌ها را نمایش دهد. این مجوزها در صفحهٔ اطلاعات برنامه، در بخش «سایر مجوزها» با عنوان «باز کردن پنجره‌های جدید هنگام اجرا در پس‌زمینه» و «نمایش بر روی صفحه قفل» قرار دارند و باید حتماً فعال باشند تا اذان‌ها و یادآورها به‌درستی نمایش داده شوند. آن‌ها را فعال کنید و از این خطا چشم پوشی کنید!</string>
+    <string name="xiaomi_background_popup_permission_msg">در گوشی های شیائومی، ردمی و پوکو، در صفحه اطلاعات برنامه بخش «سایر مجوزها» را باز کنید و مجوزهایی با عنوانی شبیه «باز کردن پنجره های جدید هنگام اجرا در پس زمینه» و در صورت وجود «نمایش روی صفحه قفل» را فعال کنید. برای این مجوزهای اختصاصی MIUI، اندروید API عمومی و قابل اعتمادی برای بررسی مستقیم ارائه نمی کند؛ بنابراین بعد از فعال سازی، این مرحله را به صورت دستی تایید کنید.</string>
+
+    <string name="update">بروزرسانی</string>
 
 </resources>

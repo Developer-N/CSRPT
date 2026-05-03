@@ -1,6 +1,5 @@
 package ir.namoo.commons.repository
 
-import com.byagowi.persiancalendar.utils.logException
 import ir.namoo.commons.model.CityModel
 import ir.namoo.commons.model.PrayTimesResponse
 import ir.namoo.commons.model.ProvinceModel
@@ -13,7 +12,7 @@ import kotlinx.coroutines.flow.flowOn
 
 class PrayTimeRepository(
     private val localRepository: LocalPrayTimeRepository,
-    private val remoteRepository: RemoteRepository
+    private val remoteRepository: RemoteRepository,
 ) {
     fun getAndUpdateCities() = flow {
         runCatching {
@@ -28,9 +27,9 @@ class PrayTimeRepository(
             localRepository.insertCities(remoteCityList)
 
             emit(DataState.Success(localRepository.getAllCity()))
-
-        }.onFailure { emit(DataState.Error(it.message ?: "Error get cities")) }
-            .getOrElse { emit(DataState.Error(it.message ?: "Error get cities")) }
+        }.onFailure {
+            emit(DataState.Error(it.message ?: "Error get cities"))
+        }
     }.flowOn(Dispatchers.IO)
 
     suspend fun getLocalCityList(): List<CityModel> {
@@ -58,8 +57,9 @@ class PrayTimeRepository(
                 localRepository.insertCities(remoteRepository.getAllCities())
             }
             emit(DataState.Success(remoteRepository.getAddedCities()))
-        }.onFailure { emit(DataState.Error(it.message ?: "Error get cities")) }
-            .getOrElse { emit(DataState.Error(it.message ?: "Error get cities")) }
+        }.onFailure {
+            emit(DataState.Error(it.message ?: "Error get cities"))
+        }
     }.flowOn(Dispatchers.IO)
 
     fun getTimesForCityAndSaveToLocalDB(id: Int) = flow {
@@ -68,17 +68,20 @@ class PrayTimeRepository(
             when (val result = remoteRepository.getPrayTimesFor(id)) {
                 is DataResult.Error -> emit(DataState.Error(result.message))
                 is DataResult.Success -> {
-                    result.data as PrayTimesResponse
-                    if (result.data.status == 1) {
+                    val response = result.data as? PrayTimesResponse
+                    if (response == null) {
+                        emit(DataState.Error("Error get times"))
+                    } else if (response.status == 1) {
                         localRepository.clearDownloadFor(id)
-                        localRepository.insertToDownload(modelToDBTimes(result.data.data))
+                        localRepository.insertToDownload(modelToDBTimes(response.data))
                         emit(DataState.Success(true))
-                    } else emit(DataState.Error(result.data.msg))
+                    } else emit(DataState.Error(response.msg))
                 }
             }
-        }.onFailure { emit(DataState.Error(it.message ?: "Error get times")) }
-            .getOrElse { emit(DataState.Error(it.message ?: "Error get times")) }
-    }
+        }.onFailure {
+            emit(DataState.Error(it.message ?: "Error get times"))
+        }
+    }.flowOn(Dispatchers.IO)
 
     fun getLastUpdateInfo() = flow {
         emit(DataState.Loading)
@@ -89,7 +92,6 @@ class PrayTimeRepository(
             }
         }.onFailure {
             emit(DataState.Error("Error get updates! ${it.message}"))
-            logException
         }
     }.flowOn(Dispatchers.IO)
 
@@ -101,7 +103,6 @@ class PrayTimeRepository(
             else emit(DataResult.Success(appInfo))
         }.onFailure {
             emit(DataResult.Error("Error get Application Info $it"))
-            logException
         }
     }.flowOn(Dispatchers.IO)
 
@@ -115,7 +116,6 @@ class PrayTimeRepository(
             }
         }.onFailure {
             emit(DataState.Error("Error getAthansOrAlarms: message: ${it.message}"))
-            logException
         }
     }.flowOn(Dispatchers.IO)
 
@@ -128,7 +128,6 @@ class PrayTimeRepository(
             }
         }.onFailure {
             emit(DataState.Error("Error sendEvent: message ${it.message}"))
-            logException
         }
     }.flowOn(Dispatchers.IO)
 

@@ -1,20 +1,21 @@
 package com.byagowi.persiancalendar.ui.common
 
 import android.os.Build
-import android.view.View
-import android.view.ViewParent
-import android.view.Window
 import android.view.WindowManager
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
+import com.byagowi.persiancalendar.ui.utils.findDialogWindow
 
 @Composable
-fun DialogSurface(content: @Composable () -> Unit) {
+fun DialogSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     SetupDialogBlur()
     val containerColor = AlertDialogDefaults.containerColor
     Surface(
@@ -23,6 +24,7 @@ fun DialogSurface(content: @Composable () -> Unit) {
         contentColor = contentColorFor(containerColor),
         tonalElevation = AlertDialogDefaults.TonalElevation,
         content = content,
+        modifier = modifier,
     )
 }
 
@@ -31,7 +33,7 @@ fun DialogSurface(content: @Composable () -> Unit) {
 // It also follows parts of https://source.android.com/docs/core/display/window-blurs
 @Composable
 private fun SetupDialogBlur() {
-    val window = LocalView.current.findWindow()
+    val window = LocalView.current.findDialogWindow()
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
         window?.windowManager?.isCrossWindowBlurEnabled != true
     ) return
@@ -43,9 +45,3 @@ private fun SetupDialogBlur() {
         window.attributes = window.attributes
     }
 }
-
-private fun View.findWindow(): Window? =
-    (this as? DialogWindowProvider ?: parent?.findDialogWindowProvider())?.window
-
-private tailrec fun ViewParent.findDialogWindowProvider(): DialogWindowProvider? =
-    this as? DialogWindowProvider ?: parent?.findDialogWindowProvider()

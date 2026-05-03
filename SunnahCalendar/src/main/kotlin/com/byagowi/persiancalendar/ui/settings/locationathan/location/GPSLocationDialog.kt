@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -40,6 +41,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.getSystemService
 import com.byagowi.persiancalendar.LRM
 import com.byagowi.persiancalendar.R
+import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.global.spacedColon
 import com.byagowi.persiancalendar.ui.common.AppDialog
 import com.byagowi.persiancalendar.ui.utils.SettingsHorizontalPaddingItem
@@ -59,27 +61,30 @@ import kotlin.time.Duration.Companion.seconds
 @Composable
 private fun AskForLocationPermissionDialog(setGranted: (Boolean) -> Unit) {
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
+        ActivityResultContracts.RequestMultiplePermissions(),
     ) { setGranted(it.entries.any()) }
 
     var showDialog by rememberSaveable { mutableStateOf(true) }
     if (showDialog) AppDialog(
         title = { Text(stringResource(R.string.location_access)) },
         confirmButton = {
-            TextButton(onClick = {
-                showDialog = false
-                launcher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                        Manifest.permission.ACCESS_FINE_LOCATION
+            TextButton(
+                onClick = {
+                    showDialog = false
+                    launcher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                        ),
                     )
-                )
-            }) { Text(stringResource(R.string.continue_button)) }
+                },
+            ) { Text(stringResource(R.string.continue_button)) }
         },
         dismissButton = {
             TextButton(onClick = { setGranted(false) }) { Text(stringResource(R.string.cancel)) }
         },
-        onDismissRequest = { setGranted(false) }) {
+        onDismissRequest = { setGranted(false) },
+    ) {
         Text(
             stringResource(R.string.phone_location_required),
             Modifier.padding(horizontal = SettingsHorizontalPaddingItem.dp),
@@ -88,20 +93,24 @@ private fun AskForLocationPermissionDialog(setGranted: (Boolean) -> Unit) {
 }
 
 @Composable
-fun GPSLocationDialog(onDismissRequest: () -> Unit) {
+fun GPSLocationDialog(
+    modifier: Modifier = Modifier,
+    onDismissRequest: () -> Unit,
+) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var isGranted by remember { mutableStateOf<Boolean?>(null) }
     if (ActivityCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_FINE_LOCATION
+            context, Manifest.permission.ACCESS_FINE_LOCATION,
         ) != PackageManager.PERMISSION_GRANTED && ActivityCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_COARSE_LOCATION
+            context, Manifest.permission.ACCESS_COARSE_LOCATION,
         ) != PackageManager.PERMISSION_GRANTED
     ) {
         return if (isGranted == null) AskForLocationPermissionDialog { isGranted = it }
         else onDismissRequest()
     }
 
-    var message by remember { mutableStateOf(context.getString(R.string.wait_for_gps)) }
+    var message by remember { mutableStateOf(resources.getString(R.string.wait_for_gps)) }
     var coordinates by remember { mutableStateOf<Coordinates?>(null) }
     var cityName by remember { mutableStateOf<String?>(null) }
     var countryCode by remember { mutableStateOf<String?>(null) }
@@ -120,21 +129,23 @@ fun GPSLocationDialog(onDismissRequest: () -> Unit) {
                 }
             }.onFailure(logException)
         }
-        if (showPhoneSettingsDialog) {
-            return AppDialog(
-                onDismissRequest = onDismissRequest, confirmButton = {
-                    TextButton(onClick = {
+        if (showPhoneSettingsDialog) return AppDialog(
+            onDismissRequest = onDismissRequest,
+            confirmButton = {
+                TextButton(
+                    onClick = {
                         onDismissRequest()
                         runCatching {
                             context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                         }.onFailure(logException)
-                    }) { Text(stringResource(R.string.accept)) }
-                }) {
-                Text(
-                    stringResource(R.string.gps_internet_description),
-                    modifier = Modifier.padding(horizontal = SettingsHorizontalPaddingItem.dp),
-                )
-            }
+                    },
+                ) { Text(stringResource(R.string.accept)) }
+            },
+        ) {
+            Text(
+                stringResource(R.string.gps_internet_description),
+                modifier = Modifier.padding(horizontal = SettingsHorizontalPaddingItem.dp),
+            )
         }
     }
 
@@ -150,54 +161,49 @@ fun GPSLocationDialog(onDismissRequest: () -> Unit) {
 
             override fun onProviderEnabled(provider: String) {
                 isOneProviderEnabled = true
-                message = context.getString(R.string.wait_for_gps)
+                message = resources.getString(R.string.wait_for_gps)
             }
 
             override fun onProviderDisabled(provider: String) {
                 if (!isOneProviderEnabled) message =
-                    context.getString(R.string.enable_location_services)
+                    resources.getString(R.string.enable_location_services)
             }
         }
 
         if (LocationManager.GPS_PROVIDER in locationManager.allProviders) {
             locationManager.requestLocationUpdates(
-                LocationManager.GPS_PROVIDER, 0, 0f, locationListener
+                LocationManager.GPS_PROVIDER, 0, 0f, locationListener,
             )
         }
         if (LocationManager.NETWORK_PROVIDER in locationManager.allProviders) {
             locationManager.requestLocationUpdates(
-                LocationManager.NETWORK_PROVIDER, 0, 0f, locationListener
+                LocationManager.NETWORK_PROVIDER, 0, 0f, locationListener,
             )
         }
 
         onDispose {
             @SuppressLint("MissingPermission") if (ActivityCompat.checkSelfPermission(
-                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                    context, Manifest.permission.ACCESS_FINE_LOCATION,
                 ) == PackageManager.PERMISSION_GRANTED || ActivityCompat.checkSelfPermission(
-                    context, Manifest.permission.ACCESS_COARSE_LOCATION
+                    context, Manifest.permission.ACCESS_COARSE_LOCATION,
                 ) == PackageManager.PERMISSION_GRANTED
             ) locationManager.removeUpdates(locationListener)
         }
     }
 
-    coordinates?.also { coord ->
-        LaunchedEffect(coord) {
-            // Don't set elevation/altitude even from GPS, See #1011
-            val coordinates = Coordinates(coord.latitude, coord.longitude, .0)
-            context.preferences.saveLocation(coordinates, "", "")
-            geocode(context, coordinates) {
-                countryCode = it?.countryCode
-                cityName = it?.friendlyName
-                context.preferences.saveLocation(
-                    coordinates,
-                    cityName.orEmpty(),
-                    countryCode.orEmpty(),
-                )
-            }
-        }
+    LaunchedEffect(coordinates) {
+        // Remove elevation/altitude even from GPS, see #1011
+        val coordinates = coordinates?.copy(elevation = .0) ?: return@LaunchedEffect
+        context.preferences.saveLocation(coordinates, "", "")
+        // Save it once before and once after geocode, just in case
+        val address = geocode(context, coordinates.latitude, coordinates.longitude)
+        countryCode = address?.countryCode
+        cityName = address?.friendlyName
+        context.preferences.saveLocation(coordinates, cityName.orEmpty(), countryCode.orEmpty())
     }
 
     AppDialog(
+        modifier = modifier,
         onDismissRequest = onDismissRequest,
         dismissButton = coordinates?.run {
             {
@@ -221,25 +227,26 @@ fun GPSLocationDialog(onDismissRequest: () -> Unit) {
         )
         val text = buildAnnotatedString {
             appendLine(
-                "%s$spacedColon$LRM%.4f°%s%s$spacedColon$LRM%.4f°".format(
-                    Locale.getDefault(),
+                "%s$spacedColon$LRM%s°%s%s$spacedColon$LRM%s°".format(
                     stringResource(R.string.latitude),
-                    coord.latitude,
+                    numeral.format("%.4f".format(Locale.ENGLISH, coord.latitude)),
                     "\n",
                     stringResource(R.string.longitude),
-                    coord.longitude
-                )
+                    numeral.format("%.4f".format(Locale.ENGLISH, coord.longitude)),
+                ),
             )
             val geoLink = "geo:${coord.latitude},${coord.longitude}"
             withLink(
                 link = LinkAnnotation.Clickable(
-                    tag = "pluscode", styles = TextLinkStyles(
+                    tag = "pluscode",
+                    styles = TextLinkStyles(
                         SpanStyle(
                             color = MaterialTheme.colorScheme.primary,
-                            textDecoration = TextDecoration.Underline
-                        )
-                    )
-                ) { context.shareText(geoLink, cityName.orEmpty()) }) { appendLine(geoLink) }
+                            textDecoration = TextDecoration.Underline,
+                        ),
+                    ),
+                ) { context.shareText(geoLink, cityName.orEmpty()) },
+            ) { appendLine(geoLink) }
             appendLine(formatCoordinateISO6709(coord.latitude, coord.longitude, coord.elevation))
             cityName?.also(::appendLine)
             countryCode?.also(::appendLine)
@@ -247,13 +254,15 @@ fun GPSLocationDialog(onDismissRequest: () -> Unit) {
                 "https://plus.codes/" + OpenLocationCode.encode(coord.latitude, coord.longitude)
             withLink(
                 link = LinkAnnotation.Clickable(
-                    tag = "pluscode", styles = TextLinkStyles(
+                    tag = "pluscode",
+                    styles = TextLinkStyles(
                         SpanStyle(
                             color = MaterialTheme.colorScheme.primary,
-                            textDecoration = TextDecoration.Underline
-                        )
-                    )
-                ) { context.shareText(plusLink, cityName.orEmpty()) }) { append(plusLink) }
+                            textDecoration = TextDecoration.Underline,
+                        ),
+                    ),
+                ) { context.shareText(plusLink, cityName.orEmpty()) },
+            ) { append(plusLink) }
         }
         SelectionContainer { Text(text, modifier = textModifier, textAlign = TextAlign.Center) }
     }

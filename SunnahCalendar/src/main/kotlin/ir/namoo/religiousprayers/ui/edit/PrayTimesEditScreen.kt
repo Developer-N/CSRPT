@@ -4,9 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,15 +61,17 @@ import ir.namoo.religiousprayers.ui.settings.athan.SettingSwitch
 import org.koin.androidx.compose.koinViewModel
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedTransitionScope.PrayTimesEditScreen(
     openNavigationRail: () -> Unit,
-    animatedContentScope: AnimatedContentScope,
-    viewModel: EditPrayTimeViewModel = koinViewModel()
+    modifier: Modifier = Modifier,
+    viewModel: EditPrayTimeViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
-    viewModel.loadData(context)
+    LaunchedEffect(context) {
+        viewModel.loadData(context)
+    }
 
     val isLoading by viewModel.isLoading.collectAsState()
     val isEnabled by viewModel.isEnabled.collectAsState()
@@ -85,65 +86,83 @@ fun SharedTransitionScope.PrayTimesEditScreen(
     var showSaveDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showGroupEditDialog by remember { mutableStateOf(false) }
+    val savedMessage = stringResource(id = R.string.saved)
+    val selectedEditedTime = remember(dayNumber, editedTimes) {
+        editedTimes.firstOrNull { it.dayNumber == dayNumber }
+    }
+    val selectedOriginalTime = remember(dayNumber, originalTimes) {
+        originalTimes.firstOrNull { it.dayNumber == dayNumber }
+    }
 
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(text = stringResource(id = R.string.edit_times)) },
-            colors = appTopAppBarColors(),
-            navigationIcon = {
-                NavigationOpenNavigationRailIcon(
-                    animatedContentScope,
-                    openNavigationRail
-                )
-            },
-            actions = {
-                AnimatedVisibility(visible = isEnabled) {
-                    Row {
-                        AppIconButton(
-                            title = stringResource(id = R.string.save),
-                            onClick = { showSaveDialog = true },
-                            icon = Icons.Default.Save
-                        )
-                        ThreeDotsDropdownMenu(animatedContentScope) { closeMenu ->
-                            AppDropdownMenuItem(text = {
-                                Text(text = stringResource(id = R.string.send_times))
-                            }, onClick = {
-                                closeMenu()
-                                sendPrayTimes(context)
-                            }, trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Default.Send,
-                                    contentDescription = stringResource(id = R.string.send_times)
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = { Text(text = stringResource(id = R.string.edit_times)) },
+                colors = appTopAppBarColors(),
+                navigationIcon = { NavigationOpenNavigationRailIcon(openNavigationRail) },
+                actions = {
+                    AnimatedVisibility(visible = isEnabled) {
+                        Row {
+                            AppIconButton(
+                                title = stringResource(id = R.string.save),
+                                onClick = { showSaveDialog = true },
+                                icon = Icons.Default.Save,
+                            )
+                            ThreeDotsDropdownMenu { closeMenu ->
+                                AppDropdownMenuItem(
+                                    text = {
+                                        Text(text = stringResource(id = R.string.send_times))
+                                    },
+                                    onClick = {
+                                        closeMenu()
+                                        sendPrayTimes(context)
+                                    },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Default.Send,
+                                            contentDescription = stringResource(id = R.string.send_times),
+                                        )
+                                    },
                                 )
-                            })
-                            AppDropdownMenuItem(text = {
-                                Text(text = stringResource(id = R.string.group_edit))
-                            }, onClick = {
-                                closeMenu()
-                                showGroupEditDialog = true
-                            }, trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.EditNote,
-                                    contentDescription = stringResource(id = R.string.group_edit)
+                                AppDropdownMenuItem(
+                                    text = {
+                                        Text(text = stringResource(id = R.string.group_edit))
+                                    },
+                                    onClick = {
+                                        closeMenu()
+                                        showGroupEditDialog = true
+                                    },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.EditNote,
+                                            contentDescription = stringResource(id = R.string.group_edit),
+                                        )
+                                    },
                                 )
-                            })
-                            AppDropdownMenuItem(text = {
-                                Text(text = stringResource(id = R.string.clear_change))
-                            }, onClick = {
-                                closeMenu()
-                                showClearDialog = true
-                            }, trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = stringResource(id = R.string.clear_change)
+                                AppDropdownMenuItem(
+                                    text = {
+                                        Text(text = stringResource(id = R.string.clear_change))
+                                    },
+                                    onClick = {
+                                        closeMenu()
+                                        showClearDialog = true
+                                    },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = stringResource(id = R.string.clear_change),
+                                        )
+                                    },
                                 )
-                            })
+                            }
                         }
                     }
-                }
 
-            })
-    }) { paddingValues ->
+                },
+            )
+        },
+    ) { paddingValues ->
         Surface(
             shape = materialCornerExtraLargeTop(),
             modifier = Modifier
@@ -155,7 +174,7 @@ fun SharedTransitionScope.PrayTimesEditScreen(
                     .fillMaxSize()
                     .padding(4.dp)
                     .padding(bottom = paddingValues.calculateBottomPadding())
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState()),
             ) {
                 SettingSwitch(
                     modifier = Modifier.padding(4.dp),
@@ -165,7 +184,7 @@ fun SharedTransitionScope.PrayTimesEditScreen(
                         viewModel.updateIsEnabled(context)
                     },
                     checkedIcon = Icons.Default.CheckCircle,
-                    unCheckedIcon = Icons.Default.Close
+                    unCheckedIcon = Icons.Default.Close,
                 )
                 AnimatedVisibility(visible = isLoading) {
                     LinearProgressIndicator(
@@ -173,7 +192,7 @@ fun SharedTransitionScope.PrayTimesEditScreen(
                             .fillMaxWidth()
                             .padding(8.dp)
                             .height(8.dp),
-                        strokeCap = StrokeCap.Round
+                        strokeCap = StrokeCap.Round,
                     )
                 }
                 AnimatedVisibility(visible = progress > 0f && progress < 1f) {
@@ -183,7 +202,7 @@ fun SharedTransitionScope.PrayTimesEditScreen(
                             .padding(8.dp)
                             .height(10.dp),
                         progress = { progress },
-                        strokeCap = StrokeCap.Round
+                        strokeCap = StrokeCap.Round,
                     )
                 }
                 AnimatedVisibility(visible = isEnabled) {
@@ -192,7 +211,7 @@ fun SharedTransitionScope.PrayTimesEditScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(4.dp),
-                            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                         ) {
                             Text(
                                 modifier = Modifier
@@ -200,14 +219,15 @@ fun SharedTransitionScope.PrayTimesEditScreen(
                                     .padding(vertical = 4.dp, horizontal = 8.dp),
                                 text = stringResource(id = R.string.edit_time_message),
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp
+                                fontSize = 14.sp,
                             )
                         }
                         EditDateComponent(
                             month = month,
                             day = day,
                             onMonthChanged = { viewModel.updateMonth(it) },
-                            onDayChanged = { viewModel.updateDay(it) })
+                            onDayChanged = { viewModel.updateDay(it) },
+                        )
                         AnimatedContent(targetState = dayNumber, label = "fs") { d ->
                             Row(modifier = Modifier.fillMaxWidth()) {
                                 EditAthanComponent(
@@ -215,17 +235,19 @@ fun SharedTransitionScope.PrayTimesEditScreen(
                                         .weight(1f)
                                         .padding(4.dp),
                                     title = stringResource(id = R.string.fajr),
-                                    editedTime = editedTimes.find { it.dayNumber == d }?.fajr,
-                                    originalTime = originalTimes.find { it.dayNumber == d }?.fajr,
-                                    onTimeChanged = { viewModel.updateFajr(it) })
+                                    editedTime = selectedEditedTime?.takeIf { it.dayNumber == d }?.fajr,
+                                    originalTime = selectedOriginalTime?.takeIf { it.dayNumber == d }?.fajr,
+                                    onTimeChanged = { viewModel.updateFajr(it) },
+                                )
                                 EditAthanComponent(
                                     modifier = Modifier
                                         .weight(1f)
                                         .padding(4.dp),
                                     title = stringResource(id = R.string.sunrise),
-                                    editedTime = editedTimes.find { it.dayNumber == d }?.sunrise,
-                                    originalTime = originalTimes.find { it.dayNumber == d }?.sunrise,
-                                    onTimeChanged = { viewModel.updateSunrise(it) })
+                                    editedTime = selectedEditedTime?.takeIf { it.dayNumber == d }?.sunrise,
+                                    originalTime = selectedOriginalTime?.takeIf { it.dayNumber == d }?.sunrise,
+                                    onTimeChanged = { viewModel.updateSunrise(it) },
+                                )
                             }
                         }
                         AnimatedContent(targetState = dayNumber, label = "da") { d ->
@@ -235,17 +257,19 @@ fun SharedTransitionScope.PrayTimesEditScreen(
                                         .weight(1f)
                                         .padding(4.dp),
                                     title = stringResource(id = R.string.dhuhr),
-                                    editedTime = editedTimes.find { it.dayNumber == d }?.dhuhr,
-                                    originalTime = originalTimes.find { it.dayNumber == d }?.dhuhr,
-                                    onTimeChanged = { viewModel.updateDhuhr(it) })
+                                    editedTime = selectedEditedTime?.takeIf { it.dayNumber == d }?.dhuhr,
+                                    originalTime = selectedOriginalTime?.takeIf { it.dayNumber == d }?.dhuhr,
+                                    onTimeChanged = { viewModel.updateDhuhr(it) },
+                                )
                                 EditAthanComponent(
                                     modifier = Modifier
                                         .weight(1f)
                                         .padding(4.dp),
                                     title = stringResource(id = R.string.asr),
-                                    editedTime = editedTimes.find { it.dayNumber == d }?.asr,
-                                    originalTime = originalTimes.find { it.dayNumber == d }?.asr,
-                                    onTimeChanged = { viewModel.updateAsr(it) })
+                                    editedTime = selectedEditedTime?.takeIf { it.dayNumber == d }?.asr,
+                                    originalTime = selectedOriginalTime?.takeIf { it.dayNumber == d }?.asr,
+                                    onTimeChanged = { viewModel.updateAsr(it) },
+                                )
                             }
                         }
                         AnimatedContent(targetState = dayNumber, label = "mi") { d ->
@@ -255,33 +279,35 @@ fun SharedTransitionScope.PrayTimesEditScreen(
                                         .weight(1f)
                                         .padding(4.dp),
                                     title = stringResource(id = R.string.maghrib),
-                                    editedTime = editedTimes.find { it.dayNumber == d }?.maghrib,
-                                    originalTime = originalTimes.find { it.dayNumber == d }?.maghrib,
-                                    onTimeChanged = { viewModel.updateMaghrib(it) })
+                                    editedTime = selectedEditedTime?.takeIf { it.dayNumber == d }?.maghrib,
+                                    originalTime = selectedOriginalTime?.takeIf { it.dayNumber == d }?.maghrib,
+                                    onTimeChanged = { viewModel.updateMaghrib(it) },
+                                )
                                 EditAthanComponent(
                                     modifier = Modifier
                                         .weight(1f)
                                         .padding(4.dp),
                                     title = stringResource(id = R.string.isha),
-                                    editedTime = editedTimes.find { it.dayNumber == d }?.isha,
-                                    originalTime = originalTimes.find { it.dayNumber == d }?.isha,
-                                    onTimeChanged = { viewModel.updateIsha(it) })
+                                    editedTime = selectedEditedTime?.takeIf { it.dayNumber == d }?.isha,
+                                    originalTime = selectedOriginalTime?.takeIf { it.dayNumber == d }?.isha,
+                                    onTimeChanged = { viewModel.updateIsha(it) },
+                                )
                             }
                         }
                     }
                 }
 
-                AnimatedVisibility(visible = showSaveDialog) {
+                if (showSaveDialog) {
                     AlertDialog(
                         onDismissRequest = { showSaveDialog = false },
                         confirmButton = {
-                            TextButton(onClick = {
-                                showSaveDialog = false
-                                viewModel.saveToDB()
-                                Toast.makeText(
-                                    context, context.getString(R.string.saved), Toast.LENGTH_LONG
-                                ).show()
-                            }) {
+                            TextButton(
+                                onClick = {
+                                    showSaveDialog = false
+                                    viewModel.saveToDB()
+                                    Toast.makeText(context, savedMessage, Toast.LENGTH_LONG).show()
+                                },
+                            ) {
                                 Text(text = stringResource(id = R.string.yes))
                             }
                         },
@@ -294,19 +320,22 @@ fun SharedTransitionScope.PrayTimesEditScreen(
                         text = { Text(text = stringResource(id = R.string.str_dialog_save_message)) },
                         icon = {
                             Icon(
-                                imageVector = Icons.Default.Warning, contentDescription = ""
+                                imageVector = Icons.Default.Warning, contentDescription = null,
                             )
-                        })
+                        },
+                    )
                 }
 
-                AnimatedVisibility(visible = showClearDialog) {
+                if (showClearDialog) {
                     AlertDialog(
                         onDismissRequest = { showClearDialog = false },
                         confirmButton = {
-                            TextButton(onClick = {
-                                showClearDialog = false
-                                viewModel.clearDB(context)
-                            }) {
+                            TextButton(
+                                onClick = {
+                                    showClearDialog = false
+                                    viewModel.clearDB(context)
+                                },
+                            ) {
                                 Text(text = stringResource(id = R.string.yes))
                             }
                         },
@@ -319,16 +348,18 @@ fun SharedTransitionScope.PrayTimesEditScreen(
                         text = { Text(text = stringResource(id = R.string.str_dialog_clear_edited_message)) },
                         icon = {
                             Icon(
-                                imageVector = Icons.Default.Warning, contentDescription = ""
+                                imageVector = Icons.Default.Warning, contentDescription = null,
                             )
-                        })
+                        },
+                    )
                 }
-                AnimatedVisibility(visible = showGroupEditDialog) {
+                if (showGroupEditDialog) {
                     GroupEditDialog(
                         onDismiss = { showGroupEditDialog = false },
                         onGroupEdit = { athan, fm, tm, fd, td, m, f ->
                             viewModel.groupEdit(athan, fm, tm, fd, td, m, f)
-                        })
+                        },
+                    )
                 }
             }
         }
@@ -338,7 +369,7 @@ fun SharedTransitionScope.PrayTimesEditScreen(
 private fun sendPrayTimes(context: Context) {
     val dbFile = File(context.getDatabasePath("sunnah_db").path)
     val uri = FileProvider.getUriForFile(
-        context, "${BuildConfig.APPLICATION_ID}.provider", dbFile
+        context, "${BuildConfig.APPLICATION_ID}.provider", dbFile,
     )
     val shareIntent = Intent(Intent.ACTION_SEND).apply {
         type = "application/octet_stream"

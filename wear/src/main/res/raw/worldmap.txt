@@ -1,0 +1,1 @@
+../../../../../PersianCalendar/src/main/res/raw/worldmap.txt

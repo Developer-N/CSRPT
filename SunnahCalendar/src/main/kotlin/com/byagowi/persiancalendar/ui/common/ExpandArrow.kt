@@ -17,8 +17,8 @@ import androidx.compose.ui.unit.LayoutDirection
 
 @Composable
 fun ExpandArrow(
-    modifier: Modifier = Modifier,
     isExpanded: Boolean,
+    modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
     contentDescription: String? = null,
     isLineStart: Boolean = false,
@@ -30,7 +30,6 @@ fun ExpandArrow(
     } * if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val angle by animateFloatAsState(
         targetValue = targetValue,
-        label = "angle",
         animationSpec = spring(
             stiffness = Spring.StiffnessMediumLow,
             dampingRatio = Spring.DampingRatioMediumBouncy,

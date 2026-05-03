@@ -1,7 +1,9 @@
 package ir.namoo.hadeeth.ui.hadeeth
 
 import android.content.Context
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.byagowi.persiancalendar.R
@@ -10,29 +12,27 @@ import ir.namoo.commons.repository.DataState
 import ir.namoo.hadeeth.repository.Hadeeth
 import ir.namoo.hadeeth.repository.HadeethRepository
 import ir.namoo.hadeeth.repository.LanguageEntity
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 class HadeethViewModel(private val hadeethRepository: HadeethRepository) : ViewModel() {
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading = _isLoading.asStateFlow()
+    private val _isLoading = mutableStateOf(false)
+    val isLoading by _isLoading
 
-    private val _hadeeth = MutableStateFlow<Hadeeth?>(null)
-    val hadeeth = _hadeeth.asStateFlow()
+    private val _hadeeth = mutableStateOf<Hadeeth?>(null)
+    val hadeeth by _hadeeth
 
     private val _languages = mutableStateListOf<LanguageEntity>()
     val languages = _languages
 
-    private val _selectedLanguage = MutableStateFlow("fa")
-    val selectedLanguage = _selectedLanguage.asStateFlow()
+    private val _selectedLanguage = mutableStateOf("fa")
+    val selectedLanguage by _selectedLanguage
 
-    private val _content = MutableStateFlow("")
-    val content = _content.asStateFlow()
+    private val _content = mutableStateOf("")
+    val content by _content
 
-    private val _showRetry = MutableStateFlow(false)
-    val showRetry = _showRetry.asStateFlow()
+    private val _showRetry = mutableStateOf(false)
+    val showRetry by _showRetry
 
     fun loadData(context: Context, hadeethID: String) {
         viewModelScope.launch {
@@ -93,7 +93,7 @@ class HadeethViewModel(private val hadeethRepository: HadeethRepository) : ViewM
                         state.data.let { hadeeth ->
                             _content.value += "📑 "
                             _content.value += context.getString(
-                                R.string.hadeeth_number, hadeethID
+                                R.string.hadeeth_number, hadeethID,
                             )
                             _content.value += " 📑"
                             _content.value += "\n\n"
@@ -104,7 +104,7 @@ class HadeethViewModel(private val hadeethRepository: HadeethRepository) : ViewM
                             _content.value += "${context.getString(R.string.sharh)}: ${hadeeth.explanation}\n\n"
                             if (hadeeth.hints.isNotEmpty()) _content.value += "${
                                 context.getString(
-                                    R.string.benefits
+                                    R.string.benefits,
                                 )
                             }:\n ${
                                 hadeeth.hints.joinToString("\n ")

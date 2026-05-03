@@ -1,149 +1,137 @@
 package com.byagowi.persiancalendar.ui.converter
 
-import android.animation.ValueAnimator
-import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
-import android.os.Build
-import android.util.AttributeSet
-import android.view.View
-import android.view.animation.AccelerateDecelerateInterpolator
-import android.view.animation.OvershootInterpolator
-import androidx.annotation.ColorInt
+import android.graphics.Path.Direction
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.graphics.applyCanvas
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withScale
-import androidx.core.graphics.withTranslation
-import androidx.core.view.isVisible
 import com.byagowi.persiancalendar.ui.utils.shareBinaryFile
 import com.byagowi.persiancalendar.ui.utils.toPngByteArray
-import com.byagowi.persiancalendar.utils.logException
 import io.github.persiancalendar.qr.qr
-import kotlin.math.min
 
-class QrView(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
-    private var qr: List<List<Boolean>> = emptyList()
-    private var previousQr: List<List<Boolean>> = emptyList()
-    private var roundness = 1f
-    private var viewSize = 0
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+@Composable
+fun QrView(
+    text: String,
+    modifier: Modifier = Modifier,
+    onShareActionChange: (() -> Unit) -> Unit,
+) {
+    val qr = remember(text) { qr(text) }
+    val paint = remember { Paint() }
+    val contentColor by rememberUpdatedState(LocalContentColor.current)
+    val path = remember { Path() }
+    var isRounded by rememberSaveable { mutableStateOf(true) }
+    val roundness by animateFloatAsState(if (isRounded) 1f else 0f)
 
-    fun setContentColor(@ColorInt color: Int) {
-        paint.color = color
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        // How much it should be similar to qr vs previousQr, 1 for qr, 0 for previousQr
-        val transitionFactor = transitionAnimator.animatedFraction
-        drawQr(canvas, viewSize, transitionFactor, qr, previousQr)
-    }
-
-    private val roundnessAnimator = ValueAnimator.ofFloat(0f, 1f).also {
-        it.duration = resources.getInteger(android.R.integer.config_mediumAnimTime).toLong()
-        it.interpolator = AccelerateDecelerateInterpolator()
-        it.addUpdateListener { _ ->
-            roundness = it.animatedFraction
-            invalidate()
-        }
-    }
-
-    init {
-        setOnClickListener {
-            if (roundness < .5f) roundnessAnimator.start() else roundnessAnimator.reverse()
-        }
-
-        // Show something in Android Studio preview
-        if (Build.DEVICE == "layoutlib") {
-            paint.color = Color.BLACK
-            update("Sample Text")
-        }
-    }
-
-    private val rect = RectF()
-    private val path = Path()
-    private fun drawQr(
-        canvas: Canvas, size: Int, factor: Float,
-        qr: List<List<Boolean>>, previousQr: List<List<Boolean>>
-    ) {
+    fun drawQr(canvas: Canvas, size: Float) {
+        paint.color = contentColor
+        val roundness = roundness
         val cells = qr.size // cells in a row or a column
-        val cellSize = size.toFloat() / (qr.size.takeIf { it != 0 } ?: return)
-        (0..<cells).forEach { i ->
-            (0..<cells).forEach { j ->
-                if ((i > 6 || j > 6) && (cells - i > 7 || j > 6) && (i > 6 || cells - j > 7)) {
-                    val current = qr[i][j]
-                    val previous = previousQr.getOrNull(i)?.getOrNull(j) == true
-                    when {
-                        current && previous -> drawDot(canvas, i, j, cellSize, 1f)
-                        current && !previous -> drawDot(canvas, i, j, cellSize, factor)
-                        !current && previous -> drawDot(canvas, i, j, cellSize, 1 - factor)
-                    }
+        val cellSize = size / (qr.size.takeIf { it != 0 } ?: return)
+        val r = roundness * cellSize / 2 * 1f
+        fun on(i: Int, j: Int) =
+            (i > 6 || j > 6) && (cells - i > 7 || j > 6) && (i > 6 || cells - j > 7) && qr[i][j]
+        repeat(cells) { i ->
+            repeat(cells) { j ->
+                if (on(i, j)) canvas.drawRoundRect(
+                    i * cellSize, j * cellSize, (i + 1) * cellSize, (j + 1) * cellSize,
+                    r, r, paint,
+                )
+            }
+        }
+        fun lines(vertical: Boolean) = repeat(cells) { i ->
+            var j = 0
+            while (j < cells - 1) {
+                if (if (vertical) on(i, j) else on(j, i)) {
+                    var k = j + 1
+                    while (k < cells && if (vertical) on(i, k) else on(k, i)) ++k
+                    if (j != k) canvas.drawRect(
+                        cellSize * if (vertical) i + 0f else j + .5f,
+                        cellSize * if (vertical) j + .5f else i + 0f,
+                        cellSize * if (vertical) i + 1f else k - .5f,
+                        cellSize * if (vertical) k - .5f else i + 1f,
+                        paint,
+                    )
+                }
+                ++j
+            }
+        }
+        lines(vertical = false)
+        lines(vertical = true)
+        path.rewind()
+        path.asAndroidPath().addRoundRect(
+            0f, 0f, cellSize * 7, cellSize * 7,
+            cellSize * roundness * 2, cellSize * roundness * 2,
+            Direction.CW,
+        )
+        path.asAndroidPath().addRoundRect(
+            cellSize, cellSize, cellSize * 6, cellSize * 6,
+            cellSize * roundness * 1.5f, cellSize * roundness * 1.5f,
+            Direction.CCW,
+        )
+        path.asAndroidPath().addRoundRect(
+            cellSize * 2, cellSize * 2, cellSize * 5, cellSize * 5,
+            cellSize * roundness, cellSize * roundness,
+            Direction.CW,
+        )
+        canvas.drawPath(path, paint)
+        val d = cellSize * (qr.size - 7)
+        canvas.translate(0f, d)
+        canvas.drawPath(path, paint)
+        canvas.translate(d, -d)
+        canvas.drawPath(path, paint)
+        canvas.translate(-d, 0f)
+    }
+    Canvas(
+        modifier
+            .aspectRatio(1f)
+            .clickable { isRounded = !isRounded },
+    ) { drawQr(drawContext.canvas, size = this.size.width) }
+
+    val context = LocalContext.current
+    val surfaceColor by rememberUpdatedState(MaterialTheme.colorScheme.surface)
+    LaunchedEffect(Unit) {
+        onShareActionChange {
+            val size = 1280
+            val bitmap = createBitmap(size, size).applyCanvas {
+                drawColor(surfaceColor.toArgb())
+                withScale(1 - 64f / size, 1 - 64f / size, size / 2f, size / 2f) {
+                    drawQr(Canvas(this), size.toFloat())
                 }
             }
+            context.shareBinaryFile(bitmap.toPngByteArray(), "result.png", "image/png")
         }
-        path.rewind()
-        rect.set(0f, 0f, cellSize * 7, cellSize * 7)
-        val round = cellSize * roundness
-        path.addRoundRect(rect, round * 2, round * 2, Path.Direction.CW)
-        rect.set(cellSize, cellSize, cellSize * 6, cellSize * 6)
-        path.addRoundRect(rect, round * 1.5f, round * 1.5f, Path.Direction.CCW)
-        rect.set(cellSize * 2, cellSize * 2, cellSize * 5, cellSize * 5)
-        path.addRoundRect(rect, round, round, Path.Direction.CW)
-        canvas.drawPath(path, paint)
-        canvas.withTranslation(0f, cellSize * (qr.size - 7)) { canvas.drawPath(path, paint) }
-        canvas.withTranslation(cellSize * (qr.size - 7), 0f) { canvas.drawPath(path, paint) }
     }
+}
 
-    private fun drawDot(canvas: Canvas, i: Int, j: Int, cellSize: Float, factor: Float) {
-        rect.set(i * cellSize, j * cellSize, (i + 1) * cellSize, (j + 1) * cellSize)
-        val inset = (roundness - 1) / 4 + (1 - factor) * cellSize / 2
-        rect.inset(inset, inset)
-        val r = roundness * cellSize / 2 * factor
-        canvas.drawRoundRect(rect, r, r, paint)
-    }
-
-    fun share(@ColorInt backgroundColor: Int) {
-        val size = 1280f
-        val bitmap = createBitmap(size.toInt(), size.toInt()).applyCanvas {
-            drawColor(backgroundColor)
-            withScale(1 - 64 / size, 1 - 64 / size, size / 2, size / 2) {
-                drawQr(this, size.toInt(), 1f, qr, qr)
-            }
-        }
-        context.shareBinaryFile(bitmap.toPngByteArray(), "result.png", "image/png")
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        viewSize = min(
-            MeasureSpec.getSize(widthMeasureSpec),
-            resources.displayMetrics.let {
-                if (it.heightPixels > it.widthPixels) it.widthPixels
-                else it.heightPixels * 2 / 3
-            }
-        )
-        super.onMeasure(
-            MeasureSpec.makeMeasureSpec(viewSize, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(viewSize, MeasureSpec.EXACTLY)
-        )
-    }
-
-    private val transitionAnimator = ValueAnimator.ofFloat(0f, 1f).also {
-        it.duration = resources.getInteger(android.R.integer.config_mediumAnimTime).toLong()
-        it.interpolator = OvershootInterpolator()
-        it.addUpdateListener { invalidate() }
-    }
-
-    fun update(text: String) {
-        runCatching {
-            previousQr = qr
-            qr = qr(text)
-            transitionAnimator.start()
-            if (!isVisible) isVisible = true
-            invalidate()
-        }.onFailure(logException).onFailure {
-            isVisible = false
-        }
+@Composable
+@Preview
+internal fun QrViewPreview() = Box(Modifier.background(Color.Black)) {
+    CompositionLocalProvider(LocalContentColor provides Color.Gray) {
+        QrView("https://example.com") {}
     }
 }

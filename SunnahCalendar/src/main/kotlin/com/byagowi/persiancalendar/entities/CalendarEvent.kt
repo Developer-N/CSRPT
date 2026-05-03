@@ -10,7 +10,7 @@ import io.github.persiancalendar.calendar.PersianDate
 import java.util.GregorianCalendar
 
 sealed class CalendarEvent<T : AbstractDate>(
-    val title: String, val isHoliday: Boolean, val date: T, val source: EventSource?
+    val title: String, val isHoliday: Boolean, val date: T, val source: EventSource?,
 ) {
     class GregorianCalendarEvent(
         title: String, isHoliday: Boolean, date: CivilDate, source: EventSource?,
@@ -26,11 +26,11 @@ sealed class CalendarEvent<T : AbstractDate>(
 
     class EquinoxCalendarEvent(
         title: String, isHoliday: Boolean, date: PersianDate, source: EventSource?,
-        val remainingMillis: Long
+        val remainingMillis: Long,
     ) : CalendarEvent<PersianDate>(title, isHoliday, date, source)
 
     class NepaliCalendarEvent(
-        title: String, isHoliday: Boolean, date: NepaliDate, source: EventSource?
+        title: String, isHoliday: Boolean, date: NepaliDate, source: EventSource?,
     ) : CalendarEvent<NepaliDate>(title, isHoliday, date, source)
 
     class DeviceCalendarEvent(
@@ -42,18 +42,17 @@ sealed class CalendarEvent<T : AbstractDate>(
     val oneLinerTitleWithTime
         get() = when (this) {
             is DeviceCalendarEvent -> if (time == null) title else {
-                language.value.inParentheses.format(title, time)
+                language.inParentheses.format(title, time)
             }
 
             else -> title
         }
 
     override fun equals(other: Any?): Boolean {
-        return other is CalendarEvent<*>
-                && other.title == title && other.isHoliday == isHoliday && other.date == date && (
-                if (this is EquinoxCalendarEvent && other is EquinoxCalendarEvent)
-                    remainingMillis == other.remainingMillis
-                else true)
+        return other is CalendarEvent<*> &&
+                other.title == title && other.isHoliday == isHoliday && other.date == date && (if (this is EquinoxCalendarEvent && other is EquinoxCalendarEvent)
+            remainingMillis == other.remainingMillis
+        else true)
         // Let's don't get into details of device calendar
     }
 

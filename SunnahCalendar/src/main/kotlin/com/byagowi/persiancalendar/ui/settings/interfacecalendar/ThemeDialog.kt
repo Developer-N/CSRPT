@@ -30,7 +30,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -80,13 +79,12 @@ import java.io.File
 import kotlin.random.Random
 
 @Composable
-fun ThemeDialog(onDismissRequest: () -> Unit) {
+fun ThemeDialog(
+    modifier: Modifier = Modifier,
+    onDismissRequest: () -> Unit,
+) {
     val context = LocalContext.current
-    val language by language.collectAsState()
-    val userSetTheme by userSetTheme.collectAsState()
     var showMore by rememberSaveable { mutableStateOf(false) }
-    val systemLightTheme by systemLightTheme.collectAsState()
-    val systemDarkTheme by systemDarkTheme.collectAsState()
     val themesToCheck = run {
         if (userSetTheme == Theme.SYSTEM_DEFAULT) listOf(systemLightTheme, systemDarkTheme)
         else listOf(userSetTheme)
@@ -104,6 +102,7 @@ fun ThemeDialog(onDismissRequest: () -> Unit) {
                 TextButton(onClick = { showMore = true }) { Text(stringResource(R.string.more)) }
             }
         },
+        modifier = modifier,
     ) {
         val invisible = Modifier
             .alpha(0f)
@@ -111,7 +110,7 @@ fun ThemeDialog(onDismissRequest: () -> Unit) {
             .semantics { this.hideFromAccessibility() }
         val systemThemeOptions = listOf(
             Triple(R.string.theme_light, PREF_SYSTEM_LIGHT_THEME, systemLightTheme),
-            Triple(R.string.theme_dark, PREF_SYSTEM_DARK_THEME, systemDarkTheme)
+            Triple(R.string.theme_dark, PREF_SYSTEM_DARK_THEME, systemDarkTheme),
         )
         Theme.entries.forEach { entry ->
             Row(
@@ -133,7 +132,7 @@ fun ThemeDialog(onDismissRequest: () -> Unit) {
                     }
                     .padding(start = SettingsHorizontalPaddingItem.dp),
             ) {
-                Box(Modifier.height(SettingsItemHeight.dp))
+                Spacer(Modifier.height(SettingsItemHeight.dp))
                 RadioButton(selected = entry == userSetTheme, onClick = null)
                 Spacer(Modifier.width(SettingsHorizontalPaddingItem.dp))
                 Column(Modifier.padding(end = 16.dp)) {
@@ -144,7 +143,7 @@ fun ThemeDialog(onDismissRequest: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                this.AnimatedVisibility(visible = showMore) {
+                AnimatedVisibility(visible = showMore) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         systemThemeOptions.forEach { (label, preferenceKey, selectedTheme) ->
                             // To make sure the label and radio button will take the same size
@@ -178,8 +177,8 @@ fun ThemeDialog(onDismissRequest: () -> Unit) {
                 }
             }
         }
-        val isGradient by isGradient.collectAsState()
-        this.AnimatedVisibility(
+        val isGradient = isGradient
+        AnimatedVisibility(
             visible = (showMore || !isGradient) && anyThemeHasGradient,
             modifier = Modifier.padding(horizontal = 24.dp),
         ) {
@@ -188,8 +187,8 @@ fun ThemeDialog(onDismissRequest: () -> Unit) {
                 checked = isGradient,
             ) { context.preferences.edit { putBoolean(PREF_THEME_GRADIENT, it) } }
         }
-        val isRedHolidays by isRedHolidays.collectAsState()
-        this.AnimatedVisibility(
+        val isRedHolidays = isRedHolidays
+        AnimatedVisibility(
             visible = (showMore || isRedHolidays) && anyThemeIsDynamicColors,
             modifier = Modifier.padding(horizontal = 24.dp),
         ) {
@@ -198,8 +197,8 @@ fun ThemeDialog(onDismissRequest: () -> Unit) {
                 checked = isRedHolidays,
             ) { context.preferences.edit { putBoolean(PREF_RED_HOLIDAYS, it) } }
         }
-        val isBoldFont by isBoldFont.collectAsState()
-        this.AnimatedVisibility(
+        val isBoldFont = isBoldFont
+        AnimatedVisibility(
             visible = showMore || isBoldFont,
             modifier = Modifier.padding(horizontal = 24.dp),
         ) {
@@ -219,10 +218,10 @@ private fun ColumnScope.FontPicker(
     onDismissRequest: () -> Unit,
     showMore: Boolean,
 ) {
-    val customFontToken by customFontName.collectAsState()
+    val customFontToken = customFontName
     val context = LocalContext.current
     val fontPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
+        ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) context.contentResolver.openInputStream(uri)?.use { inputStream ->
             File(context.filesDir, STORED_FONT_NAME).outputStream().use(inputStream::copyTo)
@@ -239,42 +238,47 @@ private fun ColumnScope.FontPicker(
             }
         }
     }
-    this.AnimatedVisibility(visible = showMore || customFontToken != null) {
-        val language by language.collectAsState()
+    AnimatedVisibility(visible = showMore || customFontToken != null) {
         Column(Modifier.padding(start = 24.dp)) {
             Row {
-                Button(onClick = {
-                    runCatching {
-                        fontPicker.launch(
-                            listOf(
-                                "font/ttf",
-                                "font/otf",
-                                "font/sfnt",
-                                "font/collection",
-                                "font/truetype",
-                                "font/opentype",
-                                "application/x-font-ttf",
-                                "application/x-font-otf",
-                            ).let {
-                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) it + "application/octet-stream"
-                                else it
-                            }.toTypedArray()
-                        )
-                        if (language.isPersianOrDari) Toast.makeText(
-                            context, "پرونده‌ای در قالب ttf یا otf انتخاب کنید", Toast.LENGTH_LONG
-                        ).show()
-                    }.onFailure(logException).onFailure {
-                        showUnsupportedActionToast(context)
-                    }.getOrNull().debugAssertNotNull
-                }) { Text(stringResource(R.string.select_font)) }
-                this.AnimatedVisibility(
+                Button(
+                    onClick = {
+                        runCatching {
+                            fontPicker.launch(
+                                listOf(
+                                    "font/ttf",
+                                    "font/otf",
+                                    "font/sfnt",
+                                    "font/collection",
+                                    "font/truetype",
+                                    "font/opentype",
+                                    "application/x-font-ttf",
+                                    "application/x-font-otf",
+                                ).let {
+                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) it + "application/octet-stream"
+                                    else it
+                                }.toTypedArray(),
+                            )
+                            if (language.isPersianOrDari) Toast.makeText(
+                                context,
+                                "پرونده‌ای در قالب ttf یا otf انتخاب کنید",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }.onFailure(logException).onFailure {
+                            showUnsupportedActionToast(context)
+                        }.getOrNull().debugAssertNotNull
+                    },
+                ) { Text(stringResource(R.string.select_font)) }
+                AnimatedVisibility(
                     customFontToken != null,
                     Modifier.padding(start = 8.dp),
                 ) {
-                    OutlinedIconButton({
-                        context.preferences.edit { remove(PREF_CUSTOM_FONT_NAME) }
-                        File(context.filesDir, STORED_FONT_NAME).delete()
-                    }) { Icon(Icons.Default.Delete, stringResource(R.string.remove)) }
+                    OutlinedIconButton(
+                        onClick = {
+                            context.preferences.edit { remove(PREF_CUSTOM_FONT_NAME) }
+                            File(context.filesDir, STORED_FONT_NAME).delete()
+                        },
+                    ) { Icon(Icons.Default.Delete, stringResource(R.string.remove)) }
                 }
             }
             AnimatedVisibility(customFontToken != null) {
@@ -287,10 +291,10 @@ private fun ColumnScope.FontPicker(
 @Composable
 private fun ColumnScope.ImagePicker(showMore: Boolean) {
     if (!BuildConfig.DEVELOPMENT) return
-    val customImageName by customImageName.collectAsState()
+    val customImageName = customImageName
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia()
+        ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri != null) context.contentResolver.openInputStream(uri)?.use { inputStream ->
             File(context.filesDir, STORED_IMAGE_NAME).outputStream().use(inputStream::copyTo)
@@ -299,25 +303,29 @@ private fun ColumnScope.ImagePicker(showMore: Boolean) {
             }
         }
     }
-    this.AnimatedVisibility(visible = showMore || customImageName != null) {
+    AnimatedVisibility(visible = showMore || customImageName != null) {
         Column(Modifier.padding(start = 24.dp)) {
             Row {
-                FilledIconButton(onClick = {
-                    val mediaType = ActivityResultContracts.PickVisualMedia.ImageOnly
-                    runCatching {
-                        imagePicker.launch(PickVisualMediaRequest(mediaType))
-                    }.onFailure(logException).onFailure {
-                        showUnsupportedActionToast(context)
-                    }.getOrNull().debugAssertNotNull
-                }) { Icon(Icons.Default.Image, null) }
-                this.AnimatedVisibility(
+                FilledIconButton(
+                    onClick = {
+                        val mediaType = ActivityResultContracts.PickVisualMedia.ImageOnly
+                        runCatching {
+                            imagePicker.launch(PickVisualMediaRequest(mediaType))
+                        }.onFailure(logException).onFailure {
+                            showUnsupportedActionToast(context)
+                        }.getOrNull().debugAssertNotNull
+                    },
+                ) { Icon(Icons.Default.Image, null) }
+                AnimatedVisibility(
                     customImageName != null,
                     Modifier.padding(start = 8.dp),
                 ) {
-                    OutlinedIconButton({
-                        context.preferences.edit { remove(PREF_CUSTOM_IMAGE_NAME) }
-                        File(context.filesDir, STORED_FONT_NAME).delete()
-                    }) { Icon(Icons.Default.Delete, stringResource(R.string.remove)) }
+                    OutlinedIconButton(
+                        onClick = {
+                            context.preferences.edit { remove(PREF_CUSTOM_IMAGE_NAME) }
+                            File(context.filesDir, STORED_FONT_NAME).delete()
+                        },
+                    ) { Icon(Icons.Default.Delete, stringResource(R.string.remove)) }
                 }
             }
             AnimatedVisibility(customImageName != null) {

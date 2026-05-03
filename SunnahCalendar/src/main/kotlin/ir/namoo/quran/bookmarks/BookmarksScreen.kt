@@ -1,9 +1,7 @@
 package ir.namoo.quran.bookmarks
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -34,8 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
@@ -52,54 +48,58 @@ import ir.namoo.quran.utils.quranFont
 import ir.namoo.religiousprayers.ui.shared.NothingFoundUIElement
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedTransitionScope.BookmarksScreen(
-    animatedContentScope: AnimatedContentScope,
-    openDrawer: () -> Unit,
+    openNavigationRail: () -> Unit,
     navigateToVerse: (Int, Int) -> Unit,
-    viewModel: BookmarkViewModel = koinViewModel()
+    viewModel: BookmarkViewModel = koinViewModel(),
 ) {
     LaunchedEffect(key1 = Unit) {
         viewModel.loadData()
     }
-    val isLoading by viewModel.isLoading.collectAsState()
     val bookmarks = viewModel.bookmarks
     val chapters = viewModel.chapters
-    val numeral by numeral.collectAsState()
 
-    Scaffold(topBar = {
-        TopAppBar(title = {
-            Text(text = stringResource(id = R.string.bookmarks))
-        }, navigationIcon = {
-            NavigationOpenNavigationRailIcon(animatedContentScope, openDrawer)
-        }, colors = appTopAppBarColors(), actions = {
-            if (bookmarks.isNotEmpty()) AnimatedContent(
-                targetState = bookmarks.size, label = "Size"
-            ) {
-                IconButton(onClick = {}) {
-                    Text(text = numeral.format(it), fontWeight = FontWeight.SemiBold)
-                }
-            }
-        })
-    }) { paddingValues ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(text = stringResource(id = R.string.bookmarks))
+                },
+                navigationIcon = {
+                    NavigationOpenNavigationRailIcon(openNavigationRail)
+                },
+                colors = appTopAppBarColors(),
+                actions = {
+                    if (bookmarks.isNotEmpty()) AnimatedContent(
+                        targetState = bookmarks.size, label = "Size",
+                    ) {
+                        IconButton(onClick = {}) {
+                            Text(text = numeral.format(it), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                },
+            )
+        },
+    ) { paddingValues ->
         Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = paddingValues.calculateTopPadding()),
-            shape = materialCornerExtraLargeTop()
+            shape = materialCornerExtraLargeTop(),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(4.dp)
+                    .padding(4.dp),
             ) {
-                AnimatedVisibility(visible = isLoading) {
+                AnimatedVisibility(visible = viewModel.isLoading) {
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(8.dp),
-                        strokeCap = StrokeCap.Round
+                        strokeCap = StrokeCap.Round,
                     )
                 }
                 if (bookmarks.isNotEmpty() && chapters.isNotEmpty()) LazyColumn {
@@ -109,11 +109,13 @@ fun SharedTransitionScope.BookmarksScreen(
                                 .fillMaxWidth()
                                 .padding(4.dp)
                                 .animateItem(
-                                    fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(
+                                    fadeInSpec = null, fadeOutSpec = null,
+                                    placementSpec = spring(
                                         dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessLow
-                                    )
-                                ), shape = MaterialTheme.shapes.large
+                                        stiffness = Spring.StiffnessLow,
+                                    ),
+                                ),
+                            shape = MaterialTheme.shapes.large,
                         ) {
                             var title =
                                 chapters.find { it.sura == quran.surahID }?.nameArabic ?: " - "
@@ -124,29 +126,31 @@ fun SharedTransitionScope.BookmarksScreen(
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp, horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(text = title, fontWeight = FontWeight.SemiBold)
                                 IconButton(onClick = { viewModel.removeBookmark(quran) }) {
                                     Icon(
                                         imageVector = Icons.Filled.Bookmark,
                                         contentDescription = stringResource(id = R.string.bookmarks),
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
-                                ElevatedButton(onClick = {
-                                    navigateToVerse(
-                                        quran.surahID, quran.verseID
-                                    )
-                                }) {
+                                ElevatedButton(
+                                    onClick = {
+                                        navigateToVerse(
+                                            quran.surahID, quran.verseID,
+                                        )
+                                    },
+                                ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Default.Reply,
-                                        contentDescription = stringResource(id = R.string.go_to_aya)
+                                        contentDescription = stringResource(id = R.string.go_to_aya),
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = stringResource(id = R.string.go_to_aya),
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                 }
                             }
@@ -156,12 +160,12 @@ fun SharedTransitionScope.BookmarksScreen(
                                     .fillMaxWidth()
                                     .padding(8.dp),
                                 text = quran.quranArabic,
-                                fontFamily = FontFamily(quranFont)
+                                fontFamily = FontFamily(quranFont),
                             )
                         }
                     }
                 }
-                else if (!isLoading) NothingFoundUIElement()
+                else if (!viewModel.isLoading) NothingFoundUIElement()
             }
         }
     }

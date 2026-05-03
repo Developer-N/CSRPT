@@ -61,7 +61,6 @@ fun SearchScreen(
     viewModel: SearchViewModel = koinViewModel()
 ) {
     viewModel.loadData()
-    val numeral by numeral.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isInSearch by viewModel.isInSearch.collectAsState()
     val quranList = viewModel.quranList
@@ -77,7 +76,8 @@ fun SearchScreen(
                 .padding(8.dp)
         ) {
             SearchBar(modifier = Modifier.fillMaxWidth(), inputField = {
-                SearchBarDefaults.InputField(query = query,
+                SearchBarDefaults.InputField(
+                    query = query,
                     onQueryChange = { viewModel.updateQuery(it) },
                     onSearch = {
                         focus.clearFocus()
@@ -132,7 +132,8 @@ fun SearchScreen(
                     stringResource(id = R.string.search_in_quran),
                     stringResource(id = R.string.search_in_quran_and_translates)
                 )
-                MyBtnGroup(title = "",
+                MyBtnGroup(
+                    title = "",
                     items = items,
                     checkedItem = if (searchInTranslates) items[1] else items[0],
                     onCheckChanged = { viewModel.updateSearchInTranslate() })
@@ -153,7 +154,8 @@ fun SearchScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(4.dp), text = String.format(
-                            stringResource(id = R.string.result_found), numeral.format(quranList.size)
+                            stringResource(id = R.string.result_found),
+                            numeral.format(quranList.size)
                         ), textAlign = TextAlign.Center,
                         fontWeight = FontWeight.SemiBold
                     )

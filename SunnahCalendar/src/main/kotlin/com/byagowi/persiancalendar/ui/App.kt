@@ -1,9 +1,13 @@
 package com.byagowi.persiancalendar.ui
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,9 +17,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -48,23 +52,31 @@ import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -73,18 +85,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
-import androidx.core.os.bundleOf
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavHostController
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
 import com.byagowi.persiancalendar.PREF_ATHAN_ALARM
 import com.byagowi.persiancalendar.PREF_HOLIDAY_TYPES
+import com.byagowi.persiancalendar.PREF_MAIN_CALENDAR_KEY
 import com.byagowi.persiancalendar.PREF_SYSTEM_DARK_THEME
 import com.byagowi.persiancalendar.PREF_SYSTEM_LIGHT_THEME
 import com.byagowi.persiancalendar.PREF_THEME
@@ -100,25 +112,22 @@ import com.byagowi.persiancalendar.ui.about.AboutScreen
 import com.byagowi.persiancalendar.ui.about.DeviceInformationScreen
 import com.byagowi.persiancalendar.ui.about.LicensesScreen
 import com.byagowi.persiancalendar.ui.astronomy.AstronomyScreen
-import com.byagowi.persiancalendar.ui.astronomy.AstronomyViewModel
 import com.byagowi.persiancalendar.ui.calendar.CalendarScreen
-import com.byagowi.persiancalendar.ui.calendar.CalendarViewModel
-import com.byagowi.persiancalendar.ui.calendar.DaysScreen
 import com.byagowi.persiancalendar.ui.calendar.ScheduleScreen
+import com.byagowi.persiancalendar.ui.calendar.WeekScreen
 import com.byagowi.persiancalendar.ui.calendar.monthview.MonthScreen
 import com.byagowi.persiancalendar.ui.common.ScrollShadow
 import com.byagowi.persiancalendar.ui.compass.CompassScreen
 import com.byagowi.persiancalendar.ui.converter.ConverterScreen
-import com.byagowi.persiancalendar.ui.converter.ConverterViewModel
 import com.byagowi.persiancalendar.ui.icons.AstrologyIcon
 import com.byagowi.persiancalendar.ui.level.LevelScreen
 import com.byagowi.persiancalendar.ui.map.MapScreen
-import com.byagowi.persiancalendar.ui.map.MapViewModel
-import com.byagowi.persiancalendar.ui.settings.INTERFACE_CALENDAR_TAB
-import com.byagowi.persiancalendar.ui.settings.LOCATION_ATHAN_TAB
 import com.byagowi.persiancalendar.ui.settings.SettingsScreen
+import com.byagowi.persiancalendar.ui.settings.SettingsTab
 import com.byagowi.persiancalendar.ui.theme.animateColor
 import com.byagowi.persiancalendar.ui.theme.isDynamicGrayscale
+import com.byagowi.persiancalendar.ui.utils.findDialogWindow
+import com.byagowi.persiancalendar.ui.utils.isLight
 import com.byagowi.persiancalendar.utils.preferences
 import ir.namoo.commons.repository.DataState
 import ir.namoo.commons.repository.PrayTimeRepository
@@ -135,363 +144,375 @@ import ir.namoo.religiousprayers.ui.settings.athan.AthanSettingsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.Date
+import kotlinx.serialization.Serializable
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun App(
+    prayTimeRepository: PrayTimeRepository,
     intentStartDestination: String?,
     initialJdn: Jdn? = null,
     finish: () -> Unit,
-    prayTimeRepository: PrayTimeRepository
 ) {
+    val backStack = rememberNavBackStack(Screen.fromName(intentStartDestination))
     var showDonateDialog by remember { mutableStateOf(false) }
-    val navController = rememberNavController()
     val railState = rememberWideNavigationRailState()
-    AppNavigationRail(railState, navController, finish, { showDonateDialog = true })
-    SharedTransitionLayout {
-        var appInitialJdn by remember { mutableStateOf(initialJdn) }
-        val coroutineScope = rememberCoroutineScope()
-        val openNavigationRail: () -> Unit = { coroutineScope.launch { railState.expand() } }
-        NavHost(
-            navController = navController,
-            startDestination = Screen.fromName(intentStartDestination).name,
-        ) {
-            fun Screen.navigate() = navController.navigate(this.name)
-            fun Screen.navigate(vararg pairs: Pair<String, Any?>) {
-                val destination = navController.graph.findNode(this.name) ?: return
-                navController.navigate(destination.id, bundleOf(*pairs))
-            }
-
-            fun isCurrentDestination(backStackEntry: NavBackStackEntry) =
-                navController.currentDestination == backStackEntry.destination
-
-            fun navigateUp(backStackEntry: NavBackStackEntry) {
-                // If we aren't in the screen that this wasn't supposed to be called, just ignore, happens while transition
-                if (!isCurrentDestination(backStackEntry)) return
-                // if there wasn't anything to pop, just exit the app, happens if the app is entered from the map widget
-                if (!navController.popBackStack()) finish()
-            }
-
-            val selectedDayKey = "SELECTED_DAY"
-            val isWeekKey = "IS_WEEK"
-            val tabKey = "TAB"
-            val settingsKey = "SETTINGS"
-            val settingsItemKey = "SETTINGS_ITEM"
-            val daysOffsetKey = "DAYS_OFFSET"
-
-            fun navigateToSettingsLocationTab() =
-                Screen.SETTINGS.navigate(tabKey to LOCATION_ATHAN_TAB)
-
-            fun navigateToAstronomy(jdn: Jdn) =
-                Screen.ASTRONOMY.navigate(daysOffsetKey to jdn - Jdn.today())
-
-            composable(Screen.CALENDAR.name) { backStackEntry ->
-                val viewModel = viewModel<CalendarViewModel>()
-                appInitialJdn?.let { viewModel.bringDay(it); appInitialJdn = null }
-                CalendarScreen(
-                    openNavigationRail = openNavigationRail,
-                    navigateToHolidaysSettings = { item ->
-                        Screen.SETTINGS.navigate(
-                            tabKey to INTERFACE_CALENDAR_TAB,
-                            settingsKey to PREF_HOLIDAY_TYPES,
-                            settingsItemKey to item,
-                        )
-                    },
-                    navigateToSettingsLocationTabSetAthanAlarm = {
-                        Screen.SETTINGS.navigate(
-                            tabKey to LOCATION_ATHAN_TAB,
-                            settingsKey to PREF_ATHAN_ALARM,
-                        )
-                    },
-                    navigateToSchedule = Screen.SCHEDULE::navigate,
-                    navigateToDays = { jdn, isWeek ->
-                        Screen.DAYS.navigate(
-                            selectedDayKey to jdn.value,
-                            isWeekKey to isWeek
-                        )
-                    },
-                    navigateToMonthView = Screen.MONTH::navigate,
-                    navigateToSettingsLocationTab = ::navigateToSettingsLocationTab,
-                    navigateToAstronomy = ::navigateToAstronomy,
-                    viewModel = viewModel,
-                    animatedContentScope = this,
-                    isCurrentDestination = isCurrentDestination(backStackEntry),
-                    navigateToAthanSetting = { athanId -> navController.navigate("${Screen.ATHAN_SETTINGS.name}?athanId=$athanId") },
-                    navigateToDownload = Screen.DOWNLOAD::navigate,
-                    navigateToEditTimes = Screen.EDIT::navigate
-                )
-            }
-
-            composable(Screen.MONTH.name) { backStackEntry ->
-                val previousEntry = navController.previousBackStackEntry
-                val previousRoute = previousEntry?.destination?.route
-                val viewModel = if (previousRoute == Screen.CALENDAR.name) {
-                    viewModel<CalendarViewModel>(previousEntry)
-                } else viewModel<CalendarViewModel>()
-
-                val jdn =
-                    backStackEntry.arguments?.getLong(selectedDayKey, 0)?.takeIf { it != 0L }
-                        ?.let(::Jdn) ?: remember { viewModel.selectedDay.value }
-                MonthScreen(
-                    calendarViewModel = viewModel,
-                    animatedContentScope = this,
-                    navigateUp = { navigateUp(backStackEntry) },
-                    initiallySelectedDay = jdn,
-                )
-            }
-
-            composable(Screen.SCHEDULE.name) { backStackEntry ->
-                val previousEntry = navController.previousBackStackEntry
-                val previousRoute = previousEntry?.destination?.route
-                val viewModel = if (previousRoute == Screen.CALENDAR.name) {
-                    viewModel<CalendarViewModel>(previousEntry)
-                } else viewModel<CalendarViewModel>()
-
-                val jdn =
-                    backStackEntry.arguments?.getLong(selectedDayKey, 0)?.takeIf { it != 0L }
-                        ?.let(::Jdn) ?: remember { viewModel.selectedDay.value }
-                ScheduleScreen(
-                    calendarViewModel = viewModel,
-                    animatedContentScope = this,
-                    navigateUp = { navigateUp(backStackEntry) },
-                    initiallySelectedDay = jdn,
-                )
-            }
-
-            composable(Screen.DAYS.name) { backStackEntry ->
-                val previousEntry = navController.previousBackStackEntry
-                val previousRoute = previousEntry?.destination?.route
-                val viewModel = if (previousRoute == Screen.CALENDAR.name) {
-                    viewModel<CalendarViewModel>(previousEntry)
-                } else viewModel<CalendarViewModel>()
-                val arguments = backStackEntry.arguments
-                val isWeek = arguments?.getBoolean(isWeekKey) ?: false
-                val jdn = arguments?.getLong(selectedDayKey, 0)?.takeIf { it != 0L }?.let(::Jdn)
-                    ?: Jdn.today()
-                DaysScreen(
-                    calendarViewModel = viewModel,
-                    initiallySelectedDay = jdn,
-                    appAnimatedContentScope = this,
-                    isInitiallyWeek = isWeek,
-                    navigateUp = { navigateUp(backStackEntry) },
-                )
-            }
-
-            composable(Screen.CONVERTER.name) { backStackEntry ->
-                ConverterScreen(
-                    animatedContentScope = this,
-                    openNavigationRail = openNavigationRail,
-                    navigateToAstronomy = ::navigateToAstronomy,
-                    viewModel = viewModel<ConverterViewModel>(),
-                    noBackStackAction = if (navController.previousBackStackEntry != null) null
-                    else ({ navigateUp(backStackEntry) }),
-                )
-            }
-
-            composable(Screen.COMPASS.name) { backStackEntry ->
-                CompassScreen(
-                    animatedContentScope = this,
-                    openNavigationRail = openNavigationRail,
-                    navigateToLevel = Screen.LEVEL::navigate,
-                    navigateToMap = Screen.MAP::navigate,
-                    navigateToSettingsLocationTab = ::navigateToSettingsLocationTab,
-                    noBackStackAction = if (navController.previousBackStackEntry != null) null
-                    else ({ navigateUp(backStackEntry) }),
-                )
-            }
-
-            composable(Screen.LEVEL.name) { backStackEntry ->
-                LevelScreen(
-                    animatedContentScope = this,
-                    navigateUp = { navigateUp(backStackEntry) },
-                    navigateToCompass = Screen.COMPASS::navigate,
-                )
-            }
-
-            composable(Screen.ASTRONOMY.name) { backStackEntry ->
-                val viewModel = viewModel<AstronomyViewModel>()
-                backStackEntry.arguments?.getInt(daysOffsetKey, 0)?.takeIf { it != 0 }?.let {
-                    viewModel.changeToTime((Jdn.today() + it).toGregorianCalendar().timeInMillis)
-                }
-                AstronomyScreen(
-                    animatedContentScope = this,
-                    openNavigationRail = openNavigationRail,
-                    navigateToMap = Screen.MAP::navigate,
-                    viewModel = viewModel,
-                    noBackStackAction = if (navController.previousBackStackEntry != null) null
-                    else ({ navigateUp(backStackEntry) }),
-                )
-            }
-
-            composable(Screen.MAP.name) { backStackEntry ->
-                val viewModel = viewModel<MapViewModel>()
-                val previousEntry = navController.previousBackStackEntry
-                val previousRoute = previousEntry?.destination?.route
-                if (previousRoute == Screen.ASTRONOMY.name) {
-                    val astronomyViewModel = viewModel<AstronomyViewModel>(previousEntry)
-                    LaunchedEffect(Unit) {
-                        viewModel.changeToTime(astronomyViewModel.astronomyState.value.date.time)
-                        viewModel.state.collectLatest { astronomyViewModel.changeToTime(it.time) }
-                    }
-                }
-                MapScreen(
-                    animatedContentScope = this,
-                    navigateUp = { navigateUp(backStackEntry) },
-                    fromSettings = previousRoute == Screen.SETTINGS.name,
-                    viewModel = viewModel,
-                )
-            }
-
-            composable(Screen.SETTINGS.name) { backStackEntry ->
-                SettingsScreen(
-                    animatedContentScope = this,
-                    openNavigationRail = openNavigationRail,
-                    navigateToMap = Screen.MAP::navigate,
-                    navigateToAthanSettings = { athanId -> navController.navigate("${Screen.ATHAN_SETTINGS.name}?athanId=$athanId") },
-                    initialPage = backStackEntry.arguments?.getInt(tabKey, 0) ?: 0,
-                    destination = backStackEntry.arguments?.getString(settingsKey),
-                    destinationItem = backStackEntry.arguments?.getString(settingsItemKey),
-                )
-            }
-            composable(Screen.AZKAR.name) {
-                AzkarScreen(
-                    openNavigationRail = openNavigationRail,
-                    animatedContentScope = this
-                )
-            }
-            composable(Screen.HADEETH_CHAPTERS.name) {
-                HadeethChapterScreen(
-                    openNavigationRail = openNavigationRail,
-                    animatedContentScope = this,
-                    navigateToHadeeth = {
-                        navController.navigate("${Screen.HADEETH.name}/$it")
-                    })
-            }
-            composable(
-                route = "${Screen.HADEETH.name}/{hadeethID}",
-                arguments = listOf(navArgument("hadeethID") {
-                    type = NavType.StringType
-                })
-            ) { backStackEntry ->
-                val hadeethID = backStackEntry.arguments?.getString("hadeethID") ?: "-1"
-                HadeethScreen(
-                    hadeethID = hadeethID,
-                    animatedContentScope = this,
-                    openNavigationRail = openNavigationRail
-                )
-            }
-            composable(Screen.DOWNLOAD.name) {
-                DownloadPrayTimesScreen(
-                    openNavigationRail = openNavigationRail,
-                    animatedContentScope = this
-                )
-            }
-            composable(Screen.N_ABOUT.name) {
-                NAboutScreen(
-                    navigateToPersianCalendar = { Screen.ABOUT.navigate() },
-                    openNavigationRail = openNavigationRail,
-                    animatedContentScope = this
-                )
-            }
-            composable(
-                route = "${Screen.ATHAN_SETTINGS.name}?athanId={athanId}",
-                arguments = listOf(navArgument("athanId") {
-                    type = NavType.IntType
-                })
-            ) { navBackStackEntry ->
-                val athanId = navBackStackEntry.arguments?.getInt("athanId") ?: 1
-                AthanSettingsScreen(
-                    athanId = athanId, navigateUp = { navController.navigateUp() })
-            }
-            composable(Screen.EDIT.name) {
-                PrayTimesEditScreen(
-                    openNavigationRail = openNavigationRail,
-                    animatedContentScope = this
-                )
-            }
-
-            composable(Screen.ABOUT.name) {
-                AboutScreen(
-                    animatedContentScope = this,
-                    openNavigationRail = openNavigationRail,
-                    navigateToLicenses = Screen.LICENSES::navigate,
-                    navigateToDeviceInformation = Screen.DEVICE::navigate,
-                )
-            }
-
-            composable(Screen.LICENSES.name) { backStackEntry ->
-                LicensesScreen(animatedContentScope = this) { navigateUp(backStackEntry) }
-            }
-
-            composable(Screen.DEVICE.name) { backStackEntry ->
-                DeviceInformationScreen(
-                    navigateUp = { navigateUp(backStackEntry) },
-                    animatedContentScope = this,
-                )
+    var refreshToken by rememberSaveable { mutableIntStateOf(0) }
+    val refreshCalendar: () -> Unit = { ++refreshToken }
+    LaunchedEffect(Unit) {
+        snapshotFlow { resumeToken }.collect {
+            if (it > 1) {
+                delay(.5.seconds)
+                refreshCalendar()
+                delay(.5.seconds)
+                refreshCalendar()
             }
         }
+    }
+    var today by remember { mutableStateOf(Jdn.today()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val currentState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    if (currentState.isAtLeast(Lifecycle.State.RESUMED)) LaunchedEffect(Unit) {
+        while (isActive) {
+            today = Jdn.today()
+            now = System.currentTimeMillis()
+            delay(30.seconds)
+            refreshCalendar()
+        }
+    }
+    LockOrientationForCompassAndLevel(backStack)
+    AppNavigationRail(
+        now,
+        railState,
+        backStack,
+        finish,
+        showDonateDialog = { showDonateDialog = true },
+    )
+    SharedTransitionLayout {
+        var bringDayCommand by rememberSaveable { mutableStateOf(initialJdn) }
+        val commandBringDay: (Jdn) -> Unit = { day -> bringDayCommand = day }
+        val coroutineScope = rememberCoroutineScope()
+        val openNavigationRail: () -> Unit = { coroutineScope.launch { railState.expand() } }
+        val navigateUp: () -> Unit = {
+            // Don't simplify this and make sure it's used in NavDisplay's onBack.
+            if (backStack.size < 2) finish() else backStack.removeLastOrNull()
+        }
+        val navigateToHolidaysSettings: (String?) -> Unit = { item ->
+            backStack += Screen.Settings(
+                tab = SettingsTab.InterfaceCalendar,
+                settings = PREF_HOLIDAY_TYPES,
+                settingsItem = item,
+            )
+        }
+        val navigateToCalendarsPrioritySettings = {
+            backStack += Screen.Settings(
+                tab = SettingsTab.InterfaceCalendar,
+                settings = PREF_MAIN_CALENDAR_KEY,
+            )
+        }
+
+        NavDisplay(
+            backStack = backStack,
+            onBack = navigateUp,
+            predictivePopTransitionSpec = {
+                ContentTransform(fadeIn(), fadeOut())
+            },
+            entryProvider = entryProvider {
+                entry<Screen.Calendar> {
+                    CalendarScreen(
+                        refreshToken = refreshToken,
+                        refreshCalendar = refreshCalendar,
+                        bringDayCommand = bringDayCommand,
+                        clearBringDayCommand = { bringDayCommand = null },
+                        openNavigationRail = openNavigationRail,
+                        navigateToHolidaysSettings = navigateToHolidaysSettings,
+                        navigateToSettingsLocationTabSetAthanAlarm = {
+                            backStack += Screen.Settings(
+                                tab = SettingsTab.LocationAthan,
+                                settings = PREF_ATHAN_ALARM,
+                            )
+                        },
+                        navigateToCalendarsPrioritySettings = navigateToCalendarsPrioritySettings,
+                        navigateToSchedule = { day -> backStack += Screen.Schedule(day = day) },
+                        navigateToWeek = { day -> backStack += Screen.Week(day = day) },
+                        navigateToMonthView = { day -> backStack += Screen.Month(day = day) },
+                        navigateToSettingsLocationTab = {
+                            backStack += Screen.Settings(tab = SettingsTab.LocationAthan)
+                        },
+                        navigateToAstronomy = { day -> backStack += Screen.Astronomy(day = day) },
+                        today = today,
+                        now = now,
+                        navigateToAthanSetting = { athanId ->
+                            backStack += Screen.AthanSetting(athanId)
+                        },
+                        navigateToDownload = { backStack += Screen.Download },
+                        navigateToEditTimes = { backStack += Screen.PrayTimeEdit },
+                    )
+                }
+                entry<Screen.Month> {
+                    MonthScreen(
+                        navigateUp = navigateUp,
+                        initiallySelectedDay = it.day,
+                        today = today,
+                        refreshCalendar = refreshCalendar,
+                        commandBringDay = commandBringDay,
+                    )
+                }
+                entry<Screen.Schedule> {
+                    ScheduleScreen(
+                        refreshToken = refreshToken,
+                        refreshCalendar = refreshCalendar,
+                        commandBringDay = commandBringDay,
+                        navigateToHolidaysSettings = navigateToHolidaysSettings,
+                        navigateUp = navigateUp,
+                        initiallySelectedDay = it.day,
+                        today = today,
+                    )
+                }
+                entry<Screen.Week> {
+                    WeekScreen(
+                        refreshToken = refreshToken,
+                        refreshCalendar = refreshCalendar,
+                        commandBringDay = commandBringDay,
+                        navigateToHolidaysSettings = navigateToHolidaysSettings,
+                        initiallySelectedDay = it.day,
+                        navigateUp = navigateUp,
+                        today = today,
+                        now = now,
+                    )
+                }
+                entry<Screen.Converter> {
+                    ConverterScreen(
+                        openNavigationRail = openNavigationRail,
+                        navigateToAstronomy = { day -> backStack += Screen.Astronomy(day = day) },
+                        navigateToCalendarsPrioritySettings = navigateToCalendarsPrioritySettings,
+                        noBackStackAction = navigateUp.takeIf { backStack.size < 2 },
+                        today = today,
+                    )
+                }
+                entry<Screen.Compass> {
+                    CompassScreen(
+                        openNavigationRail = openNavigationRail,
+                        navigateToLevel = { backStack += Screen.Level },
+                        navigateToMap = { backStack += Screen.Map() },
+                        navigateToSettingsLocationTab = {
+                            backStack += Screen.Settings(tab = SettingsTab.LocationAthan)
+                        },
+                        noBackStackAction = navigateUp.takeIf { backStack.size < 2 },
+                        today = today,
+                        now = now,
+                    )
+                }
+                entry<Screen.Level> {
+                    LevelScreen(
+                        navigateUp = navigateUp,
+                        navigateToCompass = { backStack += Screen.Compass },
+                    )
+                }
+                entry<Screen.Astronomy> {
+                    AstronomyScreen(
+                        openNavigationRail = openNavigationRail,
+                        navigateToMap = { time -> backStack += Screen.Map(time = time) },
+                        initialTime = rememberSaveable {
+                            it.day?.toGregorianCalendar()?.timeInMillis
+                                ?: System.currentTimeMillis()
+                        },
+                        today = today,
+                        noBackStackAction = navigateUp.takeIf { backStack.size < 2 },
+                    )
+                }
+                entry<Screen.Map> {
+                    MapScreen(
+                        navigateUp = navigateUp,
+                        fromSettings = it.fromSettings,
+                        initialTime = remember { it.time ?: System.currentTimeMillis() },
+                        today = today,
+                    )
+                }
+                entry<Screen.Settings> {
+                    SettingsScreen(
+                        openNavigationRail = openNavigationRail,
+                        navigateToMap = { backStack += Screen.Map(fromSettings = true) },
+                        navigateToAthanSettings = { backStack += Screen.AthanSetting(it) },
+                        initialTab = it.tab,
+                        destination = it.settings,
+                        destinationItem = it.settingsItem,
+                    )
+                }
+                entry<Screen.About> {
+                    AboutScreen(
+                        openNavigationRail = openNavigationRail,
+                        navigateToLicenses = { backStack += Screen.Licenses },
+                        navigateToDeviceInformation = { backStack += Screen.Device },
+                    )
+                }
+                entry<Screen.Licenses> { LicensesScreen(navigateUp = navigateUp) }
+                entry<Screen.Device> { DeviceInformationScreen(navigateUp = navigateUp) }
+
+                entry<Screen.Azkar> { AzkarScreen(openNavigationRail = openNavigationRail) }
+                entry<Screen.Hadeeth> {
+                    HadeethChapterScreen(
+                        openNavigationRail = openNavigationRail,
+                        navigateToHadeeth = {
+                            backStack += Screen.HadeethDetail(it)
+                        },
+                    )
+                }
+                entry<Screen.HadeethDetail> {
+                    HadeethScreen(hadeethID = it.id, openNavigationRail = openNavigationRail)
+                }
+                entry<Screen.Download> { DownloadPrayTimesScreen(openNavigationRail = openNavigationRail) }
+                entry<Screen.NAbout> {
+                    NAboutScreen(
+                        navigateToPersianCalendar = { backStack += Screen.About },
+                        openNavigationRail = openNavigationRail,
+                    )
+                }
+                entry<Screen.AthanSetting> {
+                    AthanSettingsScreen(athanId = it.id, navigateUp = navigateUp)
+                }
+                entry<Screen.PrayTimeEdit> { PrayTimesEditScreen(openNavigationRail = openNavigationRail) }
+            },
+        )
+
         if (showDonateDialog) {
             DonateDialog(
                 onDismiss = { showDonateDialog = false },
                 copyCardNumber = {
                     coroutineScope.launch(Dispatchers.IO) {
-                        prayTimeRepository.sendEvent("Copy Card Number")
-                            .collectLatest { state ->
-                                when (state) {
-                                    is DataState.Error -> {}
-                                    DataState.Loading -> {}
-                                    is DataState.Success<*> -> {}
-                                }
+                        prayTimeRepository.sendEvent("Copy Card Number").collectLatest { state ->
+                            when (state) {
+                                is DataState.Error -> {}
+                                DataState.Loading -> {}
+                                is DataState.Success<*> -> {}
                             }
+                        }
                     }
-                })
-            coroutineScope.launch(Dispatchers.IO) {
-                prayTimeRepository.sendEvent("Open Donate Dialog").collectLatest { state ->
-                    when (state) {
-                        is DataState.Error -> {}
-                        DataState.Loading -> {}
-                        is DataState.Success<*> -> {}
+                },
+            )
+        }
+        LaunchedEffect(key1 = showDonateDialog) {
+            if (showDonateDialog)
+                coroutineScope.launch(Dispatchers.IO) {
+                    prayTimeRepository.sendEvent("Open Donate Dialog").collectLatest { state ->
+                        when (state) {
+                            is DataState.Error -> {}
+                            DataState.Loading -> {}
+                            is DataState.Success<*> -> {}
+                        }
                     }
                 }
-            }
         }
     }
 }
 
-// Don't ever change the name of the ones that are mentioned xml/shortcuts.xml and ShortcutActivity.kt
-private enum class Screen(val navigationRailEntry: Pair<ImageVector, Int>? = null) {
-    CALENDAR(Icons.Default.DateRange to R.string.calendar), SCHEDULE, DAYS, MONTH,
-    QURAN(Icons.AutoMirrored.Default.MenuBook to R.string.quran),
-    HADEETH_CHAPTERS(Icons.AutoMirrored.Default.MenuBook to R.string.hadeeth), HADEETH,
-    AZKAR(Icons.AutoMirrored.Default.LibraryBooks to R.string.azkar), EDIT,
-    DOWNLOAD(Icons.Default.CloudDownload to R.string.download_upload),
-    CONVERTER(Icons.Default.SwapVerticalCircle to R.string.date_converter),
-    COMPASS(Icons.Default.Explore to R.string.compass), LEVEL,
-    ASTRONOMY(AstrologyIcon to R.string.astronomy), MAP,
-    SETTINGS(Icons.Default.Settings to R.string.settings), ATHAN_SETTINGS,
-    N_ABOUT(Icons.Default.Info to R.string.about), ABOUT, LICENSES, DEVICE,
-    DONATE(Icons.Default.CardGiftcard to R.string.donate), EXIT(Icons.Default.Cancel to R.string.exit);
+private sealed interface Screen : NavKey {
+    @Serializable
+    data object Calendar : Screen
 
-    // Which item needs to be highlighted when user is on the screen
-    val parent
-        get() = when (this) {
-            CALENDAR, SCHEDULE, DAYS, MONTH, EDIT, DONATE, QURAN -> CALENDAR
-            CONVERTER -> CONVERTER
-            COMPASS, LEVEL -> COMPASS
-            ASTRONOMY, MAP -> ASTRONOMY
-            SETTINGS, ATHAN_SETTINGS -> SETTINGS
-            N_ABOUT, ABOUT, LICENSES, DEVICE -> N_ABOUT
-            EXIT -> EXIT
-            HADEETH, HADEETH_CHAPTERS -> HADEETH_CHAPTERS
-            AZKAR -> AZKAR
-            DOWNLOAD -> DOWNLOAD
-        }
+    @Serializable
+    data class Schedule(val day: Jdn) : Screen
+
+    @Serializable
+    data class Week(val day: Jdn) : Screen
+
+    @Serializable
+    data class Month(val day: Jdn) : Screen
+
+    @Serializable
+    data object Converter : Screen
+
+    @Serializable
+    data object Compass : Screen
+
+    @Serializable
+    data object Level : Screen
+
+    @Serializable
+    data class Astronomy(val day: Jdn? = null) : Screen
+
+    @Serializable
+    data class Map(
+        val fromSettings: Boolean = false,
+        val time: Long? = null,
+    ) : Screen
+
+    @Serializable
+    data class Settings(
+        val tab: SettingsTab = SettingsTab.entries[0],
+        val settings: String? = null,
+        val settingsItem: String? = null,
+    ) : Screen
+
+    @Serializable
+    data object About : Screen
+
+    @Serializable
+    data object Licenses : Screen
+
+    @Serializable
+    data object Device : Screen
+
+    @Serializable
+    data object Exit : Screen // Not a screen but is on the navigation rail, so
+
+    //########################################## MyRoutes
+    @Serializable
+    data object Quran : Screen
+
+    @Serializable
+    data object Hadeeth : Screen
+
+    @Serializable
+    data class HadeethDetail(val id: String) : Screen
+
+    @Serializable
+    data class AthanSetting(val id: Int) : Screen
+
+    @Serializable
+    data object PrayTimeEdit : Screen
+
+    @Serializable
+    data object Azkar : Screen
+
+    @Serializable
+    data object Download : Screen
+
+    @Serializable
+    data object Donate : Screen
+
+    @Serializable
+    data object NAbout : Screen
 
     companion object {
-        fun fromName(value: String?) = entries.firstOrNull { it.name == value } ?: entries[0]
+        val navEntries = listOf(
+            Triple(Calendar, Icons.Default.DateRange, R.string.calendar),
+            Triple(Quran, Icons.AutoMirrored.Filled.MenuBook, R.string.quran),
+            Triple(Hadeeth, Icons.AutoMirrored.Filled.MenuBook, R.string.hadeeth),
+            Triple(Azkar, Icons.AutoMirrored.Filled.LibraryBooks, R.string.azkar),
+            Triple(Download, Icons.Default.CloudDownload, R.string.download_upload),
+            Triple(Converter, Icons.Default.SwapVerticalCircle, R.string.date_converter),
+            Triple(Compass, Icons.Default.Explore, R.string.compass),
+            Triple(Astronomy(), AstrologyIcon, R.string.astronomy),
+            Triple(Settings(), Icons.Default.Settings, R.string.settings),
+            Triple(NAbout, Icons.Default.Info, R.string.about),
+            Triple(Donate, Icons.Default.CardGiftcard, R.string.donate),
+            Triple(Exit, Icons.Default.Cancel, R.string.exit),
+        )
+
+        fun fromName(value: String?): Screen = when (Shortcut.fromName(value)) {
+            Shortcut.CONVERTER -> Converter
+            Shortcut.COMPASS -> Compass
+            Shortcut.LEVEL -> Level
+            Shortcut.ASTRONOMY -> Astronomy()
+            Shortcut.MAP -> Map()
+            Shortcut.QURAN -> Quran
+            Shortcut.AZKAR -> Azkar
+            Shortcut.HADEETH -> Hadeeth
+            null -> Calendar
+        }
     }
 }
 
@@ -500,15 +521,16 @@ private val railWidth = 220.dp
 
 @Composable
 private fun AppNavigationRail(
+    now: Long,
     railState: WideNavigationRailState,
-    navController: NavHostController,
+    backStack: NavBackStack<NavKey>,
     finish: () -> Unit,
     showDonateDialog: () -> Unit,
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val dir = LocalLayoutDirection.current
-    val startPadding = WindowInsets.displayCutout.asPaddingValues().calculateStartPadding(dir)
+    val startPadding = WindowInsets.safeDrawing.asPaddingValues()
+        .calculateStartPadding(layoutDirection = LocalLayoutDirection.current)
     ModalWideNavigationRail(
         hideOnCollapse = true,
         colors = run {
@@ -525,7 +547,7 @@ private fun AppNavigationRail(
         modifier = Modifier.width(railWidth + startPadding),
         windowInsets = WindowInsets(),
     ) {
-        Box {
+        Box(Modifier.navigationRailTopGradient()) {
             val scrollState = rememberScrollState()
             Column(
                 Modifier
@@ -551,15 +573,13 @@ private fun AppNavigationRail(
                     disabledIconColor = animateColor(defaultColors.disabledIconColor).value,
                     disabledTextColor = animateColor(defaultColors.disabledTextColor).value,
                 )
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                Screen.entries.forEach { item ->
-                    val (icon, titleId) = item.navigationRailEntry ?: return@forEach
+                Screen.navEntries.forEach { (screen, icon, titleId) ->
                     WideNavigationRailItem(
                         icon = {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
                             )
                         },
                         colors = colors,
@@ -576,27 +596,25 @@ private fun AppNavigationRail(
                                 ),
                             )
                         },
-                        selected = item == Screen.fromName(navBackStackEntry?.destination?.route).parent,
+                        selected = screen.javaClass == backStack.lastOrNull()?.javaClass,
                         onClick = {
-                            when (item) {
-                                Screen.EXIT -> finish()
-                                Screen.QURAN -> {
+                            when (screen) {
+                                Screen.Exit -> finish()
+                                Screen.Quran -> {
                                     context.startActivity(
-                                        Intent(context, QuranActivity::class.java)
+                                        Intent(context, QuranActivity::class.java),
                                     )
                                     coroutineScope.launch { railState.collapse() }
                                 }
 
-                                Screen.DONATE -> {
+                                Screen.Donate -> {
                                     coroutineScope.launch { railState.collapse() }
                                     showDonateDialog()
                                 }
 
                                 else -> coroutineScope.launch {
                                     railState.collapse()
-                                    if (navBackStackEntry?.destination?.route != item.name) {
-                                        navController.navigate(item.name)
-                                    }
+                                    if (backStack.lastOrNull() != screen) backStack += screen
                                 }
                             }
                         },
@@ -608,40 +626,39 @@ private fun AppNavigationRail(
     }
 }
 
-// Can't be enabled in ModalWideNavigationRail, sadly
-//@Composable
-//private fun NavigationRailTopGradient() {
-//    val isBackgroundColorLight = MaterialTheme.colorScheme.background.isLight
-//    val isSurfaceColorLight = MaterialTheme.colorScheme.surface.isLight
-//    val needsVisibleStatusBarPlaceHolder = !isBackgroundColorLight && isSurfaceColorLight
-//    val topColor by animateColor(
-//        if (needsVisibleStatusBarPlaceHolder) Color(0x70000000) else Color.Transparent
-//    )
-//    Spacer(
-//        Modifier
-//            .fillMaxWidth()
-//            .windowInsetsTopHeight(WindowInsets.systemBars)
-//            .background(Brush.verticalGradient(listOf(topColor, Color.Transparent))),
-//    )
-//}
-
 @Composable
-private fun NavigationRailSeasonsPager() {
-    var actualSeason by remember {
-        mutableIntStateOf(Season.fromDate(Date(), coordinates.value).ordinal)
-    }
-    val pageSize = 200
-    val pagerState = rememberPagerState(pageSize / 2 + actualSeason, pageCount = { pageSize })
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30.seconds)
-            val seasonIndex = Season.fromDate(Date(), coordinates.value).ordinal
-            if (actualSeason != seasonIndex) {
-                actualSeason = seasonIndex
-                pagerState.animateScrollToPage(pageSize / 2 + actualSeason)
-            }
+private fun Modifier.navigationRailTopGradient(): Modifier {
+    val isBackgroundColorLight = MaterialTheme.colorScheme.background.isLight
+    val view = LocalView.current
+    LaunchedEffect(isBackgroundColorLight) {
+        view.findDialogWindow()?.let { window ->
+            WindowInsetsControllerCompat(window, view).isAppearanceLightStatusBars =
+                isBackgroundColorLight
         }
     }
+    val isSurfaceColorLight = MaterialTheme.colorScheme.surface.isLight
+    val needsVisibleStatusBarPlaceHolder = !isBackgroundColorLight && isSurfaceColorLight
+    val topColor by animateColor(
+        if (needsVisibleStatusBarPlaceHolder) Color(0x70000000) else Color.Transparent,
+    )
+    var height by remember { mutableFloatStateOf(0f) }
+    return this
+        .onGloballyPositioned { height = it.positionInRoot().y }
+        .drawBehind {
+            val colors = listOf(topColor, Color.Transparent)
+            drawRect(
+                Brush.verticalGradient(colors, startY = -height, endY = 0f),
+                size = this.size.copy(height = -height),
+            )
+        }
+}
+
+@Composable
+private fun NavigationRailSeasonsPager(now: Long) {
+    val actualSeason = Season.fromTimeInMillis(now, coordinates).ordinal
+    val pageSize = 200
+    val pagerState = rememberPagerState(pageSize / 2 + actualSeason, pageCount = { pageSize })
+    LaunchedEffect(actualSeason) { pagerState.animateScrollToPage(pageSize / 2 + actualSeason) }
 
     val isDynamicGrayscale = isDynamicGrayscale()
     val imageFilter = remember(isDynamicGrayscale) {
@@ -662,9 +679,9 @@ private fun NavigationRailSeasonsPager() {
         Image(
             ImageBitmap.imageResource(season.imageId),
             contentScale = ContentScale.FillWidth,
-            contentDescription = """${stringResource(R.string.season)}$spacedColon${
+            contentDescription = "${stringResource(R.string.season)}$spacedColon${
                 stringResource(season.nameStringId)
-            }""",
+            }",
             colorFilter = imageFilter,
             modifier = Modifier
                 .fillMaxWidth()
@@ -675,12 +692,10 @@ private fun NavigationRailSeasonsPager() {
 
 @Composable
 private fun BoxScope.NavigationRailDarkModeToggle() {
-    val userSetTheme by userSetTheme.collectAsState()
     // If current theme is default theme, isDark is null so no toggle is shown also
     val isDark = userSetTheme.isDark ?: return
     val context = LocalContext.current
     Crossfade(
-        label = "dark mode toggle",
         targetState = if (isDark) Icons.Outlined.LightMode else Icons.Default.ModeNight,
         modifier = Modifier
             .semantics { this.hideFromAccessibility() }
@@ -692,17 +707,17 @@ private fun BoxScope.NavigationRailDarkModeToggle() {
                 onClick = {
                     val systemTheme = if (isDark) systemLightTheme else systemDarkTheme
                     context.preferences.edit {
-                        putString(PREF_THEME, systemTheme.value.key)
+                        putString(PREF_THEME, systemTheme.key)
                         putString(
                             if (isDark) PREF_SYSTEM_DARK_THEME else PREF_SYSTEM_LIGHT_THEME,
-                            userSetTheme.key
+                            userSetTheme.key,
                         )
                     }
                 },
             )
             .background(
                 animateColor(MaterialTheme.colorScheme.surface.copy(alpha = .5f)).value,
-                MaterialTheme.shapes.extraLarge
+                MaterialTheme.shapes.extraLarge,
             )
             .padding(8.dp),
     ) {
@@ -712,5 +727,26 @@ private fun BoxScope.NavigationRailDarkModeToggle() {
             stringResource(if (isDark) R.string.theme_dark else R.string.theme_light),
             tint = tint,
         )
+    }
+}
+
+@Composable
+private fun LockOrientationForCompassAndLevel(backStack: NavBackStack<NavKey>) {
+    val activity = LocalActivity.current
+    LaunchedEffect(key1 = Unit) {
+        var isLocked = false
+        snapshotFlow { backStack.lastOrNull() }.collect {
+            when (it) {
+                Screen.Compass, Screen.Level -> if (!isLocked) {
+                    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                    isLocked = true
+                }
+
+                else -> if (isLocked) {
+                    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    isLocked = false
+                }
+            }
+        }
     }
 }

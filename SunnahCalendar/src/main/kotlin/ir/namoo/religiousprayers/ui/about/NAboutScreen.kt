@@ -5,8 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,14 +44,12 @@ import com.byagowi.persiancalendar.ui.utils.materialCornerExtraLargeTop
 import com.byagowi.persiancalendar.utils.logException
 import ir.namoo.commons.APP_LINK
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedTransitionScope.NAboutScreen(
     navigateToPersianCalendar: () -> Unit,
     openNavigationRail: () -> Unit,
-    animatedContentScope: AnimatedContentScope
 ) {
-    val numeral by numeral.collectAsState()
     val context = LocalContext.current
     val version = programVersion(context.packageManager, context.packageName)
     val versionDescription = numeral.format(
@@ -68,12 +63,7 @@ fun SharedTransitionScope.NAboutScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.about)) },
                 colors = appTopAppBarColors(),
-                navigationIcon = {
-                    NavigationOpenNavigationRailIcon(
-                        animatedContentScope,
-                        openNavigationRail
-                    )
-                },
+                navigationIcon = { NavigationOpenNavigationRailIcon(openNavigationRail) },
                 actions = {
                     IconButton(onClick = { navigateToPersianCalendar() }) {
                         Icon(

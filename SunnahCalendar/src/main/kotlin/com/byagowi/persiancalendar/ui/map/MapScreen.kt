@@ -1,17 +1,16 @@
 package com.byagowi.persiancalendar.ui.map
 
-import android.content.res.Configuration
-import android.graphics.Canvas
-import android.graphics.Matrix
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -19,41 +18,35 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Grid3x3
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NightlightRound
 import androidx.compose.material.icons.filled.SocialDistance
 import androidx.compose.material.icons.filled._3dRotation
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,82 +54,108 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.applyCanvas
 import androidx.core.graphics.createBitmap
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.core.graphics.withScale
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.byagowi.persiancalendar.BuildConfig
-import com.byagowi.persiancalendar.PREF_SHOW_QIBLA_IN_COMPASS
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_MAP
 import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_TIME_BAR
+import com.byagowi.persiancalendar.entities.EarthPosition
 import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.global.coordinates
 import com.byagowi.persiancalendar.global.language
+import com.byagowi.persiancalendar.global.numeral
+import com.byagowi.persiancalendar.global.showQibla
 import com.byagowi.persiancalendar.ui.common.AppDialog
+import com.byagowi.persiancalendar.ui.common.AppIconButton
 import com.byagowi.persiancalendar.ui.common.DatePickerDialog
+import com.byagowi.persiancalendar.ui.common.NavigationNavigateUpIcon
 import com.byagowi.persiancalendar.ui.common.ScreenSurface
-import com.byagowi.persiancalendar.ui.common.ZoomableView
+import com.byagowi.persiancalendar.ui.common.TimeArrow
+import com.byagowi.persiancalendar.ui.common.appTransformable
 import com.byagowi.persiancalendar.ui.settings.locationathan.location.CoordinatesDialog
 import com.byagowi.persiancalendar.ui.settings.locationathan.location.GPSLocationDialog
 import com.byagowi.persiancalendar.ui.theme.animateColor
 import com.byagowi.persiancalendar.ui.theme.appCrossfadeSpec
 import com.byagowi.persiancalendar.ui.utils.appBoundsTransform
-import com.byagowi.persiancalendar.ui.utils.performLongPress
 import com.byagowi.persiancalendar.utils.logException
-import com.byagowi.persiancalendar.utils.preferences
 import com.byagowi.persiancalendar.utils.toCivilDate
+import com.byagowi.persiancalendar.utils.toEarthPosition
 import com.byagowi.persiancalendar.utils.toGregorianCalendar
-import io.github.persiancalendar.praytimes.Coordinates
 import kotlinx.coroutines.delay
 import java.util.Date
 import kotlin.math.abs
+import kotlin.math.min
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.MapScreen(
-    animatedContentScope: AnimatedContentScope,
     navigateUp: () -> Unit,
     fromSettings: Boolean,
-    viewModel: MapViewModel,
+    initialTime: Long,
+    today: Jdn,
+    modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.state.collectAsState()
     val resources = LocalResources.current
     val mapDraw = remember(resources) { MapDraw(resources) }
 
-    LaunchedEffect(Unit) { coordinates.collect(viewModel::changeCurrentCoordinates) }
+    val timeInMillis = rememberSaveable { mutableLongStateOf(initialTime) }
+    var mapType by rememberSaveable { mutableStateOf(MapType.DAY_NIGHT) }
+    var displayLocation by rememberSaveable { mutableStateOf(true) }
+    var displayGrid by rememberSaveable { mutableStateOf(false) }
+    var isDirectPathMode by rememberSaveable { mutableStateOf(false) }
+    var markedCoordinates by rememberSaveable(coordinates) {
+        mutableStateOf(coordinates?.toEarthPosition())
+    }
+    var dialogInputCoordinates by rememberSaveable { mutableStateOf<EarthPosition?>(null) }
+    var directPathDestination by rememberSaveable { mutableStateOf<EarthPosition?>(null) }
 
     LaunchedEffect(Unit) {
+        val interval = 1.minutes.inWholeMilliseconds
         while (true) {
-            delay(1.minutes)
-            viewModel.addOneMinute()
+            delay(timeMillis = interval)
+            timeInMillis.longValue += interval
         }
     }
 
     var showGpsDialog by rememberSaveable { mutableStateOf(false) }
     if (showGpsDialog) GPSLocationDialog { showGpsDialog = false }
 
-    var clickedCoordinates by remember { mutableStateOf<Coordinates?>(null) }
+    var showGlobeView by rememberSaveable { mutableStateOf(false) }
+
     var showCoordinatesDialog by rememberSaveable { mutableStateOf(false) }
     var saveCoordinates by rememberSaveable { mutableStateOf(fromSettings) }
     if (showCoordinatesDialog) CoordinatesDialog(
-        inputCoordinates = clickedCoordinates,
+        inputCoordinates = dialogInputCoordinates?.toCoordinates(),
         isFromMap = true,
         onDismissRequest = { showCoordinatesDialog = false },
         saveCoordinates = saveCoordinates,
         toggleSaveCoordinates = { saveCoordinates = it },
-        notifyChange = viewModel::changeCurrentCoordinates,
+        notifyChange = {
+            markedCoordinates = it.toEarthPosition()
+            displayLocation = true
+        },
     )
 
-    val language by language.collectAsState()
     var showMapTypesDialog by rememberSaveable { mutableStateOf(false) }
     if (showMapTypesDialog) AppDialog(onDismissRequest = { showMapTypesDialog = false }) {
         MapType.entries.drop(1) // Hide "None" option
@@ -148,197 +167,234 @@ fun SharedTransitionScope.MapScreen(
                         .fillMaxWidth()
                         .clickable {
                             showMapTypesDialog = false
-                            viewModel.changeMapType(it)
+                            mapType = it
                         }
                         .padding(vertical = 16.dp, horizontal = 24.dp),
                 )
             }
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    class MenuItem(
-        val icon: ImageVector,
-        @get:StringRes val titleId: Int,
-        val isEnabled: () -> Boolean = { false },
-        val onClick: () -> Unit
-    ) {
-        val title
-            @Composable get() = language.mapButtons(titleId) ?: stringResource(titleId)
-    }
-
     val context = LocalContext.current
-    val menu = listOf(
-        MenuItem(Icons.Default._3dRotation, R.string.show_globe_view_label) onClick@{
-            val textureSize = 2048
-            val bitmap =
-                runCatching { createBitmap(textureSize, textureSize) }.onFailure(logException)
-                    .getOrNull() ?: return@onClick
-            val matrix = Matrix()
-            matrix.setScale(
-                textureSize.toFloat() / mapDraw.mapWidth,
-                textureSize.toFloat() / mapDraw.mapHeight,
-            )
-            mapDraw.draw(
-                canvas = Canvas(bitmap),
-                matrix = matrix,
-                displayLocation = state.displayLocation,
-                coordinates = state.coordinates,
-                directPathDestination = state.directPathDestination,
-                displayGrid = state.displayGrid
-            )
-            showGlobeDialog(context, bitmap, lifecycleOwner.lifecycle)
-            // DO NOT use bitmap after this
-        },
-        MenuItem(
-            Icons.Default.SocialDistance,
-            R.string.show_direct_path_label,
-            { state.isDirectPathMode }) {
-            if (state.coordinates == null) showGpsDialog = true
-            else viewModel.toggleDirectPathMode()
-        },
-        MenuItem(Icons.Default.Grid3x3, R.string.show_grid_label, { state.displayGrid }) {
-            viewModel.toggleDisplayGrid()
-        },
-        MenuItem(Icons.Default.MyLocation, R.string.show_my_location_label) {
-            showGpsDialog = true
-        },
-        MenuItem(
-            Icons.Default.LocationOn,
-            R.string.show_location_label,
-            { state.coordinates != null && state.displayLocation }) {
-            if (state.coordinates == null) showGpsDialog = true
-            else viewModel.toggleDisplayLocation()
-        },
-        MenuItem(
-            Icons.Default.NightlightRound, R.string.show_night_mask_label,
-            { state.mapType != MapType.NONE },
-        ) {
-            if (viewModel.state.value.mapType == MapType.NONE) showMapTypesDialog = true
-            else viewModel.changeMapType(MapType.NONE)
-        },
-    )
-    val showKaaba = remember { context.preferences.getBoolean(PREF_SHOW_QIBLA_IN_COMPASS, true) }
     var formattedTime by remember { mutableStateOf("") }
-    Box {
-        // Best effort solution for landscape view till figuring out something better
-        if (LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE) {
-            Column {
-                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.systemBars))
-                Spacer(Modifier.height((16 + menuHeight + 16).dp))
-                ScreenSurface(animatedContentScope) { Box(Modifier.fillMaxSize()) }
-            }
-        }
-        AndroidView(
+    Box(modifier = modifier) {
+        ScreenSurface(
+            modifier = Modifier.padding(
+                top = WindowInsets.systemBars.asPaddingValues(LocalDensity.current)
+                    .calculateTopPadding() + (16 + menuHeight + 16).dp,
+            ),
+        ) { Box(Modifier.fillMaxSize()) }
+        val mapString = stringResource(R.string.map)
+        val scale = rememberSaveable { mutableFloatStateOf(1f) }
+        val offsetX = rememberSaveable { mutableFloatStateOf(0f) }
+        val offsetY = rememberSaveable { mutableFloatStateOf(0f) }
+        if (!showGlobeView) Canvas(
             modifier = Modifier
+                .semantics { this.contentDescription = mapString }
                 .fillMaxSize()
                 .sharedBounds(
-                    rememberSharedContentState(key = SHARED_CONTENT_KEY_MAP),
-                    animatedVisibilityScope = animatedContentScope,
+                    sharedContentState = rememberSharedContentState(key = SHARED_CONTENT_KEY_MAP),
+                    animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                     boundsTransform = appBoundsTransform,
+                )
+                .appTransformable(
+                    scale = scale,
+                    offsetX = offsetX,
+                    offsetY = offsetY,
+                    disableHorizontalLimit = true,
+                    contentSize = { (width: Float, height: Float) ->
+                        Size(width = width, height = min(width / 2, height))
+                    },
+                    scaleRange = 1f..512f,
+                    onClick = { x: Float, y: Float, canvasSize: Size ->
+                        val mapSize = min(canvasSize.width / 2, canvasSize.height)
+                        val contentScale = mapSize / mapDraw.mapHeight
+                        val translateY = (canvasSize.height - mapSize) / 2f
+                        val mapX = x.mod(mapSize * 2) / contentScale
+                        val mapY = (y - translateY) / contentScale
+                        val latitude = 90 - mapY / mapDraw.mapScaleFactor
+                        val longitude = mapX / mapDraw.mapScaleFactor - 180
+                        if (abs(latitude) < 90 && abs(longitude) < 180) {
+                            if (abs(latitude) < 2 && abs(longitude) < 2 && displayGrid) {
+                                Toast.makeText(context, "Null Island!", Toast.LENGTH_SHORT).show()
+                            } else {
+                                val coords =
+                                    EarthPosition(latitude.toDouble(), longitude.toDouble())
+                                if (isDirectPathMode) directPathDestination = coords else {
+                                    dialogInputCoordinates = coords
+                                    showCoordinatesDialog = true
+                                }
+                            }
+                        }
+                    },
                 ),
-            factory = {
-                val root = ZoomableView(it)
-                root.contentWidth = mapDraw.mapWidth.toFloat()
-                root.contentHeight = mapDraw.mapHeight.toFloat()
-                root.maxScale = 512f
-                root.contentDescription = it.getString(R.string.map)
-                root.onClick = { x: Float, y: Float ->
-                    val latitude = 90 - y / mapDraw.mapScaleFactor
-                    val longitude = x / mapDraw.mapScaleFactor - 180
-                    if (abs(latitude) < 90 && abs(longitude) < 180) {
-                        // Easter egg like feature, bring sky renderer fragment
-                        if (abs(latitude) < 2 && abs(longitude) < 2 && viewModel.state.value.displayGrid) {
-                            Toast.makeText(context, "Null Island!", Toast.LENGTH_SHORT).show()
-                        } else {
-                            val coordinates =
-                                Coordinates(latitude.toDouble(), longitude.toDouble(), 0.0)
-                            if (viewModel.state.value.isDirectPathMode) viewModel.changeDirectPathDestination(
-                                coordinates
-                            )
-                            else {
-                                clickedCoordinates = coordinates
-                                showCoordinatesDialog = true
+        ) {
+            val (width, height) = this.size
+            val mapSize = min(width / 2, height)
+            val contentScale = mapSize / mapDraw.mapHeight
+            mapDraw.drawKaaba = coordinates != null && displayLocation && showQibla
+            mapDraw.updateMap(timeInMillis.longValue, mapType)
+            formattedTime = mapDraw.maskFormattedTime
+            translate(
+                left = offsetX.floatValue.mod(mapSize * 2 * scale.floatValue),
+                top = offsetY.floatValue,
+            ) {
+                scale(scale.floatValue) {
+                    repeat(if (width > height) 3 else 2) { tileIndex ->
+                        translate(
+                            left = (tileIndex - 1) * mapSize * 2,
+                            top = (height - mapSize) / 2,
+                        ) {
+                            scale(contentScale, pivot = Offset.Zero) {
+                                mapDraw.draw(
+                                    canvas = this.drawContext.canvas.nativeCanvas,
+                                    scale = scale.floatValue * contentScale,
+                                    displayLocation = displayLocation,
+                                    coordinates = markedCoordinates,
+                                    directPathDestination = directPathDestination,
+                                    displayGrid = displayGrid,
+                                )
                             }
                         }
                     }
                 }
-                root
-            },
-            update = {
-                it.onDraw = { canvas, matrix ->
-                    mapDraw.draw(
-                        canvas = canvas,
-                        matrix = matrix,
-                        displayLocation = state.displayLocation,
-                        coordinates = state.coordinates,
-                        directPathDestination = state.directPathDestination,
-                        displayGrid = state.displayGrid
-                    )
-                }
-                mapDraw.drawKaaba = state.coordinates != null && state.displayLocation && showKaaba
-                mapDraw.updateMap(state.time, state.mapType)
-                formattedTime = mapDraw.maskFormattedTime
-                it.invalidate()
-            },
-        )
+            }
+        }
     }
 
-    Column {
-        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.systemBars))
-        Row(
-            Modifier
-                .alpha(.85f)
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
-                .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.extraLarge)
-                .height(menuHeight.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NavigationRailItem(
-                modifier = Modifier.weight(1f),
-                selected = false,
-                onClick = navigateUp,
-                icon = {
-                    Icon(
-                        Icons.AutoMirrored.Default.ArrowBack,
-                        contentDescription = stringResource(R.string.navigate_up),
-                    )
-                },
-            )
-            menu.forEach {
-                NavigationRailItem(
-                    modifier = Modifier.weight(1f),
-                    onClick = it.onClick,
-                    selected = false,
-                    icon = {
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                                TooltipAnchorPosition.Above
-                            ),
-                            tooltip = { PlainTooltip { Text(it.title) } },
-                            state = rememberTooltipState()
-                        ) {
-                            val tint by animateColor(
-                                if (it.isEnabled()) MaterialTheme.colorScheme.inversePrimary
-                                else LocalContentColor.current
-                            )
-                            Icon(it.icon, it.title, tint = tint)
-                        }
-                    },
+    val globeTextureSize = 2048
+    if (showGlobeView) runCatching {
+        createBitmap(globeTextureSize, globeTextureSize)
+    }.onFailure(logException).onFailure {
+        showGlobeView = false
+    }.getOrNull()?.let { bitmap ->
+        mapDraw.drawKaaba = coordinates != null && displayLocation && showQibla
+        mapDraw.updateMap(timeInMillis.longValue, mapType)
+        formattedTime = mapDraw.maskFormattedTime
+        bitmap.applyCanvas {
+            val scale = globeTextureSize / 2f / mapDraw.mapHeight
+            withScale(x = scale, y = scale * 2) {
+                mapDraw.draw(
+                    canvas = this,
+                    scale = scale,
+                    displayLocation = displayLocation,
+                    coordinates = markedCoordinates,
+                    directPathDestination = directPathDestination,
+                    displayGrid = displayGrid,
                 )
+            }
+        }
+        GlobeView(bitmap) { showGlobeView = false }
+        DisposableEffect(key1 = bitmap) { onDispose { bitmap.recycle() } }
+    }
+
+    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+        CompositionLocalProvider(
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+        ) {
+            Row(
+                Modifier
+                    .alpha(.85f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    .height(menuHeight.dp)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    NavigationNavigateUpIcon {
+                        if (showGlobeView) showGlobeView = false else navigateUp()
+                    }
+                }
+
+                @Composable
+                fun MenuItem(
+                    icon: ImageVector,
+                    @StringRes titleId: Int,
+                    modifier: Modifier = Modifier,
+                    isEnabled: Boolean = false,
+                    onClick: () -> Unit,
+                ) {
+                    val title = language.mapButtons(stringId = titleId) ?: stringResource(titleId)
+                    Box(modifier.weight(weight = 1f)) {
+                        val tint by animateColor(
+                            color = if (isEnabled) {
+                                MaterialTheme.colorScheme.inversePrimary
+                            } else LocalContentColor.current,
+                        )
+                        CompositionLocalProvider(LocalContentColor provides tint) {
+                            AppIconButton(icon, title, onClick = onClick)
+                        }
+                    }
+                }
+
+                MenuItem(
+                    icon = Icons.Default._3dRotation,
+                    titleId = R.string.show_globe_view_label,
+                    isEnabled = showGlobeView,
+                ) { showGlobeView = !showGlobeView }
+
+                MenuItem(
+                    icon = Icons.Default.SocialDistance,
+                    titleId = R.string.show_direct_path_label,
+                    isEnabled = isDirectPathMode,
+                    modifier = Modifier.alpha(
+                        alpha = animateFloatAsState(
+                            targetValue = if (showGlobeView) .25f else 1f,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        ).value,
+                    ),
+                ) {
+                    if (showGlobeView) return@MenuItem
+                    if (markedCoordinates == null) showGpsDialog = true else {
+                        directPathDestination = directPathDestination.takeIf { !isDirectPathMode }
+                        isDirectPathMode = !isDirectPathMode
+                    }
+                }
+
+                MenuItem(
+                    icon = Icons.Default.Grid3x3,
+                    titleId = R.string.show_grid_label,
+                    isEnabled = displayGrid,
+                ) { displayGrid = !displayGrid }
+
+                MenuItem(
+                    icon = Icons.Default.MyLocation,
+                    titleId = R.string.show_my_location_label,
+                ) { showGpsDialog = true }
+
+                MenuItem(
+                    icon = Icons.Default.LocationOn,
+                    titleId = R.string.show_location_label,
+                    isEnabled = markedCoordinates != null && displayLocation,
+                ) {
+                    if (markedCoordinates == null) {
+                        showGpsDialog = true
+                    } else displayLocation = !displayLocation
+                }
+
+                MenuItem(
+                    icon = Icons.Default.NightlightRound,
+                    titleId = R.string.show_night_mask_label,
+                    isEnabled = mapType != MapType.NONE,
+                ) {
+                    if (mapType == MapType.NONE) {
+                        showMapTypesDialog = true
+                    } else mapType = MapType.NONE
+                }
             }
         }
     }
 
     var showDatePickerDialog by rememberSaveable { mutableStateOf(false) }
     if (showDatePickerDialog) {
-        val currentJdn = Jdn(Date(state.time).toGregorianCalendar().toCivilDate())
-        DatePickerDialog(currentJdn, { showDatePickerDialog = false }) { jdn ->
-            viewModel.addDays(jdn - currentJdn)
-        }
+        val currentJdn = Jdn(Date(timeInMillis.longValue).toGregorianCalendar().toCivilDate())
+        DatePickerDialog(
+            initialJdn = currentJdn,
+            onDismissRequest = { showDatePickerDialog = false },
+            today = today,
+        ) { jdn -> timeInMillis.longValue += (jdn - currentJdn).days.inWholeMilliseconds }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -353,66 +409,74 @@ fun SharedTransitionScope.MapScreen(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .padding(all = 16.dp)
+                    .padding(vertical = 16.dp, horizontal = 8.dp)
                     .height(46.dp)
+                    .background(MaterialTheme.colorScheme.surface.copy(.75f), CircleShape)
+                    .padding(horizontal = 8.dp)
                     .fillMaxWidth(),
             ) {
-                TimeArrow(mapDraw, viewModel, isPrevious = true)
+                TimeArrow(mapType, timeInMillis, isPrevious = true)
                 AnimatedContent(
                     modifier = Modifier.weight(1f, fill = false),
                     targetState = formattedTime,
-                    label = "time",
                     transitionSpec = appCrossfadeSpec,
                 ) { state ->
                     Text(
-                        state,
+                        text = state,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
                             .combinedClickable(
                                 onClick = { showDatePickerDialog = true },
                                 onClickLabel = stringResource(R.string.select_date),
-                                onLongClick = { viewModel.changeToTime(Date()) },
+                                onLongClick = {
+                                    timeInMillis.longValue = System.currentTimeMillis()
+                                },
                                 onLongClickLabel = stringResource(R.string.today),
                             )
                             .sharedElement(
-                                rememberSharedContentState(key = SHARED_CONTENT_KEY_TIME_BAR),
-                                animatedVisibilityScope = animatedContentScope,
+                                sharedContentState = rememberSharedContentState(
+                                    key = SHARED_CONTENT_KEY_TIME_BAR,
+                                ),
+                                animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                                 boundsTransform = appBoundsTransform,
                             ),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                TimeArrow(mapDraw, viewModel, isPrevious = false)
+                TimeArrow(mapType, timeInMillis, isPrevious = false)
             }
         }
     }
 }
 
 @Composable
-private fun TimeArrow(mapDraw: MapDraw, viewModel: MapViewModel, isPrevious: Boolean) {
-    val hapticFeedback = LocalHapticFeedback.current
-    Icon(
-        if (isPrevious) Icons.AutoMirrored.Default.KeyboardArrowLeft
-        else Icons.AutoMirrored.Default.KeyboardArrowRight,
-        contentDescription = stringResource(
+private fun SharedTransitionScope.TimeArrow(
+    mapType: MapType,
+    timeInMillis: MutableLongState,
+    isPrevious: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    TimeArrow(
+        modifier = modifier,
+        onClick = {
+            timeInMillis.longValue += run {
+                val amount = if (isPrevious) -1 else 1
+                if (mapType.isCrescentVisibility) amount.days else amount.hours
+            }.inWholeMilliseconds
+        },
+        onClickLabel = stringResource(
             if (isPrevious) R.string.previous_x else R.string.next_x,
-            stringResource(R.string.day),
+            pluralStringResource(R.plurals.hours, 1, numeral.format(1)),
         ),
-        Modifier.combinedClickable(
-            indication = ripple(bounded = false),
-            interactionSource = null,
-            onClick = {
-                hapticFeedback.performLongPress()
-                if (mapDraw.currentMapType.isCrescentVisibility) viewModel.addDays(if (isPrevious) -1 else 1)
-                else {
-                    if (isPrevious) viewModel.subtractOneHour() else viewModel.addOneHour()
-                }
-            },
-            onClickLabel = stringResource(R.string.select_day),
-            onLongClick = { viewModel.addDays(if (isPrevious) -10 else 10) },
+        onLongClick = {
+            timeInMillis.longValue += (if (isPrevious) -10 else 10).days.inWholeMilliseconds
+        },
+        onLongClickLabel = stringResource(
+            if (isPrevious) R.string.previous_x else R.string.next_x,
+            pluralStringResource(R.plurals.days, 10, numeral.format(10)),
         ),
-        tint = MaterialTheme.colorScheme.primary,
+        isPrevious = isPrevious,
     )
 }
 

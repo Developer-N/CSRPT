@@ -59,7 +59,6 @@ fun PageTypeComponent(
     val bytes by downloaderViewModel.downloadedBytes.collectAsState()
     val downloaded by animateFloatAsState(targetValue = bytes, visibilityThreshold = 0.0000001f)
     val progress by animateFloatAsState(targetValue = p)
-    val numeral by numeral.collectAsState()
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()

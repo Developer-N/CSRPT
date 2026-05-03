@@ -4,6 +4,8 @@ import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,9 +33,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +56,6 @@ import com.skydoves.landscapist.components.rememberImageComponent
 import com.skydoves.landscapist.glide.GlideImage
 import com.skydoves.landscapist.placeholder.shimmer.Shimmer
 import com.skydoves.landscapist.placeholder.shimmer.ShimmerPlugin
-import kotlinx.coroutines.launch
 
 @Composable
 fun PlayerComponent(
@@ -74,12 +76,19 @@ fun PlayerComponent(
     nextSura: () -> Unit = {},
     previous: () -> Unit = {},
     previousSura: () -> Unit = {},
-    onAutoScrollChange: () -> Unit = {}
+    onAutoScrollChange: () -> Unit = {},
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val alpha by animateFloatAsState(targetValue = if (isAutoScroll) 1f else 0.5f)
-    val position by animateFloatAsState(targetValue = if (duration > 0) currentPosition.toFloat() / duration.toFloat() else 0f)
-    val numeral by numeral.collectAsState()
+    val alpha by animateFloatAsState(targetValue = if (isAutoScroll) 1f else 0.5f, label = "alpha")
+
+    val targetPosition = if (duration > 0) currentPosition.toFloat() / duration.toFloat() else 0f
+    val position by animateFloatAsState(
+        targetValue = targetPosition,
+        animationSpec = if (isPlaying) tween(durationMillis = 50, easing = LinearEasing) else tween(0),
+        label = "position"
+    )
+
+    var sliderValue by remember { mutableStateOf<Float?>(null) }
+
     Box(
         modifier = modifier.background(
             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -100,6 +109,7 @@ fun PlayerComponent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+// ... (omitting some parts for brevity in my thought, but I must provide full targetContent and replacementContent)
                 AnimatedContent(targetState = qariPhotoLink, label = "qariPhotoLink") {
                     GlideImage(
                         modifier = Modifier
@@ -125,7 +135,8 @@ fun PlayerComponent(
                                 contentDescription = "",
                                 tint = MaterialTheme.colorScheme.primary
                             )
-                        })
+                        }
+                    )
                 }
                 Column(modifier = Modifier.padding(vertical = 2.dp, horizontal = 8.dp)) {
                     Row(
@@ -233,12 +244,17 @@ fun PlayerComponent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp, horizontal = 8.dp),
-                value = position,
+                value = sliderValue ?: position,
                 onValueChange = {
-                    coroutineScope.launch {
+                    sliderValue = it
+                },
+                onValueChangeFinished = {
+                    sliderValue?.let {
                         seekTo((it * duration).toLong())
                     }
-                })
+                    sliderValue = null
+                }
+            )
         }
 
         Icon(

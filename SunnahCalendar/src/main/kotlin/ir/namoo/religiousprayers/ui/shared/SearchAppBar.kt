@@ -24,19 +24,24 @@ import com.byagowi.persiancalendar.ui.theme.AppTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchAppBar(query: String, updateQuery: (String) -> Unit, closeSearchBar: () -> Unit) {
+fun SearchAppBar(
+    query: String,
+    updateQuery: (String) -> Unit,
+    closeSearchBar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val focus = LocalFocusManager.current
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(8.dp)
+            .padding(8.dp),
     ) {
         SearchBar(
             modifier = Modifier.fillMaxWidth(),
             inputField = {
                 SearchBarDefaults.InputField(
                     query = query,
-                    onQueryChange = { updateQuery(it) },
+                    onQueryChange = updateQuery,
                     onSearch = {
                         focus.clearFocus()
                         updateQuery(it)
@@ -48,35 +53,37 @@ fun SearchAppBar(query: String, updateQuery: (String) -> Unit, closeSearchBar: (
                         Icon(
                             imageVector = Icons.Filled.Search,
                             contentDescription = stringResource(R.string.search),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                     },
                     trailingIcon = {
-                        IconButton(onClick = {
-                            focus.clearFocus()
-                            if (query.isNotEmpty()) updateQuery("")
-                            else closeSearchBar()
-                        }) {
+                        IconButton(
+                            onClick = {
+                                focus.clearFocus()
+                                if (query.isNotEmpty()) updateQuery("")
+                                else closeSearchBar()
+                            },
+                        ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
                                 contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.error
+                                tint = MaterialTheme.colorScheme.error,
                             )
                         }
                     },
                     expanded = false,
-                    onExpandedChange = {}
+                    onExpandedChange = {},
                 )
             },
             expanded = false,
-            onExpandedChange = {}
+            onExpandedChange = {},
         ) { }
     }
 }
 
 @Preview(locale = "fa")
 @Composable
-fun PrevSearchAppBar() {
+private fun PrevSearchAppBar() {
     AppTheme {
         SearchAppBar(query = "", updateQuery = {}, closeSearchBar = {})
     }

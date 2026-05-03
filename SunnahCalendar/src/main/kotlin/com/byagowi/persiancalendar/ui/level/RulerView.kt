@@ -1,93 +1,73 @@
 package com.byagowi.persiancalendar.ui.level
 
-import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Typeface
-import android.util.AttributeSet
-import android.view.View
+import androidx.compose.foundation.Canvas
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.fastRoundToInt
 import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.numeral
-import com.byagowi.persiancalendar.ui.utils.dp
 import com.byagowi.persiancalendar.ui.utils.isLandscape
 
-class RulerView(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
-    private val dp = resources.dp
-    private val textSize = 12 * dp
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).also {
-        it.color = Color.GRAY
-        it.strokeWidth = 1 * dp
-        it.textSize = textSize * if (numeral.value.isArabicIndicVariants) 1.4f else 1f
-    }
-    private val textSideOffset = 30 * dp
-    private val firstLevel = 25 * dp
-    private val secondLevel = 15 * dp
-    private val thirdLevel = 8 * dp
-    private val topTextOffset = 9 * dp
-    private val textOffset = 10 * dp - textSize / 2
-    var cmInchFlip = false
-        set(value) {
-            field = value
-            invalidate()
-        }
+@Composable
+fun RulerView(
+    cmInchFlip: Boolean,
+    isFullscreen: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    // xdpi/ydpi doesn't swap on screen rotation so a logic like this is needed though it isn't
+    // obvious to me yet whether this is a correct one.
+    val dpi = if (isLandscape()) {
+        LocalResources.current.displayMetrics.xdpi
+    } else LocalResources.current.displayMetrics.ydpi
+    val textMeasurer = rememberTextMeasurer()
+    val textStyle = LocalTextStyle.current.copy(
+        fontSize = 12.sp * if (numeral.isArabicIndicVariants) 1.4f else 1f,
+    )
+    val outlineColor = MaterialTheme.colorScheme.outline
+    Canvas(modifier) {
+        fun ruler(gap: Float, end: Boolean, unit: String, subdivisions: Int) {
+            repeat(times = (size.height / gap * subdivisions).fastRoundToInt()) {
+                val y = gap * it / subdivisions
+                val w = when {
+                    it % subdivisions == 0 -> {
+                        val textLayoutResult = textMeasurer.measure(
+                            text = numeral.format(it / subdivisions) + " " + if (it == 0) unit else "",
+                            style = textStyle,
+                        )
+                        drawText(
+                            textLayoutResult = textLayoutResult,
+                            color = outlineColor,
+                            topLeft = Offset(
+                                x = if (end) size.width - 30.dp.toPx() - textLayoutResult.size.width
+                                else 30.dp.toPx(),
+                                y = y - textLayoutResult.size.height * run {
+                                    if (isFullscreen && it == 0) .25f else .5f
+                                },
+                            ),
+                        )
+                        25.dp
+                    }
 
-    fun setFont(typeface: Typeface?) {
-        paint.typeface = typeface
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val dpi = if (resources.isLandscape)
-            resources.displayMetrics.xdpi else resources.displayMetrics.ydpi
-
-        // Inch
-        paint.textAlign = if (cmInchFlip) Paint.Align.RIGHT else Paint.Align.LEFT
-        val steps = dpi / 4f
-        (0..(height / steps).toInt()).forEach { i ->
-            val y = steps * i
-            val w = when {
-                i % 4 == 0 -> {
-                    val label = numeral.value.format(i / 4) + " " +
-                            if (i == 0) language.value.inch else ""
-                    canvas.drawText(
-                        label, if (cmInchFlip) width - textSideOffset else textSideOffset,
-                        if (i == 0) topTextOffset else y + textOffset, paint
-                    )
-                    firstLevel
-                }
-
-                i % 2 == 0 -> secondLevel
-                else -> thirdLevel
+                    it % (subdivisions / 2) == 0 -> 15.dp
+                    else -> 8.dp
+                }.toPx()
+                drawLine(
+                    color = outlineColor,
+                    start = Offset(x = if (end) size.width else 0f, y = y),
+                    end = Offset(x = if (end) size.width - w else w, y = y),
+                    strokeWidth = 1.dp.toPx(),
+                )
             }
-            canvas.drawLine(
-                if (cmInchFlip) width * 1f else 0f, y,
-                if (cmInchFlip) width - w else w, y, paint
-            )
         }
-
-        // Centimeter
-        paint.textAlign = if (cmInchFlip) Paint.Align.LEFT else Paint.Align.RIGHT
-        val cmSteps = dpi / 2.54 / 10
-        (0..(height / cmSteps).toInt()).forEach { i ->
-            val y = cmSteps.toFloat() * i
-            val w = when {
-                i % 10 == 0 -> {
-                    val label = numeral.value.format(i / 10) + " " +
-                            if (i == 0) language.value.centimeter else ""
-                    canvas.drawText(
-                        label, if (cmInchFlip) textSideOffset else width - textSideOffset,
-                        if (i == 0) topTextOffset else y + textOffset, paint
-                    )
-                    firstLevel
-                }
-
-                i % 5 == 0 -> secondLevel
-                else -> thirdLevel
-            }
-            canvas.drawLine(
-                if (cmInchFlip) 0f else width * 1f, y,
-                if (cmInchFlip) w else width - w, y, paint
-            )
-        }
+        ruler(gap = dpi, end = cmInchFlip, unit = language.inch, subdivisions = 4)
+        ruler(gap = dpi / 2.54f, end = !cmInchFlip, unit = language.centimeter, subdivisions = 10)
     }
 }

@@ -2,13 +2,13 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/age_widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:theme="@style/WidgetTheme">
+    android:layout_height="match_parent">
 
     <ImageView
         android:id="@+id/age_widget_background"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:foreground="@drawable/widget_root_click_ripple_effect"
         android:importantForAccessibility="no"
         android:scaleType="fitXY" />
 

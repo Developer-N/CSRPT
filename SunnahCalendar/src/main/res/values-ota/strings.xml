@@ -9,7 +9,6 @@
     <string name="more">دها</string>
     <string name="cancel">ابطال</string>
     <string name="continue_button">دوام ایت</string>
-    <string name="update">گونجللە</string>
     <string name="calendar">تقویم</string>
     <string name="converter">دونوشدیریجی</string>
     <string name="compass">پوصولە</string>
@@ -104,8 +103,8 @@
     <string name="theme_modern">مودەرن</string>
     <string name="theme_aqua">ماوی</string>
     <string name="theme_black">سیاه</string>
-    <string name="shamsi_calendar_short">ایران</string>
-    <string name="islamic_calendar_short">هجری</string>
+    <string name="persian_calendar_short">ایران</string>
+    <string name="hijri_calendar_short">هجری</string>
     <string name="gregorian_calendar_short">میلادی</string>
     <string name="shift_work_morning">صبح</string>
     <string name="shift_work_off">قاپالی</string>
@@ -159,7 +158,6 @@
     <string name="none">هیچبری</string>
     <string name="nepali_calendar_short">نپالجە</string>
     <string name="season">موسم</string>
-    <string name="nepal">نپال</string>
     <string name="summer">یاز</string>
     <string name="autumn">صوڭ‌بهار</string>
     <string name="winter">قیش</string>

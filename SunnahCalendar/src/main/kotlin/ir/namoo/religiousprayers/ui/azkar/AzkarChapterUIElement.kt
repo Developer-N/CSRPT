@@ -21,8 +21,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -40,21 +38,21 @@ import ir.namoo.religiousprayers.ui.azkar.data.AzkarChapter
 fun AzkarChapterUI(
     azkar: AzkarChapter,
     lang: String,
-    searchText: String = "",
     onFavClick: (zkr: AzkarChapter) -> Unit,
-    onCardClick: (id: Int) -> Unit
+    onCardClick: (id: Int) -> Unit,
+    modifier: Modifier = Modifier,
+    searchText: String = "",
 ) {
-    val numeral by numeral.collectAsState()
     ElevatedCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
             .clickable { onCardClick(azkar.id) },
-        shape = MaterialTheme.shapes.extraLarge
+        shape = MaterialTheme.shapes.extraLarge,
     ) {
         Row(
             modifier = Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             val chapterText = when (lang) {
                 Language.FA.code -> azkar.persian
@@ -71,8 +69,8 @@ fun AzkarChapterUI(
                     for (i in 0..<index) append("${chapterText[i]}")
                     withStyle(
                         style = SpanStyle(
-                            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error
-                        )
+                            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error,
+                        ),
                     ) {
                         append(searchText)
                     }
@@ -85,12 +83,12 @@ fun AzkarChapterUI(
                         .padding(vertical = 4.dp, horizontal = 8.dp)
                         .weight(1f),
                     targetState = txt,
-                    label = "title"
+                    label = "title",
                 ) {
                     Text(
                         modifier = Modifier.fillMaxWidth(),
                         text = it,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             else
@@ -99,32 +97,37 @@ fun AzkarChapterUI(
                         .padding(vertical = 4.dp, horizontal = 8.dp)
                         .weight(1f),
                     text = txt,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
                 )
-            AnimatedContent(targetState = azkar.fav, label = "fav", transitionSpec = {
-                if (azkar.fav == 1)
-                    slideInHorizontally(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        )
-                    ) { -it } togetherWith slideOutHorizontally { it }
-                else
-                    slideInHorizontally(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        )
-                    ) { it } togetherWith slideOutHorizontally { -it }
-            }) {
-                IconButton(onClick = {
-                    onFavClick(azkar)
-                }) {
+            AnimatedContent(
+                targetState = azkar.fav, label = "fav",
+                transitionSpec = {
+                    if (azkar.fav == 1)
+                        slideInHorizontally(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        ) { -it } togetherWith slideOutHorizontally { it }
+                    else
+                        slideInHorizontally(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        ) { it } togetherWith slideOutHorizontally { -it }
+                },
+            ) {
+                IconButton(
+                    onClick = {
+                        onFavClick(azkar)
+                    },
+                ) {
                     Icon(
                         modifier = Modifier.size(32.dp),
                         imageVector = if (it == 1) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = stringResource(id = R.string.favorite),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                 }
             }

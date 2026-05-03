@@ -1,7 +1,10 @@
 package com.byagowi.persiancalendar.entities
 
 import android.location.Location
+import android.os.Parcelable
 import com.byagowi.persiancalendar.global.language
+import io.github.persiancalendar.praytimes.Coordinates
+import kotlinx.parcelize.Parcelize
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -12,10 +15,13 @@ import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-data class EarthPosition(val latitude: Double, val longitude: Double) {
+@Parcelize
+data class EarthPosition(val latitude: Double, val longitude: Double) : Parcelable {
     class EarthHeading(metres: Float, val heading: Float) {
-        val km = language.value.formatKm((metres / 1000).roundToLong())
+        val km = language.formatKm((metres / 1000).roundToLong())
     }
+
+    fun toCoordinates(): Coordinates = Coordinates(latitude, longitude, .0)
 
     fun toEarthHeading(target: EarthPosition): EarthHeading {
         val result = FloatArray(3)
@@ -25,7 +31,7 @@ data class EarthPosition(val latitude: Double, val longitude: Double) {
 
     // Ported from https://www.movable-type.co.uk/scripts/latlong.html MIT License
     fun intermediatePoints(
-        target: EarthPosition, pointsCount: Int
+        target: EarthPosition, pointsCount: Int,
     ): Sequence<EarthPosition> = sequence {
         val φ1 = Math.toRadians(latitude)
         val λ1 = Math.toRadians(longitude)
@@ -45,7 +51,7 @@ data class EarthPosition(val latitude: Double, val longitude: Double) {
         val a = sin(Δφ / 2) * sin(Δφ / 2) + cosφ1 * cosφ2 * sin(Δλ / 2) * sin(Δλ / 2)
         val δ = 2 * atan2(sqrt(a), sqrt(1 - a))
         val sinδ = sin(δ)
-        (0..pointsCount).forEach {
+        repeat(pointsCount + 1) {
             val fraction = it.toDouble() / pointsCount
             val A = sin((1 - fraction) * δ) / sinδ
             val B = sin(fraction * δ) / sinδ
@@ -72,10 +78,10 @@ data class EarthPosition(val latitude: Double, val longitude: Double) {
         }.getOrNull() ?: PI
         return EarthPosition(
             Math.toDegrees(lat - latRadius).coerceAtLeast(-90.0),
-            Math.toDegrees(lon - lonRadius).coerceAtLeast(-180.0)
+            Math.toDegrees(lon - lonRadius).coerceAtLeast(-180.0),
         ) to EarthPosition(
             Math.toDegrees(lat + latRadius).coerceAtMost(90.0),
-            Math.toDegrees(lon + lonRadius).coerceAtMost(180.0)
+            Math.toDegrees(lon + lonRadius).coerceAtMost(180.0),
         )
     }
 

@@ -1,5 +1,6 @@
 package ir.namoo.religiousprayers.ui.intro
 
+import android.annotation.SuppressLint
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -57,21 +58,21 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun IntroHomeScreen(
-    modifier: Modifier = Modifier, startMainActivity: () -> Unit
+    startMainActivity: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var isNetworkConnected by remember { mutableStateOf(false) }
+    var isNetworkConnected by remember(context) { mutableStateOf(isNetworkConnected(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val refreshNetworkState = remember(context) { { isNetworkConnected = isNetworkConnected(context) } }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> isNetworkConnected = isNetworkConnected(context)
-                Lifecycle.Event.ON_CREATE -> {}
-                Lifecycle.Event.ON_START -> {}
-                Lifecycle.Event.ON_RESUME -> isNetworkConnected = isNetworkConnected(context)
-                Lifecycle.Event.ON_STOP -> {}
-                Lifecycle.Event.ON_DESTROY -> {}
-                Lifecycle.Event.ON_ANY -> {}
+                Lifecycle.Event.ON_START,
+                Lifecycle.Event.ON_RESUME,
+                Lifecycle.Event.ON_PAUSE -> refreshNetworkState()
+
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -100,6 +101,12 @@ fun IntroHomeScreen(
         initialPage = IntroScreen.Welcome.ordinal, pageCount = IntroScreen.entries::size
     )
     val coroutineScope = rememberCoroutineScope()
+    val navigateToPage: (IntroScreen) -> Unit = { screen ->
+        refreshNetworkState()
+        coroutineScope.launch {
+            pagerState.animateScrollToPage(screen.ordinal)
+        }
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(), topBar = {}) { contentPadding ->
         Column(
@@ -170,18 +177,9 @@ fun IntroHomeScreen(
                         IntroHomeContent(
                             screen = IntroScreen.entries[index],
                             startMainActivity = startMainActivity,
-                            goToDownloadLocation = {
-                                isNetworkConnected = isNetworkConnected(context)
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(IntroScreen.DownloadLocation.ordinal)
-                                }
-                            },
-                            goToCustomLocation = {
-                                isNetworkConnected = isNetworkConnected(context)
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(IntroScreen.CustomLocation.ordinal)
-                                }
-                            })
+                            goToDownloadLocation = { navigateToPage(IntroScreen.DownloadLocation) },
+                            goToCustomLocation = { navigateToPage(IntroScreen.CustomLocation) },
+                        )
                     }
                 }
             }
@@ -194,9 +192,14 @@ data class IntroTabs(
     val title: String, private val outlinedIcon: ImageVector, private val filledIcon: ImageVector,
 ) {
     @Composable
-    fun Icon(isSelected: Boolean) {
+    @SuppressLint("ModifierParameter")
+    fun Icon(isSelected: Boolean, modifier: Modifier = Modifier) {
         Crossfade(isSelected, label = "icon") {
-            Icon(if (it) filledIcon else outlinedIcon, contentDescription = null)
+            Icon(
+                imageVector = if (it) filledIcon else outlinedIcon,
+                contentDescription = null,
+                modifier = modifier,
+            )
         }
     }
 }

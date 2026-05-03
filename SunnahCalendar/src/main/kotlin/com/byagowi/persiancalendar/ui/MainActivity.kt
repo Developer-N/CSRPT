@@ -21,8 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,14 +41,13 @@ import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.ui.theme.AppTheme
 import com.byagowi.persiancalendar.ui.utils.bringMarketPage
+import com.byagowi.persiancalendar.ui.utils.initialDayFromIntent
 import com.byagowi.persiancalendar.ui.utils.isLight
 import com.byagowi.persiancalendar.utils.applyAppLanguage
 import com.byagowi.persiancalendar.utils.eventKey
-import com.byagowi.persiancalendar.utils.jdnActionKey
 import com.byagowi.persiancalendar.utils.logException
 import com.byagowi.persiancalendar.utils.readAndStoreDeviceCalendarEventsOfTheDay
 import com.byagowi.persiancalendar.utils.startWorker
-import com.byagowi.persiancalendar.utils.toCivilDate
 import com.byagowi.persiancalendar.utils.toGregorianCalendar
 import com.byagowi.persiancalendar.utils.update
 import io.github.persiancalendar.calendar.PersianDate
@@ -66,8 +65,6 @@ import ir.namoo.commons.utils.openUrlInCustomTab
 import ir.namoo.religiousprayers.ui.donate.DonateDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,7 +78,7 @@ class MainActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Just to make sure we have an initial transparent system bars
-        // System bars are tweaked later with project's theme matching values
+        // They are tweaked later with project's theme matching values
         applyEdgeToEdge(isBackgroundColorLight = false, isSurfaceColorLight = true)
 
         setTheme(R.style.BaseTheme)
@@ -89,7 +86,7 @@ class MainActivity : BaseActivity() {
 
         intent.getLongExtra(eventKey, -1L).takeIf { it != -1L }?.let { eventId ->
             val intent = Intent(Intent.ACTION_VIEW).setData(
-                ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+                ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId),
             )
             runCatching { startActivity(intent) }.onFailure(logException)
             return finish()
@@ -102,25 +99,6 @@ class MainActivity : BaseActivity() {
         readAndStoreDeviceCalendarEventsOfTheDay(applicationContext)
         update(applicationContext, false)
 
-        val initialJdn = run {
-            // Follows https://github.com/FossifyOrg/Calendar/blob/fb56145d/app/src/main/kotlin/org/fossify/calendar/activities/MainActivity.kt#L531-L554
-            // Receives content://com.android.calendar/time/1740774600000 or content://0@com.android.calendar/time/1740774600000
-            intent?.data?.takeIf {
-                when (CalendarContract.AUTHORITY) {
-                    it.authority, it.authority?.substringAfter("@") -> true
-                    else -> false
-                } && when {
-                    it.path?.startsWith("/time") == true -> true
-                    intent?.extras?.getBoolean("DETAIL_VIEW", false) == true -> true
-                    else -> false
-                }
-            }?.pathSegments?.last()?.toLongOrNull()?.let {
-                Jdn(Date(it).toGregorianCalendar().toCivilDate())
-            } ?: (intent.getLongExtra(jdnActionKey, -1L).takeIf { it != -1L }
-                ?: intent.action?.takeIf {
-                    it.startsWith(jdnActionKey)
-                }?.replace(jdnActionKey, "")?.toLongOrNull())?.let(::Jdn)
-        }
         setContent {
             //Check For Update
             var showUpdateDialog by remember { mutableStateOf(false) }
@@ -129,9 +107,9 @@ class MainActivity : BaseActivity() {
             LaunchedEffect(key1 = "Update") {
                 val persianDate = PersianDate(Jdn.today().value)
                 if (isNetworkConnected(this@MainActivity) && appPrefsLite.getInt(
-                        PREF_LAST_UPDATE_CHECK, 1
+                        PREF_LAST_UPDATE_CHECK, 1,
                     ) != getDayNum(
-                        persianDate.month, persianDate.dayOfMonth
+                        persianDate.month, persianDate.dayOfMonth,
                     )
                 ) {
                     lifecycleScope.launch(Dispatchers.IO) {
@@ -145,7 +123,7 @@ class MainActivity : BaseActivity() {
                                     val pInfo: PackageInfo =
                                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                             packageManager.getPackageInfo(
-                                                packageName, PackageManager.PackageInfoFlags.of(0)
+                                                packageName, PackageManager.PackageInfoFlags.of(0),
                                             )
                                         } else {
                                             packageManager.getPackageInfo(packageName, 0)
@@ -153,7 +131,7 @@ class MainActivity : BaseActivity() {
                                     val versionCode: Long =
                                         PackageInfoCompat.getLongVersionCode(pInfo)
                                     if (versionCode < serverLastUpdate.versionCode) withContext(
-                                        Dispatchers.Main
+                                        Dispatchers.Main,
                                     ) {
                                         updateMessage =
                                             serverLastUpdate.changes.replace("\n\n", "\n")
@@ -161,7 +139,10 @@ class MainActivity : BaseActivity() {
                                         appPrefsLite.edit {
                                             putInt(
                                                 PREF_LAST_UPDATE_CHECK,
-                                                getDayNum(persianDate.month, persianDate.dayOfMonth)
+                                                getDayNum(
+                                                    persianDate.month,
+                                                    persianDate.dayOfMonth
+                                                ),
                                             )
                                         }
                                     }
@@ -179,57 +160,68 @@ class MainActivity : BaseActivity() {
                 }
 
                 val view = LocalView.current
-                LaunchedEffect(Unit) {
-                    language.collect {
-                        onConfigurationChanged(resources.configuration)
-                        view.dispatchConfigurationChanged(resources.configuration)
-                    }
+                LaunchedEffect(language) {
+                    onConfigurationChanged(resources.configuration)
+                    view.dispatchConfigurationChanged(resources.configuration)
                 }
 
-                App(intent?.action, initialJdn, ::finish, prayTimeRepository)
+                val initialJdn = initialDayFromIntent(intent)
+                App(prayTimeRepository, intent?.action, initialJdn, ::finish)
+
                 AnimatedVisibility(visible = showUpdateDialog) {
-                    AlertDialog(onDismissRequest = { showUpdateDialog = false }, confirmButton = {
-                        TextButton(onClick = {
-                            showUpdateDialog = false
-                            openUrlInCustomTab("https://namoodev.ir/pt")
-                        }) {
+                    AlertDialog(
+                        onDismissRequest = { showUpdateDialog = false },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    showUpdateDialog = false
+                                    openUrlInCustomTab("https://namoodev.ir/pt")
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(id = R.string.open_site),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    showUpdateDialog = false
+                                    bringMarketPage()
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(id = R.string.markets),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        },
+                        title = {
                             Text(
-                                text = stringResource(id = R.string.open_site),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }, dismissButton = {
-                        TextButton(onClick = {
-                            showUpdateDialog = false
-                            bringMarketPage()
-                        }) {
-                            Text(
-                                text = stringResource(id = R.string.markets),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }, title = {
-                        Text(
-                            text = stringResource(id = R.string.update),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }, text = {
-                        Column {
-                            val numeral by numeral.collectAsState()
-                            Text(
-                                text = stringResource(id = R.string.update_available),
+                                text = stringResource(id = R.string.update),
                                 fontWeight = FontWeight.SemiBold,
-                                textAlign = TextAlign.Justify
                             )
-                            Text(
-                                text = numeral.format(updateMessage), textAlign = TextAlign.Justify
+                        },
+                        text = {
+                            Column {
+                                Text(
+                                    text = stringResource(id = R.string.update_available),
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Justify,
+                                )
+                                Text(
+                                    text = numeral.format(updateMessage),
+                                    textAlign = TextAlign.Justify,
+                                )
+                            }
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Update, contentDescription = "Update",
                             )
-                        }
-                    }, icon = {
-                        Icon(
-                            imageVector = Icons.Default.Update, contentDescription = "Update"
-                        )
-                    })
+                        },
+                    )
                 }
                 AnimatedVisibility(visible = showDonateDialog) {
                     DonateDialog(
@@ -245,30 +237,29 @@ class MainActivity : BaseActivity() {
                                         }
                                     }
                             }
-                        }
+                        },
                     )
                     sendEvent()
                 }
-                //Show Donate Dialog every 2 month
+                //Show Donate Dialog every month
                 LaunchedEffect(key1 = Unit) {
                     lifecycleScope.launch(Dispatchers.IO) {
                         delay(10000)
                         val calendar = Calendar.getInstance()
                         val lastShowDay = appPrefsLite.getInt(
-                            PREF_LAST_SHOW_DONATE_DIALOG,
-                            calendar[Calendar.DAY_OF_YEAR] - 60
+                            PREF_LAST_SHOW_DONATE_DIALOG, calendar[Calendar.DAY_OF_YEAR] - 30,
                         )
                         val pInfo: PackageInfo =
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 packageManager.getPackageInfo(
-                                    packageName, PackageManager.PackageInfoFlags.of(0)
+                                    packageName, PackageManager.PackageInfoFlags.of(0),
                                 )
                             } else {
                                 packageManager.getPackageInfo(packageName, 0)
                             }
                         val lastUpdateDay =
                             Date(pInfo.lastUpdateTime).toGregorianCalendar()[Calendar.DAY_OF_YEAR]
-                        if (calendar[Calendar.DAY_OF_YEAR] - lastShowDay >= 60 && calendar[Calendar.DAY_OF_YEAR] - lastUpdateDay > 1) {
+                        if (calendar[Calendar.DAY_OF_YEAR] - lastShowDay >= 30 && calendar[Calendar.DAY_OF_YEAR] - lastUpdateDay > 1) {
                             showDonateDialog = true
                         }
                     }
@@ -283,17 +274,16 @@ class MainActivity : BaseActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-
         //update downloaded times every week
         lifecycleScope.launch(Dispatchers.IO) {
             if (isNetworkConnected(this@MainActivity)) {
                 val calendar = Calendar.getInstance()
                 val lastDownloadDay = appPrefsLite.getInt(
-                    PREF_LAST_UPDATE_PRAY_TIMES_KEY, calendar[Calendar.DAY_OF_YEAR] - 7
+                    PREF_LAST_UPDATE_PRAY_TIMES_KEY, calendar[Calendar.DAY_OF_YEAR] - 7,
                 )
                 if (calendar[Calendar.DAY_OF_YEAR] - lastDownloadDay >= 7) {
                     val cityList = prayTimeRepository.getLocalCityList()
-                    cityList.find { it.name == cityName.value }?.id?.let { cityID ->
+                    cityList.find { it.name == cityName }?.id?.let { cityID ->
                         prayTimeRepository.getTimesForCityAndSaveToLocalDB(cityID)
                             .collectLatest { state ->
                                 when (state) {
@@ -303,7 +293,7 @@ class MainActivity : BaseActivity() {
                                         appPrefsLite.edit {
                                             putInt(
                                                 PREF_LAST_UPDATE_PRAY_TIMES_KEY,
-                                                calendar[Calendar.DAY_OF_YEAR]
+                                                calendar[Calendar.DAY_OF_YEAR],
                                             )
                                         }
                                     }
@@ -332,7 +322,7 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         update(applicationContext, false)
-        ++resumeToken_.value
+        ++resumeToken_.intValue
     }
 
     private fun sendEvent() {
@@ -348,5 +338,5 @@ class MainActivity : BaseActivity() {
     }
 }
 
-private val resumeToken_ = MutableStateFlow(0)
-val resumeToken: StateFlow<Int> = resumeToken_
+private val resumeToken_ = mutableIntStateOf(0)
+val resumeToken by resumeToken_

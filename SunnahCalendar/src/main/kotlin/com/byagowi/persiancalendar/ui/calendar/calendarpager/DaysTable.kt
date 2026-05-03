@@ -1,10 +1,14 @@
 package com.byagowi.persiancalendar.ui.calendar.calendarpager
 
+import android.annotation.SuppressLint
+import android.widget.Toast
 import androidx.annotation.VisibleForTesting
+import androidx.collection.IntIntPair
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -15,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -26,20 +29,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -54,7 +58,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.compose.ui.zIndex
 import com.byagowi.persiancalendar.BuildConfig
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.entities.Calendar
@@ -64,25 +67,24 @@ import com.byagowi.persiancalendar.entities.EventsStore
 import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.global.eventsRepository
 import com.byagowi.persiancalendar.global.isBoldFont
-import com.byagowi.persiancalendar.global.isHighTextContrastEnabled
 import com.byagowi.persiancalendar.global.isShowWeekOfYearEnabled
 import com.byagowi.persiancalendar.global.isTalkBackEnabled
 import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.mainCalendar
 import com.byagowi.persiancalendar.global.mainCalendarNumeral
 import com.byagowi.persiancalendar.global.numeral
+import com.byagowi.persiancalendar.global.shiftWorkSettings
+import com.byagowi.persiancalendar.global.shiftWorkTitles
 import com.byagowi.persiancalendar.global.weekEnds
 import com.byagowi.persiancalendar.global.weekStart
-import com.byagowi.persiancalendar.ui.calendar.AddEventData
 import com.byagowi.persiancalendar.ui.icons.MaterialIconDimension
+import com.byagowi.persiancalendar.ui.theme.animateColor
 import com.byagowi.persiancalendar.ui.theme.appMonthColors
 import com.byagowi.persiancalendar.ui.theme.resolveFontFile
 import com.byagowi.persiancalendar.ui.utils.AppBlendAlpha
+import com.byagowi.persiancalendar.utils.AddEventData
 import com.byagowi.persiancalendar.utils.getA11yDaySummary
-import com.byagowi.persiancalendar.utils.getShiftWorkTitle
 import io.github.persiancalendar.calendar.AbstractDate
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.min
 
@@ -95,17 +97,16 @@ fun daysTable(
     today: Jdn,
     refreshToken: Int,
     setSelectedDay: (Jdn) -> Unit,
-    pagerState: PagerState,
+    arrowAction: PageArrowAction,
+    secondaryCalendar: Calendar?,
     modifier: Modifier = Modifier,
-    secondaryCalendar: Calendar? = null,
-    onWeekClick: ((Jdn, Boolean) -> Unit)? = null,
+    onWeekClick: ((Jdn) -> Unit)? = null,
     isWeekMode: Boolean = false,
 ): @Composable (
-    page: Int, monthStartDate: AbstractDate, monthStartJdn: Jdn,
+    monthStartDate: AbstractDate, monthStartJdn: Jdn,
     deviceEvents: DeviceCalendarEventsStore, onlyWeek: Int?,
     isHighlighted: Boolean, selectedDay: Jdn,
 ) -> Unit {
-    val isShowWeekOfYearEnabled by isShowWeekOfYearEnabled.collectAsState()
     val density = LocalDensity.current
     val (width, suggestedHeight) = suggestedPagerSize
     val cellWidth = (width - (pagerArrowSizeAndPadding * 2).dp) / 7
@@ -113,19 +114,18 @@ fun daysTable(
     val cellHeight = suggestedHeight / if (isWeekMode) 2 else 7
     val cellHeightPx = with(density) { cellHeight.toPx() }
     val cellRadius = min(cellWidthPx, cellHeightPx) / 2 - with(density) { .5f.dp.toPx() }
+    val cellRippleBase = ripple(radius = min(cellHeight, cellWidth) / 2, bounded = false)
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val pagerArrowSizeAndPaddingPx = with(density) { pagerArrowSizeAndPadding.dp.toPx() }
     val fontFile = resolveFontFile()
-    val isBoldFont by isBoldFont.collectAsState()
-    val language by language.collectAsState()
     val monthColors = appMonthColors()
-    val coroutineScope = rememberCoroutineScope()
 
     val resources = LocalResources.current
     val diameter = min(cellWidth, cellHeight)
     val context = LocalContext.current
-    val dayPainter = remember(
+    val baseDayPainter = remember(
         cellWidthPx, suggestedHeight, refreshToken, monthColors, resources, fontFile, isBoldFont,
+        secondaryCalendar,
     ) {
         DayPainter(
             context = context,
@@ -136,6 +136,7 @@ fun daysTable(
             colors = monthColors,
             fontFile = fontFile,
             isBoldFont = isBoldFont,
+            secondaryCalendar = secondaryCalendar,
         )
     }
     val daysTextSize = diameter * when {
@@ -148,19 +149,23 @@ fun daysTable(
     )
     val contentColor = LocalContentColor.current
     val cellsSizeModifier = Modifier.size(cellWidth, cellHeight)
-    val isTalkBackEnabled by isTalkBackEnabled.collectAsState()
-    val isHighTextContrastEnabled by isHighTextContrastEnabled.collectAsState()
     val todayIndicatorStroke = with(density) {
-        Stroke(width = (if (isHighTextContrastEnabled || isBoldFont) 4 else 2).dp.toPx())
+        Stroke(width = todayCircleWidth.toPx())
     }
-    val numeral by numeral.collectAsState()
-    var focusedDay by remember { mutableStateOf<Jdn?>(null) }
-    val focusColor = LocalContentColor.current.copy(.1f)
-    val weekStart by weekStart.collectAsState()
-    val weekEnds by weekEnds.collectAsState()
-    val eventsRepository by eventsRepository.collectAsState()
+    val indicatorFillColor by animateColor(monthColors.indicatorFill)
+    val todayOutlineColor by animateColor(monthColors.todayOutline)
+    val holidaysColor by animateColor(monthColors.holidays)
+    val holidaysFillColor by animateColor(monthColors.holidaysFill)
 
-    return { page, monthStartDate, monthStartJdn, deviceEvents, onlyWeek, isHighlighted, selectedDay ->
+    fun positionToOffset(row: Int, column: Int): Offset {
+        return Offset(
+            x = (.5f + if (isRtl) 6 - column else column) * cellWidthPx + pagerArrowSizeAndPaddingPx,
+            // +1 for weekday names initials row, .5f for center of the circle
+            y = cellHeightPx * (1.5f + row),
+        )
+    }
+
+    return { monthStartDate, monthStartJdn, deviceEvents, onlyWeek, isHighlighted, selectedDay ->
         val previousMonthLength =
             if (onlyWeek == null) null else ((monthStartJdn - 1) on mainCalendar).dayOfMonth
 
@@ -174,32 +179,44 @@ fun daysTable(
             modifier
                 .height(
                     if (onlyWeek != null) suggestedHeight + 8.dp
-                    else (cellHeight * (daysRowsCount + 1) + 12.dp)
+                    else (cellHeight * (daysRowsCount + 1) + 12.dp),
                 )
                 .semantics { this.isTraversalGroup = true },
         ) {
             val highlightedDayOfMonth = selectedDay - monthStartJdn
             val indicatorCenter = if (isHighlighted && highlightedDayOfMonth in 0..<monthLength) {
-                val cellIndex = selectedDay - monthStartJdn + startingWeekDay
-                Offset(
-                    x = cellWidthPx * (cellIndex % 7).let {
-                        .5f + if (isRtl) 6 - it else it
-                    } + pagerArrowSizeAndPaddingPx,
-                    // +1 for weekday names initials row, .5f for center of the circle
-                    y = cellHeightPx * (1.5f + if (onlyWeek == null) cellIndex / 7 else 0),
+                val cellIndex = highlightedDayOfMonth + startingWeekDay
+                positionToOffset(
+                    row = if (onlyWeek != null) 0 else cellIndex / 7,
+                    column = cellIndex % 7,
                 )
             } else null
 
-            val animatedCenter = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+            val animatedCenter = remember(key1 = width, key2 = suggestedHeight) {
+                Animatable(indicatorCenter ?: Offset.Zero, Offset.VectorConverter)
+            }
             val animatedRadius = remember { Animatable(if (indicatorCenter == null) 0f else 1f) }
+            val cellRipple = cellRippleBase.takeIf {
+                !animatedCenter.isRunning && !animatedRadius.isRunning
+            }
+
+            fun normalizedDistanceWithIndicator(center: Offset): Float {
+                val value = (center - animatedCenter.value).getDistance() / cellRadius / 2
+                return value.coerceIn(1 - animatedRadius.value.coerceIn(0f, 1f), 1f)
+            }
 
             // Handles circle radius change animation, initial selection reveal and hide
             LaunchedEffect(key1 = indicatorCenter != null) {
-                if (indicatorCenter != null) animatedCenter.snapTo(indicatorCenter)
+                if (indicatorCenter != null) {
+                    // It's only the initial so the use here is valid.
+                    // Maybe we could create a new animatable object though.
+                    @SuppressLint("AnimatableSnapTo")
+                    animatedCenter.snapTo(indicatorCenter)
+                }
                 val target = if (indicatorCenter != null) 1f else 0f
                 if (animatedRadius.value != target || animatedRadius.isRunning) animatedRadius.animateTo(
                     targetValue = target,
-                    animationSpec = spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow),
+                    animationSpec = spring(Spring.DampingRatioMediumBouncy, 150f),
                 )
             }
 
@@ -211,15 +228,32 @@ fun daysTable(
                 )
             }
 
+            // a11y
+            if (isTalkBackEnabled) LaunchedEffect(key1 = indicatorCenter) {
+                if (indicatorCenter != null) Toast.makeText(
+                    context,
+                    getA11yDaySummary(
+                        resources = resources,
+                        jdn = selectedDay,
+                        isToday = false,
+                        deviceCalendarEvents = EventsStore.empty(),
+                        withZodiac = true,
+                        withOtherCalendars = true,
+                        withTitle = true,
+                    ),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+
             val arrowOffsetY =
                 (cellHeight + (if (language.isArabicScript) 4 else 0).dp - MaterialIconDimension.dp) / 2
-            PagerArrow(arrowOffsetY, coroutineScope, pagerState, page, width, true, onlyWeek)
+            PagerArrow(arrowOffsetY, arrowAction, width, true, onlyWeek)
 
             repeat(7) { column ->
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = cellsSizeModifier.offset(
-                        x = pagerArrowSizeAndPadding.dp + cellWidth * column
+                        x = pagerArrowSizeAndPadding.dp + cellWidth * column,
                     ),
                 ) {
                     val weekDay = weekStart + column
@@ -228,7 +262,7 @@ fun daysTable(
                         weekDay.title,
                     )
                     Text(
-                        weekDay.shortTitle,
+                        text = weekDay.shortTitle,
                         fontSize = with(density) { (diameter * .5f).toSp() },
                         modifier = Modifier
                             .alpha(AppBlendAlpha)
@@ -237,20 +271,59 @@ fun daysTable(
                 }
             }
 
-            Box(Modifier.fillMaxSize()) {
-                // Invalidate the indicator state on table size changes
-                key(width, suggestedHeight) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val radiusFraction = animatedRadius.value
-                        if (radiusFraction > 0f) drawCircle(
-                            color = monthColors.indicator,
-                            center = animatedCenter.value,
-                            radius = cellRadius * radiusFraction,
-                        )
-                    }
-                }
-
-                val holidaysPositions = remember { DayTablePositions() }
+            val holidaysPositions = remember(eventsRepository, deviceEvents, monthStartJdn) {
+                DayTablePositions()
+            }
+            var todayPosition by remember(today) { mutableStateOf<IntIntPair?>(null) }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (animatedRadius.value == 0f) Modifier else {
+                            Modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                        },
+                    )
+                    .drawWithCache {
+                        onDrawWithContent {
+                            var holidayFraction = 1f
+                            holidaysPositions.forEach { row, column ->
+                                val center = positionToOffset(row, column)
+                                val normalizedDistance = normalizedDistanceWithIndicator(center)
+                                drawCircle(
+                                    alpha = normalizedDistance,
+                                    center = center,
+                                    color = holidaysFillColor,
+                                    radius = cellRadius,
+                                )
+                                holidayFraction = min(holidayFraction, normalizedDistance)
+                            }
+                            var todayAddition = 0f
+                            todayPosition?.let { (row, column) ->
+                                val center = positionToOffset(row, column)
+                                drawCircle(
+                                    center = center,
+                                    color = todayOutlineColor,
+                                    radius = cellRadius,
+                                    style = todayIndicatorStroke,
+                                )
+                                todayAddition =
+                                    (1 - normalizedDistanceWithIndicator(center)) * 1.5f * todayIndicatorStroke.width
+                            }
+                            drawContent()
+                            val radiusFraction = animatedRadius.value
+                            if (radiusFraction > 0f) drawCircle(
+                                blendMode = BlendMode.SrcOut,
+                                center = animatedCenter.value,
+                                color = lerp(
+                                    start = holidaysColor,
+                                    stop = indicatorFillColor,
+                                    fraction = holidayFraction,
+                                ),
+                                radius = cellRadius * radiusFraction + todayAddition,
+                            )
+                        }
+                    },
+            ) {
                 repeat(daysRowsCount * 7) { dayOffset ->
                     if (onlyWeek != null && monthStartWeekOfYear + dayOffset / 7 != onlyWeek) return@repeat
                     val row = if (onlyWeek == null) dayOffset / 7 else 0
@@ -265,11 +338,10 @@ fun daysTable(
                             .semantics { this.isTraversalGroup = true },
                     ) {
                         if (column == 0) AnimatedVisibility(
-                            isShowWeekOfYearEnabled,
+                            visible = isShowWeekOfYearEnabled,
                             modifier = Modifier
                                 .offset(x = (16 - 4).dp)
                                 .size((24 + 8).dp, cellHeight),
-                            label = "week number",
                         ) {
                             val weekNumber = onlyWeek ?: (monthStartWeekOfYear + row)
                             Box(
@@ -278,7 +350,7 @@ fun daysTable(
                                     .then(
                                         if (onWeekClick != null) Modifier.clickable(
                                             onClickLabel = stringResource(R.string.week_view),
-                                            indication = ripple(bounded = false),
+                                            indication = cellRipple,
                                             interactionSource = null,
                                         ) {
                                             onWeekClick(
@@ -291,7 +363,6 @@ fun daysTable(
                                                         (day + it).weekDay !in weekEnds
                                                     } ?: 0)
                                                 },
-                                                true,
                                             )
                                         } else Modifier,
                                     ),
@@ -313,12 +384,8 @@ fun daysTable(
                             contentAlignment = Alignment.Center,
                             modifier = cellsSizeModifier
                                 .offset(x = pagerArrowSizeAndPadding.dp + cellWidth * column)
-                                .onFocusChanged {
-                                    if (it.isFocused) focusedDay = day
-                                    else if (!it.hasFocus && focusedDay == day) focusedDay = null
-                                }
                                 .combinedClickable(
-                                    indication = null,
+                                    indication = cellRipple,
                                     interactionSource = null,
                                     onClick = { setSelectedDay(day) },
                                     onClickLabel = stringResource(R.string.select_day),
@@ -328,42 +395,43 @@ fun daysTable(
                                         addEvent(AddEventData.fromJdn(day))
                                     },
                                 )
-                                .then(
-                                    if (isBeforeMonth || isAfterMonth) Modifier.alpha(.5f)
-                                    else Modifier
+                                .alpha(
+                                    alpha = (if (isBeforeMonth || isAfterMonth) outOfMonthAlpha else 1f).let {
+                                        if (onlyWeek != null) animateFloatAsState(
+                                            targetValue = it,
+                                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                        ).value else it
+                                    },
                                 ),
                         ) {
-                            val isSelected = isHighlighted && selectedDay == day
-                            val events = eventsRepository.getEvents(day, deviceEvents)
+                            val events = remember(eventsRepository, deviceEvents) {
+                                eventsRepository.getEvents(day, deviceEvents)
+                            }
                             val isHoliday = events.any { it.isHoliday } || day.weekDay in weekEnds
                             if (isHoliday) holidaysPositions.add(row = row, column = column)
-                            Canvas(cellsSizeModifier) {
-                                val hasEvents =
-                                    events.any { it !is CalendarEvent.DeviceCalendarEvent }
-                                val hasAppointments =
-                                    events.any { it is CalendarEvent.DeviceCalendarEvent }
-                                val shiftWorkTitle = getShiftWorkTitle(day, true)
-                                dayPainter.setDayOfMonthItem(
+                            val dayPainter = remember(
+                                baseDayPainter,
+                                events,
+                                secondaryCalendar,
+                                shiftWorkSettings,
+                                // titles is used inside the settings object
+                                shiftWorkTitles,
+                            ) {
+                                baseDayPainter.copy().setDayOfMonthItem(
                                     isToday = false,
-                                    isSelected = isSelected,
-                                    hasEvent = hasEvents,
-                                    hasAppointment = hasAppointments,
+                                    isSelected = false,
+                                    hasEvent = events.any { it !is CalendarEvent.DeviceCalendarEvent },
+                                    hasAppointment = events.any { it is CalendarEvent.DeviceCalendarEvent },
                                     isHoliday = isHoliday,
                                     jdn = day,
                                     dayOfMonth = "",
-                                    header = shiftWorkTitle,
+                                    header = shiftWorkSettings.workTitle(day, true),
                                     secondaryCalendar = secondaryCalendar,
                                 )
+                            }
+                            Canvas(cellsSizeModifier) {
                                 drawIntoCanvas { dayPainter.drawDay(it.nativeCanvas) }
-                                if (isToday) drawCircle(
-                                    monthColors.currentDay,
-                                    radius = cellRadius,
-                                    style = todayIndicatorStroke,
-                                )
-                                if (day == focusedDay) drawCircle(
-                                    focusColor,
-                                    radius = cellRadius * 1.5f
-                                )
+                                if (isToday) todayPosition = IntIntPair(row, column)
                             }
                             Text(
                                 text = mainCalendarNumeral.format(
@@ -371,19 +439,15 @@ fun daysTable(
                                         previousMonthLength - (startingWeekDay - dayOffset) + 1
                                     } else if (onlyWeek != null && isAfterMonth) {
                                         dayOffset + 1 - monthLength - startingWeekDay
-                                    } else dayOffset + 1 - startingWeekDay
+                                    } else dayOffset + 1 - startingWeekDay,
                                 ),
-                                color = when {
-                                    isHoliday -> monthColors.holidays
-                                    isSelected -> monthColors.textDaySelected
-                                    else -> contentColor
-                                },
+                                color = if (isHoliday) holidaysColor else contentColor,
                                 style = daysStyle,
                                 modifier = Modifier
                                     .padding(top = cellHeight / 15)
                                     .semantics {
-                                        if (isTalkBackEnabled) this.contentDescription =
-                                            getA11yDaySummary(
+                                        if (isTalkBackEnabled) {
+                                            this.contentDescription = getA11yDaySummary(
                                                 resources = resources,
                                                 jdn = day,
                                                 isToday = isToday,
@@ -393,32 +457,20 @@ fun daysTable(
                                                 withTitle = true,
                                                 withWeekOfYear = false,
                                             )
+                                        }
                                     },
                             )
                         }
                     }
                 }
-
-                Canvas(
-                    Modifier
-                        .fillMaxSize()
-                        .zIndex(-1f)
-                ) {
-                    holidaysPositions.forEach { row, column ->
-                        val center = Offset(
-                            x = (.5f + if (isRtl) 6 - column else column) * cellWidthPx + pagerArrowSizeAndPaddingPx,
-                            // +1 for weekday names initials row, .5f for center of the circle
-                            y = cellHeightPx * (1.5f + if (onlyWeek == null) row else 0),
-                        )
-                        drawCircle(monthColors.holidaysCircle, center = center, radius = cellRadius)
-                    }
-                }
             }
 
-            PagerArrow(arrowOffsetY, coroutineScope, pagerState, page, width, false, onlyWeek)
+            PagerArrow(arrowOffsetY, arrowAction, width, false, onlyWeek)
         }
     }
 }
+
+val todayCircleWidth get() = (if (isBoldFont) 3 else 2).dp
 
 // A bitset useful for a 7x7 table, seven days of seven weeks
 @VisibleForTesting
@@ -440,15 +492,16 @@ internal class DayTablePositions {
     }
 }
 
+typealias PageArrowAction = (isPrevious: Boolean, isLongClick: Boolean) -> Unit
+
 private const val pagerArrowSize = MaterialIconDimension + 8 * 2
 const val pagerArrowSizeAndPadding = pagerArrowSize + 4
+const val outOfMonthAlpha = .5f
 
 @Composable
 private fun PagerArrow(
     arrowOffsetY: Dp,
-    coroutineScope: CoroutineScope,
-    pagerState: PagerState,
-    page: Int,
+    arrowAction: PageArrowAction,
     screenWidth: Dp,
     isPrevious: Boolean,
     week: Int?,
@@ -469,26 +522,14 @@ private fun PagerArrow(
                 if (week == null) Modifier.combinedClickable(
                     indication = ripple(bounded = false),
                     interactionSource = null,
-                    onClick = {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(page + 1 * if (isPrevious) -1 else 1)
-                        }
-                    },
+                    onClick = { arrowAction(isPrevious, false) },
                     onClickLabel = stringResource(R.string.select_month),
-                    onLongClick = {
-                        coroutineScope.launch {
-                            pagerState.scrollToPage(page + 12 * if (isPrevious) -1 else 1)
-                        }
-                    },
+                    onLongClick = { arrowAction(isPrevious, true) },
                     onLongClickLabel = stringResource(stringId, stringResource(R.string.year)),
                 ) else Modifier.clickable(
                     indication = ripple(bounded = false),
                     interactionSource = null,
-                ) {
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(page + 1 * if (isPrevious) -1 else 1)
-                    }
-                },
+                ) { arrowAction(isPrevious, false) },
             )
             .alpha(.9f),
     )

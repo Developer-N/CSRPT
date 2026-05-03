@@ -1,25 +1,28 @@
 package com.byagowi.persiancalendar.ui
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.byagowi.persiancalendar.R
+import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.ui.compass.CompassScreen
 import org.junit.Rule
 import org.junit.Test
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 class CompassScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
+    private val today = Jdn.today()
 
     @Test
     fun basicSmokeTest() {
-        composeTestRule.setContentWithParent { scope ->
-            CompassScreen({}, {}, {}, {}, scope, null)
+        composeTestRule.setContent {
+            NavigationMock {
+                val now = System.currentTimeMillis()
+                CompassScreen({}, {}, {}, {}, null, today, now)
+            }
         }
     }
 
@@ -27,16 +30,19 @@ class CompassScreenTest {
     fun navigateToLevelIsCalled() {
         var levelString = ""
         var navigateToLevelIsCalled = false
-        composeTestRule.setContentWithParent { scope ->
+        composeTestRule.setContent {
             levelString = stringResource(R.string.level)
-            CompassScreen(
-                openNavigationRail = {},
-                navigateToLevel = { navigateToLevelIsCalled = true },
-                navigateToMap = { assert(false) },
-                navigateToSettingsLocationTab = {},
-                animatedContentScope = scope,
-                noBackStackAction = null,
-            )
+            NavigationMock {
+                CompassScreen(
+                    openNavigationRail = {},
+                    navigateToLevel = { navigateToLevelIsCalled = true },
+                    navigateToMap = { assert(false) },
+                    navigateToSettingsLocationTab = {},
+                    noBackStackAction = null,
+                    today = today,
+                    now = System.currentTimeMillis(),
+                )
+            }
         }
         assert(!navigateToLevelIsCalled)
         composeTestRule.onNodeWithContentDescription(levelString)
@@ -49,16 +55,19 @@ class CompassScreenTest {
     fun navigateToMapIsCalled() {
         var mapString = ""
         var navigateToMapIsCalled = false
-        composeTestRule.setContentWithParent { scope ->
+        composeTestRule.setContent {
             mapString = stringResource(R.string.map)
-            CompassScreen(
-                openNavigationRail = {},
-                navigateToLevel = { assert(false) },
-                navigateToMap = { navigateToMapIsCalled = true },
-                navigateToSettingsLocationTab = {},
-                animatedContentScope = scope,
-                noBackStackAction = null,
-            )
+            NavigationMock {
+                CompassScreen(
+                    openNavigationRail = {},
+                    navigateToLevel = { assert(false) },
+                    navigateToMap = { navigateToMapIsCalled = true },
+                    navigateToSettingsLocationTab = {},
+                    noBackStackAction = null,
+                    today = today,
+                    now = System.currentTimeMillis(),
+                )
+            }
         }
         assert(!navigateToMapIsCalled)
         composeTestRule.onNodeWithContentDescription(mapString)

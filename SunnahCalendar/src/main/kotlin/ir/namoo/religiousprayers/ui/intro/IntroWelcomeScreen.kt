@@ -24,18 +24,18 @@ import androidx.compose.ui.unit.dp
 import com.byagowi.persiancalendar.R
 
 @Composable
-fun IntroWelcomeScreen(goToDownloadLocation: () -> Unit) {
-    Box(modifier = Modifier.fillMaxSize()) {
+fun IntroWelcomeScreen(goToDownloadLocation: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxSize()) {
         ElevatedCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp)
+                .padding(8.dp),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
 
                 Text(
@@ -47,7 +47,7 @@ fun IntroWelcomeScreen(goToDownloadLocation: () -> Unit) {
                     text = stringResource(id = R.string.app_name),
                     textAlign = TextAlign.Center,
                     fontSize = MaterialTheme.typography.headlineSmall.fontSize,
-                    color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold
+                    color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     modifier = Modifier
@@ -55,18 +55,18 @@ fun IntroWelcomeScreen(goToDownloadLocation: () -> Unit) {
                         .padding(8.dp),
                     text = stringResource(id = R.string.str_welcome),
                     style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Justify
+                    textAlign = TextAlign.Justify,
                 )
                 Button(modifier = Modifier.padding(8.dp), onClick = { goToDownloadLocation() }) {
                     Text(
                         text = stringResource(id = R.string.select_city),
-                        fontSize = MaterialTheme.typography.headlineSmall.fontSize
+                        fontSize = MaterialTheme.typography.headlineSmall.fontSize,
                     )
 
                     Icon(
                         modifier = Modifier.padding(horizontal = 8.dp),
                         imageVector = Icons.Filled.LocationOn,
-                        contentDescription = stringResource(id = R.string.city)
+                        contentDescription = stringResource(id = R.string.city),
                     )
                 }
             }

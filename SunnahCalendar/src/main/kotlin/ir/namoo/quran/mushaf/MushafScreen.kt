@@ -4,9 +4,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
@@ -106,6 +104,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.util.UnstableApi
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.ui.common.AppIconButton
@@ -136,21 +135,29 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@UnstableApi
 @Composable
 fun SharedTransitionScope.MushafScreen(
     sura: Int,
     aya: Int,
-    animatedContentScope: AnimatedContentScope,
-    openDrawer: () -> Unit,
+    openNavigationRail: () -> Unit,
+    modifier: Modifier = Modifier,
     viewModel: MushafViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
     val listState = rememberLazyListState()
+    val suraLabel = stringResource(R.string.sura)
+    val quranLabel = stringResource(R.string.quran)
+    val copiedMessage = stringResource(R.string.copied)
+    val shareLabel = stringResource(R.string.share)
+    val networkErrorMessage = stringResource(R.string.network_error_message)
     var showTopBar by remember { mutableStateOf(true) }
-    val numeral by numeral.collectAsState()
+    LaunchedEffect(Unit) {
+        viewModel.setupPlayer(context)
+    }
     LaunchedEffect(key1 = Unit) {
         viewModel.init(context)
     }
@@ -174,23 +181,27 @@ fun SharedTransitionScope.MushafScreen(
 
     var showQuranFilesDialog by remember { mutableStateOf(false) }
     var showTranslateFilesDialog by remember { mutableStateOf(false) }
-    val isPlaying by viewModel.isPlaying.collectAsState()
-    val playingAya by viewModel.playingAya.collectAsState()
-    val playingSura by viewModel.playingSura.collectAsState()
-    val currentMediaItem by viewModel.currentMediaItem.collectAsState()
-    val playingSuraName by viewModel.playingSuraName.collectAsState()
-    val duration by viewModel.duration.collectAsState()
-    val currentPosition by viewModel.currentPosition.collectAsState()
-    val isPlayerStopped by viewModel.isPlayerStoped.collectAsState()
+    val autoScroll by viewModel.autoScroll.collectAsState()
+    val playerUiState by viewModel.playerUiState.collectAsState()
+    val playingAya = playerUiState.playingAya
+    val playingSura = playerUiState.playingSura
+    val isPlayerStopped = playerUiState.isPlayerStopped
     val isFotnsDownloaded by viewModel.isFontsDownloaded.collectAsState()
+    var hasInitialPlaybackScroll by remember { mutableStateOf(false) }
     KeepScreenOn()
     LaunchedEffect(key1 = currentPage) {
         runCatching {
             while (pages.isEmpty()) {
                 delay(1000)
             }
-            val index = pages.indexOf(pages.find { it.page == currentPage })
-            if (index >= 0) listState.animateScrollToItem(index)
+            val shouldScroll = !hasInitialPlaybackScroll || autoScroll
+            if (shouldScroll) {
+                val index = pages.indexOf(pages.find { it.page == currentPage })
+                if (index >= 0) {
+                    listState.animateScrollToItem(index)
+                    hasInitialPlaybackScroll = true
+                }
+            }
         }.onFailure(logException)
     }
 
@@ -253,9 +264,7 @@ fun SharedTransitionScope.MushafScreen(
                     viewModel.updateSureViewSate(false)
                 }
 
-                Lifecycle.Event.ON_CREATE -> {
-                    viewModel.setupPlayer(context)
-                }
+                Lifecycle.Event.ON_CREATE -> {}
 
                 Lifecycle.Event.ON_START -> {}
 
@@ -293,7 +302,7 @@ fun SharedTransitionScope.MushafScreen(
                         )
                     }
                 }, colors = appTopAppBarColors(), navigationIcon = {
-                    NavigationOpenNavigationRailIcon(animatedContentScope, openDrawer)
+                    NavigationOpenNavigationRailIcon(openNavigationRail)
                 }, actions = {
                     AppIconButton(
                         icon = Icons.Default.TextIncrease,
@@ -310,7 +319,7 @@ fun SharedTransitionScope.MushafScreen(
             }
         }) { paddingValues ->
         Surface(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .pointerInput(Unit) {
@@ -379,15 +388,15 @@ fun SharedTransitionScope.MushafScreen(
                 ) {
                     PlayerComponent(
                         modifier = Modifier.fillMaxWidth(),
-                        isPlaying = isPlaying,
-                        isAutoScroll = true,
-                        showAutoScroll = false,
-                        qariPhotoLink = currentMediaItem?.mediaMetadata?.artworkUri?.toString()
+                        isPlaying = playerUiState.isPlaying,
+                        isAutoScroll = autoScroll,
+                        showAutoScroll = true,
+                        qariPhotoLink = playerUiState.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
                             ?: "",
                         aya = playingAya,
-                        sura = playingSuraName,
-                        duration = duration,
-                        currentPosition = currentPosition,
+                        sura = playerUiState.playingSuraName,
+                        duration = playerUiState.duration,
+                        currentPosition = playerUiState.currentPosition,
                         pause = viewModel::pause,
                         resume = viewModel::resume,
                         stop = viewModel::stop,
@@ -420,7 +429,7 @@ fun SharedTransitionScope.MushafScreen(
                             ).show()
                             else viewModel.onPlay(context, sura, 1)
                         },
-                        onAutoScrollChange = {})
+                        onAutoScrollChange = viewModel::updateAutoScroll)
                 }
             }
             if (showVerseMenu && selectedVerse != null) {
@@ -509,19 +518,17 @@ fun SharedTransitionScope.MushafScreen(
                                     onClick = {
                                         var text = content
                                         text =
-                                            context.getString(R.string.sura) + " " + viewModel.getNormalSuraName(
-                                                verse.sura
-                                            ) + "\n\n" + text + APP_LINK
+                                            suraLabel + " " + viewModel.getNormalSuraName(verse.sura) + "\n\n" + text + APP_LINK
                                         scope.launch {
                                             clipboardManager.setClipEntry(
                                                 ClipEntry(
                                                     ClipData.newPlainText(
-                                                        context.getString(R.string.quran), text
+                                                        quranLabel, text
                                                     )
                                                 )
                                             )
                                         }
-                                        context.toastMessage(context.getString(R.string.copied))
+                                        context.toastMessage(copiedMessage)
                                     },
                                     colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                                 ) {
@@ -535,9 +542,7 @@ fun SharedTransitionScope.MushafScreen(
                                     onClick = {
                                         var text = content
                                         text =
-                                            context.getString(R.string.sura) + " " + viewModel.getNormalSuraName(
-                                                verse.sura
-                                            ) + "\n\n" + text + APP_LINK
+                                            suraLabel + " " + viewModel.getNormalSuraName(verse.sura) + "\n\n" + text + APP_LINK
                                         val sendIntent = Intent().apply {
                                             action = Intent.ACTION_SEND
                                             putExtra(Intent.EXTRA_TEXT, text)
@@ -545,7 +550,7 @@ fun SharedTransitionScope.MushafScreen(
                                         }
                                         context.startActivity(
                                             Intent.createChooser(
-                                                sendIntent, context.getString(R.string.share)
+                                                sendIntent, shareLabel
                                             )
                                         )
                                     },
@@ -626,12 +631,10 @@ fun SharedTransitionScope.MushafScreen(
                                         confirmButton = {
                                             TextButton(onClick = {
                                                 showQuranFilesDialog = false
-                                                if (isNetworkConnected(context)) viewModel.downloadQuranFiles(
-                                                    context, verse.sura
-                                                )
+                                                if (isNetworkConnected(context)) viewModel.downloadQuranFiles(verse.sura)
                                                 else Toast.makeText(
                                                     context,
-                                                    context.getString(R.string.network_error_message),
+                                                    networkErrorMessage,
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                             }) {
@@ -679,12 +682,10 @@ fun SharedTransitionScope.MushafScreen(
                                         confirmButton = {
                                             TextButton(onClick = {
                                                 showTranslateFilesDialog = false
-                                                if (isNetworkConnected(context)) viewModel.downloadTranslateFiles(
-                                                    context, verse.sura
-                                                )
+                                                if (isNetworkConnected(context)) viewModel.downloadTranslateFiles(verse.sura)
                                                 else Toast.makeText(
                                                     context,
-                                                    context.getString(R.string.network_error_message),
+                                                    networkErrorMessage,
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                             }) {
@@ -875,7 +876,6 @@ private fun DownloadMushafFiles(downloaderViewModel: MushafFileDownloaderViewMod
     val bytes by downloaderViewModel.downloadedBytes.collectAsState()
     val downloaded by animateFloatAsState(targetValue = bytes, visibilityThreshold = 0.0000001f)
     val progress by animateFloatAsState(targetValue = p)
-    val numeral by numeral.collectAsState()
     ElevatedCard(
         onClick = {},
         modifier = Modifier

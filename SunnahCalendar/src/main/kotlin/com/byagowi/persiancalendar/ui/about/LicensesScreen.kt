@@ -1,11 +1,7 @@
 package com.byagowi.persiancalendar.ui.about
 
-import android.app.Activity
 import android.os.Build
-import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -20,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -50,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -66,45 +62,44 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.byagowi.persiancalendar.R
+import com.byagowi.persiancalendar.generated.credits
 import com.byagowi.persiancalendar.ui.common.ExpandArrow
 import com.byagowi.persiancalendar.ui.common.NavigationNavigateUpIcon
 import com.byagowi.persiancalendar.ui.common.ScreenSurface
 import com.byagowi.persiancalendar.ui.common.ScrollShadow
 import com.byagowi.persiancalendar.ui.theme.appTopAppBarColors
 import com.byagowi.persiancalendar.ui.utils.appContentSizeAnimationSpec
+import kotlinx.collections.immutable.toImmutableList
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.LicensesScreen(
-    animatedContentScope: AnimatedContentScope,
+    modifier: Modifier = Modifier,
     navigateUp: () -> Unit,
 ) {
     Scaffold(
+        modifier = modifier,
         containerColor = Color.Transparent,
         topBar = {
-            @OptIn(ExperimentalMaterial3Api::class)
-            TopAppBar(
+            @OptIn(ExperimentalMaterial3Api::class) TopAppBar(
                 title = { Text(stringResource(R.string.about_license_title)) },
                 colors = appTopAppBarColors(),
                 navigationIcon = { NavigationNavigateUpIcon(navigateUp) },
             )
-        }
+        },
     ) { paddingValues ->
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Box(Modifier.padding(top = paddingValues.calculateTopPadding())) {
-                ScreenSurface(animatedContentScope) {
-                    Licenses()
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .windowInsetsPadding(
-                                WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
-                            )
-                            .semantics(mergeDescendants = true) { this.hideFromAccessibility() }
-                            .clearAndSetSemantics {},
-                        contentAlignment = Alignment.CenterEnd,
-                    ) { Sidebar(modifier = Modifier.padding(end = 8.dp, top = 12.dp)) }
-                }
+            ScreenSurface(Modifier.padding(top = paddingValues.calculateTopPadding())) {
+                Licenses()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                        )
+                        .semantics(mergeDescendants = true) { this.hideFromAccessibility() }
+                        .clearAndSetSemantics {},
+                    contentAlignment = Alignment.CenterEnd,
+                ) { Sidebar(modifier = Modifier.padding(end = 8.dp, top = 12.dp)) }
             }
         }
     }
@@ -123,39 +118,40 @@ fun SharedTransitionScope.LicensesScreen(
 
 @Composable
 private fun Sidebar(modifier: Modifier = Modifier) {
+    var showPeriodicTableDialog by rememberSaveable { mutableStateOf(false) }
+    if (showPeriodicTableDialog) PeriodicTableDialog { showPeriodicTableDialog = false }
+
     var selectedItem by rememberSaveable { mutableIntStateOf(0) }
     NavigationRail(
         modifier,
         windowInsets = WindowInsets(),
         containerColor = Color.Transparent,
     ) {
-        listOf<Triple<String, @Composable () -> Unit, (Activity) -> Unit>>(
+        listOf<Triple<String, @Composable () -> Unit, () -> Unit>>(
             Triple(
-                "GPLv3",
-                { Icon(imageVector = Icons.Default.Info, contentDescription = "License") },
-                ::showShaderSandboxDialog
-            ),
+                first = "GPLv3",
+                second = { Icon(imageVector = Icons.Default.Info, contentDescription = "License") },
+            ) { showPeriodicTableDialog = true },
             Triple(
-                KotlinVersion.CURRENT.toString(), {
-                    Text("Kotlin", style = MaterialTheme.typography.bodySmall)
-                }, ::showSpringDemoDialog
-            ),
+                first = KotlinVersion.CURRENT.toString(),
+                second = { Text("Kotlin", style = MaterialTheme.typography.bodySmall) },
+            ) { showPeriodicTableDialog = true },
             Triple(
-                "API ${Build.VERSION.SDK_INT}", {
+                first = "API ${Build.VERSION.SDK_INT}",
+                second = {
                     Icon(
                         imageVector = Icons.Default.Motorcycle,
                         contentDescription = "API",
                     )
-                }, ::showFlingDemoDialog
-            ),
+                },
+            ) { showPeriodicTableDialog = true },
         ).forEachIndexed { i, (title, icon, action) ->
-            val clickHandler = remember { createEasterEggClickHandler(action) }
-            val activity = LocalActivity.current
+            val clickHandler = createEasterEggClickHandler(action)
             NavigationRailItem(
                 selected = selectedItem == i,
                 onClick = {
                     selectedItem = i
-                    clickHandler(activity)
+                    clickHandler()
                 },
                 icon = icon,
                 label = { Text(title) },
@@ -166,14 +162,20 @@ private fun Sidebar(modifier: Modifier = Modifier) {
 
 @Composable
 private fun BoxScope.Licenses() {
-    val sections = remember { getCreditsSections() }
+    val sections = remember {
+        credits.split(Regex("^-{4}$", RegexOption.MULTILINE)).map {
+            val lines = it.trim().lines()
+            val parts = lines.first().split(" - ")
+            Triple(parts[0], parts.getOrNull(1), lines.drop(1).joinToString("\n").trim())
+        }.toImmutableList()
+    }
     var expandedItem by rememberSaveable { mutableIntStateOf(-1) }
     val listState = rememberLazyListState()
     val expandArrowSizeModifier = Modifier.size(with(LocalDensity.current) { 24.sp.toDp() })
     LazyColumn(
         state = listState,
         contentPadding = WindowInsets.safeDrawing.only(
-            sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+            sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
         ).asPaddingValues(),
     ) {
         itemsIndexed(sections) { i, (title, license, text) ->
@@ -187,7 +189,9 @@ private fun BoxScope.Licenses() {
             )
             Column(
                 modifier = Modifier
-                    .toggleable(i == expandedItem) { expandedItem = if (it) i else -1 }
+                    .toggleable(i == expandedItem) {
+                        expandedItem = if (it) i else -1
+                    }
                     .padding(
                         start = 16.dp,
                         end = 88.dp,
@@ -233,7 +237,7 @@ private fun BoxScope.Licenses() {
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 }
-                this.AnimatedVisibility(visible = expandedItem == i) {
+                AnimatedVisibility(visible = expandedItem == i) {
                     SelectionContainer { Text(text) }
                 }
             }

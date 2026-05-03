@@ -1,6 +1,5 @@
 package com.byagowi.persiancalendar.ui.map
 
-import android.animation.ArgbEvaluator
 import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Color
@@ -12,11 +11,12 @@ import android.graphics.Rect
 import android.hardware.GeomagneticField
 import androidx.annotation.RawRes
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.toPath
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.set
-import androidx.core.graphics.withMatrix
 import androidx.core.graphics.withRotation
 import com.byagowi.persiancalendar.QIBLA_LATITUDE
 import com.byagowi.persiancalendar.QIBLA_LONGITUDE
@@ -26,8 +26,6 @@ import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.global.mainCalendar
 import com.byagowi.persiancalendar.ui.common.SolarDraw
 import com.byagowi.persiancalendar.ui.utils.dp
-import com.byagowi.persiancalendar.ui.utils.scaleBy
-import com.byagowi.persiancalendar.ui.utils.translateBy
 import com.byagowi.persiancalendar.utils.formatDate
 import com.byagowi.persiancalendar.utils.formatDateAndTime
 import com.byagowi.persiancalendar.utils.toCivilDate
@@ -50,7 +48,6 @@ import io.github.cosinekitty.astronomy.radiansToDegrees
 import io.github.cosinekitty.astronomy.rotationEqdHor
 import io.github.cosinekitty.astronomy.rotationEqjEqd
 import io.github.cosinekitty.astronomy.searchRiseSet
-import io.github.persiancalendar.praytimes.Coordinates
 import java.util.GregorianCalendar
 import kotlin.math.abs
 import kotlin.math.acos
@@ -62,7 +59,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 class MapDraw(
-    resources: Resources, mapBackgroundColor: Int? = null, mapForegroundColor: Int? = null
+    resources: Resources,
+    private val scaleDegree: Int = 1,
+    mapBackgroundColor: Int? = null,
+    mapForegroundColor: Int? = null,
 ) {
     private val solarDraw = SolarDraw(resources)
     private val pinDrawable = resources.getDrawable(R.drawable.ic_pin, null)
@@ -72,12 +72,21 @@ class MapDraw(
     val mapHeight = 180 * mapScaleFactor
     private val mapRect = Rect(0, 0, mapWidth, mapHeight)
 
+    // Just a little wider to avoid hairline artifact between two maps in map screen
+    private val backgroundMapRect = Rect(0, 0, mapWidth + 1, mapHeight)
+
     private fun createPathFromResourceText(resources: Resources, @RawRes id: Int): Path {
         val path = resources.openRawResource(id).readBytes().decodeToString()
         // In case Compose addPathNodes became private bring back
         // https://github.com/persian-calendar/persian-calendar/blob/5a7ff8a/PersianCalendar/src/main/kotlin/com/byagowi/persiancalendar/ui/map/PathParser.kt
         return addPathNodes(path).toPath().asAndroidPath()
     }
+
+    private fun Path.translateBy(dx: Float, dy: Float) =
+        Path().also { it.addPath(this, Matrix().apply { setTranslate(dx, dy) }) }
+
+    private fun Path.scaleBy(sx: Float, sy: Float) =
+        Path().also { it.addPath(this, Matrix().apply { setScale(sx, sy) }) }
 
     private val mapPath: Path = createPathFromResourceText(resources, R.raw.worldmap)
     private val timezones: Path by lazy(LazyThreadSafetyMode.NONE) {
@@ -98,7 +107,7 @@ class MapDraw(
     }
     // How the two above are created: https://gist.github.com/ebraminio/8313cff47813a5c9f98278c7ee8cde4e
 
-    private val maskMap = createBitmap(360, 180)
+    private val maskMap = createBitmap(360 / scaleDegree, 180 / scaleDegree)
     private val maskMapMoonScaleDown = 8
     private val maskMapCrescentVisibility =
         createBitmap(360 / maskMapMoonScaleDown, 180 / maskMapMoonScaleDown)
@@ -115,23 +124,22 @@ class MapDraw(
 
     var markersScale = 1f
 
-    private fun drawMask(canvas: Canvas, matrixScale: Float) {
+    private fun drawMask(canvas: Canvas, scale: Float) {
         when (currentMapType) {
             MapType.NONE -> Unit
             MapType.DAY_NIGHT, MapType.MOON_VISIBILITY -> {
                 canvas.drawBitmap(maskMap, null, mapRect, null)
-                val scale = mapWidth / maskMap.width
-                solarDraw.simpleMoon(
+                solarDraw.plainMoon(
                     canvas,
-                    maskMoonX * scale,
-                    maskMoonY * scale,
-                    mapWidth * .02f * matrixScale * markersScale
+                    maskMoonX * mapScaleFactor,
+                    maskMoonY * mapScaleFactor,
+                    24 * markersScale / scale,
                 )
                 solarDraw.sun(
                     canvas,
-                    maskSunX * scale,
-                    maskSunY * scale,
-                    mapWidth * .025f * matrixScale * markersScale
+                    maskSunX * mapScaleFactor,
+                    maskSunY * mapScaleFactor,
+                    36 * markersScale / scale,
                 )
             }
 
@@ -146,8 +154,7 @@ class MapDraw(
     }
 
     private val maskDateSink = GregorianCalendar().also { --it.timeInMillis }
-    var currentMapType = MapType.NONE
-        private set
+    private var currentMapType = MapType.NONE
 
     fun updateMap(timeInMillis: Long, mapType: MapType) {
         if (mapType == MapType.NONE) {
@@ -174,7 +181,7 @@ class MapDraw(
             MapType.EVENING_YALLOP, MapType.EVENING_ODEH, MapType.MORNING_YALLOP, MapType.MORNING_ODEH -> {
                 maskFormattedTime = formatDate(
                     Jdn(maskDateSink.toCivilDate()) on mainCalendar,
-                    forceNonNumerical = true
+                    forceNonNumerical = true,
                 )
                 maskMapCrescentVisibility.eraseColor(Color.TRANSPARENT)
                 writeCrescentVisibilityMap(maskDateSink, mapType)
@@ -185,8 +192,8 @@ class MapDraw(
     }
 
     private fun writeMagneticMap(timeInMillis: Long, mapType: MapType) {
-        (0..<360).forEach { x ->
-            (0..<180).forEach { y ->
+        repeat(360) { x ->
+            repeat(180) { y ->
                 val latitude = 180 / 2f - y
                 val longitude = x - 360 / 2f
                 val field = GeomagneticField(latitude, longitude, 0f, timeInMillis)
@@ -220,8 +227,8 @@ class MapDraw(
         val isMoonVisibility = currentMapType == MapType.MOON_VISIBILITY
 
         // https://github.com/cosinekitty/astronomy/blob/edcf9248/demo/c/worldmap.cpp
-        (0..<360).forEach { x ->
-            (0..<180).forEach { y ->
+        (0..<360 step scaleDegree).forEach { x ->
+            (0..<180 step scaleDegree).forEach { y ->
                 val latitude = 180 / 2.0 - y
                 val longitude = x - 360 / 2.0
                 val observer = Observer(latitude, longitude, .0)
@@ -234,13 +241,13 @@ class MapDraw(
                     if (moonAltitude > 0) {
                         val value = ((moonAltitude * 90 * 7).toInt()).coerceAtMost(120)
                         // This moves the value to alpha channel so ARGB 0x0000007F becomes 0x7F000000
-                        maskMap[x, y] = (value shl 24) + 0xF4F4F4
+                        maskMap[x / scaleDegree, y / scaleDegree] = (value shl 24) + 0xF4F4F4
                     }
                 } else {
                     if (sunAltitude < 0) {
                         val value = ((-sunAltitude * 90 * 7).toInt()).coerceAtMost(120)
                         // This moves the value to alpha channel so ARGB 0x0000007F becomes 0x7F000000
-                        maskMap[x, y] = value shl 24
+                        maskMap[x / scaleDegree, y / scaleDegree] = value shl 24
                     }
                 }
 
@@ -263,13 +270,13 @@ class MapDraw(
         val isEvening = mapType == MapType.EVENING_YALLOP || mapType == MapType.EVENING_ODEH
         val baseTime = Time(
             date[GregorianCalendar.YEAR], date[GregorianCalendar.MONTH] + 1,
-            date[GregorianCalendar.DAY_OF_MONTH], 0, 0, .0
+            date[GregorianCalendar.DAY_OF_MONTH], 0, 0, .0,
         )
         val direction = if (isEvening) Direction.Set else Direction.Rise
         val multiplier = if (isEvening) 1 else -1
         // Source https://github.com/crescent-moon-visibility/crescent-moon-visibility
-        (0..<360 / maskMapMoonScaleDown).forEach { x ->
-            (0..<180 / maskMapMoonScaleDown).forEach heightForEach@{ y ->
+        repeat(360 / maskMapMoonScaleDown) { x ->
+            repeat(180 / maskMapMoonScaleDown) heightForEach@{ y ->
                 val latitude = 180 / 2.0 - y * maskMapMoonScaleDown
                 val longitude = x * maskMapMoonScaleDown - 360 / 2.0
                 val observer = Observer(latitude, longitude, .0)
@@ -284,13 +291,13 @@ class MapDraw(
                 }
                 val bestTime = sunRiseSet.addDays(lagTime * 4.0 / 9 * multiplier)
                 val sunEquator = equator(
-                    Body.Sun, bestTime, observer, EquatorEpoch.OfDate, Aberration.Corrected
+                    Body.Sun, bestTime, observer, EquatorEpoch.OfDate, Aberration.Corrected,
                 )
                 val sunHorizon =
                     horizon(bestTime, observer, sunEquator.ra, sunEquator.dec, Refraction.None)
                 val sunAz = sunHorizon.azimuth
                 val moonEquator = equator(
-                    Body.Moon, bestTime, observer, EquatorEpoch.OfDate, Aberration.Corrected
+                    Body.Moon, bestTime, observer, EquatorEpoch.OfDate, Aberration.Corrected,
                 )
                 val liberation = libration(bestTime)
                 val moonHorizon =
@@ -305,12 +312,12 @@ class MapDraw(
                 else sunEquator.vec.angleWith(moonEquator.vec)
                 val DAZ = sunAz - moonAz
                 val ARCV = acos(
-                    cos(ARCL.degreesToRadians()) / cos(DAZ.degreesToRadians()).coerceIn(-1.0, 1.0)
+                    cos(ARCL.degreesToRadians()) / cos(DAZ.degreesToRadians()).coerceIn(-1.0, 1.0),
                 ).radiansToDegrees()
                 val W_topo = SD_topo * (1 - (cos(ARCL.degreesToRadians())))
                 if (isYallop) {
-                    val q = (ARCV - (11.8371 - 6.3226 * W_topo + .7319 * W_topo.pow(2)
-                            - .1018 * W_topo.pow(3))) / 10
+                    val q = (ARCV - (11.8371 - 6.3226 * W_topo + .7319 * W_topo.pow(2) -
+                            .1018 * W_topo.pow(3))) / 10
                     maskMapCrescentVisibility[x, y] = when {
                         q > .216 -> 0x7F3EFF00 // Crescent easily visible
                         q > -.014 -> 0x7F3EFF6D // Crescent visible under perfect conditions
@@ -320,8 +327,8 @@ class MapDraw(
                         else -> Color.TRANSPARENT
                     }
                 } else {
-                    val V = ARCV - (7.1651 - 6.3226 * W_topo + .7319 * W_topo.pow(2)
-                            - .1018 * W_topo.pow(3))
+                    val V = ARCV - (7.1651 - 6.3226 * W_topo + .7319 * W_topo.pow(2) -
+                            .1018 * W_topo.pow(3))
                     maskMapCrescentVisibility[x, y] = when {
                         V >= 5.65 -> 0x7F3EFF00 // Crescent is visible by naked eye
                         V >= 2.00 -> 0x7F00FF9E // Crescent is visible by optical aid
@@ -351,21 +358,6 @@ class MapDraw(
         it.textSize = gridLinesWidth * 10
         it.textAlign = Paint.Align.CENTER
     }
-    private val emojiPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
-        it.color = Color.BLACK
-        it.textSize = 1.5f
-        it.textAlign = Paint.Align.CENTER
-    }
-    private val emojiRedPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
-        it.color = Color.RED
-        it.textSize = 1.5f
-        it.textAlign = Paint.Align.CENTER
-    }
-    private val biggerEmojiPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
-        it.color = Color.BLACK
-        it.textSize = 10f
-        it.textAlign = Paint.Align.CENTER
-    }
 
     private val parallelsLatitudes = listOf(
         // Circles of latitude are often called parallels
@@ -382,136 +374,126 @@ class MapDraw(
         it.pathEffect = DashPathEffect(floatArrayOf(dashSize, dashSize / 2), 0f)
     }
 
+    companion object {
+        val defaultBackground = androidx.compose.ui.graphics.Color(0xFF809DB5).toArgb()
+        private val defaultForeground = androidx.compose.ui.graphics.Color(0xFFFBF8E5).toArgb()
+        private val defaultMisc = androidx.compose.ui.graphics.Color(0x80393CC4).toArgb()
+    }
+
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = mapBackgroundColor ?: 0xFF809DB5.toInt()
+        color = mapBackgroundColor ?: defaultBackground
     }
     private val foregroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = mapForegroundColor ?: 0xFFFBF8E5.toInt()
+        color = mapForegroundColor ?: defaultForeground
     }
     private val miscPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 5 * dp
-        color = mapForegroundColor ?: 0x80393CC4.toInt()
+        color = mapForegroundColor ?: defaultMisc
     }
-    private val matrixProperties = FloatArray(9)
-    private val argbEvaluator = ArgbEvaluator()
+
+    private val drawEasterEggs by lazy(LazyThreadSafetyMode.NONE) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        class Entry(
+            private val char: String, private val x: Float, private val y: Float,
+            private val xOffset: Float = 0f, private val color: Int = Color.BLACK,
+            private val textSize: Float = 10f,
+        ) {
+            fun draw(canvas: Canvas) {
+                paint.color = color
+                paint.textSize = textSize
+                val userX = (x + 180) * mapScaleFactor
+                val userY = (90 - y) * mapScaleFactor
+                canvas.drawText(char, userX - xOffset, userY + 2.5f, paint)
+            }
+        }
+
+        val list = listOf(
+            Entry("🗿", -109.366f, -27.116f, xOffset = 1f, textSize = 1.5f), // Moai
+            Entry("⛩", 129.3970f, 34.5897f, color = Color.RED, textSize = 1.5f), // Tsushima
+            Entry("🗻", 86.92527f, 27.98833f), // Everest
+            Entry("🐻‍❄️", -72.62f, 80.37f), // North geomagnetic pole
+            Entry("🐧", 108.22f, -79.74f), // South geomagnetic pole
+            Entry("🦘", 132.16666f, -23.03333f), // Australia pole of inaccessibility
+        )
+        ({ canvas: Canvas -> list.forEach { it.draw(canvas) } })
+    }
 
     fun draw(
         canvas: Canvas,
-        matrix: Matrix,
+        scale: Float,
         displayLocation: Boolean,
-        coordinates: Coordinates?,
-        directPathDestination: Coordinates?,
+        coordinates: EarthPosition?,
+        directPathDestination: EarthPosition?,
         displayGrid: Boolean,
     ) {
-        matrix.getValues(matrixProperties)
-        // prevents sun/moon/pin unnecessary scale
-        val scaleBack = 1 / matrixProperties[Matrix.MSCALE_X] / 5
-        canvas.withMatrix(matrix) {
-            drawRect(mapRect, backgroundPaint)
-            drawPath(mapPath, foregroundPaint)
-
-            drawMask(this, scaleBack)
-            if (drawKaaba) {
-                val userX = (QIBLA_LONGITUDE.toFloat() + 180) * mapScaleFactor
-                val userY = (90 - QIBLA_LATITUDE.toFloat()) * mapScaleFactor
-                kaabaIcon.setBounds(
-                    (userX - 8).roundToInt(), (userY - 8).roundToInt(),
-                    (userX + 8).roundToInt(), (userY + 8).roundToInt(),
-                )
-                kaabaIcon.draw(this)
+        canvas.drawRect(backgroundMapRect, backgroundPaint)
+        canvas.drawPath(mapPath, foregroundPaint)
+        drawMask(canvas, scale)
+        if (drawKaaba) {
+            val userX = (QIBLA_LONGITUDE.toFloat() + 180) * mapScaleFactor
+            val userY = (90 - QIBLA_LATITUDE.toFloat()) * mapScaleFactor
+            kaabaIcon.setBounds(
+                (userX - 8).roundToInt(), (userY - 8).roundToInt(),
+                (userX + 8).roundToInt(), (userY + 8).roundToInt(),
+            )
+            kaabaIcon.draw(canvas)
+        }
+        if (scale > 2) drawEasterEggs(canvas)
+        if (coordinates != null && displayLocation) {
+            val userX = (coordinates.longitude.toFloat() + 180) * mapScaleFactor
+            val userY = (90 - coordinates.latitude.toFloat()) * mapScaleFactor
+            pinDrawable.setBounds(
+                (userX - 24 * markersScale / scale).roundToInt(),
+                (userY - 44 * markersScale / scale).roundToInt(),
+                (userX + 24 * markersScale / scale).roundToInt(),
+                userY.toInt(),
+            )
+            pinDrawable.draw(canvas)
+        }
+        if (coordinates != null && directPathDestination != null) {
+            val points = coordinates.intermediatePoints(
+                directPathDestination, 24,
+            ).map { (latitude, longitude) ->
+                val userX = (longitude.toFloat() + 180) * mapScaleFactor
+                val userY = (90 - latitude.toFloat()) * mapScaleFactor
+                userX to userY
+            }.toList()
+            points.forEachIndexed { i, (x1, y1) ->
+                if (i >= points.size - 1) return@forEachIndexed
+                val (x2, y2) = points[i + 1]
+                if (hypot(x2 - x1, y2 - y1) > 90 * mapScaleFactor) return@forEachIndexed
+                pathPaint.color = lerp(
+                    start = androidx.compose.ui.graphics.Color.Black,
+                    stop = androidx.compose.ui.graphics.Color.Red,
+                    fraction = i.toFloat() / points.size,
+                ).toArgb()
+                canvas.drawLine(x1, y1, x2, y2, pathPaint)
             }
-            if (scaleBack < .1) {
-                val userX = (-109.366f + 180) * mapScaleFactor
-                val userY = (90 - -27.116f) * mapScaleFactor
-                drawText("🗿", userX - 1f, userY + 2.5f, emojiPaint) // Moai
+            val center = points[points.size / 2]
+            val centerPlus1 = points[points.size / 2 + 1]
+            val textDegree = Math.toDegrees(
+                atan2(centerPlus1.second - center.second, centerPlus1.first - center.first)
+                    .toDouble(),
+            ).toFloat() + if (centerPlus1.first < center.first) 180 else 0
+            val heading = coordinates.toEarthHeading(directPathDestination)
+            canvas.withRotation(textDegree, center.first, center.second) {
+                drawText(heading.km, center.first, center.second - 2 * dp, textPaint)
             }
-            if (scaleBack < .1) {
-                val userX = (129.3970f + 180) * mapScaleFactor
-                val userY = (90 - 34.5897f) * mapScaleFactor
-                drawText("⛩", userX, userY + 2.5f, emojiRedPaint) // Tsushima
+        }
+        if (displayGrid) {
+            (0..mapWidth step mapWidth / 24).forEachIndexed { i, x ->
+                val paint = if (i % 12 == 0) gridHalfPaint else gridPaint
+                canvas.drawLine(x.toFloat(), 0f, x.toFloat(), mapHeight.toFloat(), paint)
             }
-            if (scaleBack < .1) {
-                val userX = (86.92527f + 180) * mapScaleFactor
-                val userY = (90 - 27.98833f) * mapScaleFactor
-                drawText("🗻", userX, userY + 2.5f, biggerEmojiPaint) // Everest
+            (0..<mapHeight step mapHeight / 12).forEachIndexed { i, y ->
+                if (i == 0 || i == 6) return@forEachIndexed
+                canvas.drawLine(0f, y.toFloat(), mapWidth.toFloat(), y.toFloat(), gridPaint)
             }
-            if (scaleBack < .1) {
-                val userX = (-72.62f + 180) * mapScaleFactor
-                val userY = (90 - 80.37f) * mapScaleFactor
-                drawText("🐻‍❄️", userX, userY + 2.5f, biggerEmojiPaint) // North geomagnetic pole
-            }
-            if (scaleBack < .1) {
-                val userX = (108.22f + 180) * mapScaleFactor
-                val userY = (90 - -79.74f) * mapScaleFactor
-                drawText("🐧", userX, userY + 2.5f, biggerEmojiPaint) // South geomagnetic pole
-            }
-            if (scaleBack < .1) {
-                val userX = (132.16666f + 180) * mapScaleFactor
-                val userY = (90 - -23.03333f) * mapScaleFactor
-                drawText(
-                    "🦘",
-                    userX,
-                    userY + 2.5f,
-                    biggerEmojiPaint
-                ) // Australia pole of inaccessibility
-            }
-            if (coordinates != null && displayLocation) {
-                val userX = (coordinates.longitude.toFloat() + 180) * mapScaleFactor
-                val userY = (90 - coordinates.latitude.toFloat()) * mapScaleFactor
-                pinDrawable.setBounds(
-                    (userX - 240 * markersScale * scaleBack / 2).roundToInt(),
-                    (userY - 220 * markersScale * scaleBack).roundToInt(),
-                    (userX + 240 * markersScale * scaleBack / 2).roundToInt(),
-                    userY.toInt()
-                )
-                pinDrawable.draw(this)
-            }
-            if (coordinates != null && directPathDestination != null) {
-                val from = EarthPosition(coordinates.latitude, coordinates.longitude)
-                val to = EarthPosition(
-                    directPathDestination.latitude,
-                    directPathDestination.longitude
-                )
-                val points = from.intermediatePoints(to, 24).map { (latitude, longitude) ->
-                    val userX = (longitude.toFloat() + 180) * mapScaleFactor
-                    val userY = (90 - latitude.toFloat()) * mapScaleFactor
-                    userX to userY
-                }.toList()
-                points.forEachIndexed { i, (x1, y1) ->
-                    if (i >= points.size - 1) return@forEachIndexed
-                    val (x2, y2) = points[i + 1]
-                    if (hypot(x2 - x1, y2 - y1) > 90 * mapScaleFactor) return@forEachIndexed
-                    pathPaint.color = (argbEvaluator.evaluate(
-                        i.toFloat() / points.size, Color.BLACK, Color.RED
-                    ) as? Int) ?: 0
-                    drawLine(x1, y1, x2, y2, pathPaint)
-                }
-                val center = points[points.size / 2]
-                val centerPlus1 = points[points.size / 2 + 1]
-                val textDegree = Math.toDegrees(
-                    atan2(centerPlus1.second - center.second, centerPlus1.first - center.first)
-                        .toDouble()
-                ).toFloat() + if (centerPlus1.first < center.first) 180 else 0
-                val heading = from.toEarthHeading(to)
-                withRotation(textDegree, center.first, center.second) {
-                    drawText(heading.km, center.first, center.second - 2 * dp, textPaint)
-                }
-            }
-            if (displayGrid) {
-                (0..<mapWidth step mapWidth / 24).forEachIndexed { i, x ->
-                    if (i == 0 || i == 12) return@forEachIndexed
-                    drawLine(x.toFloat(), 0f, x.toFloat(), mapHeight.toFloat(), gridPaint)
-                }
-                (0..<mapHeight step mapHeight / 12).forEachIndexed { i, y ->
-                    if (i == 0 || i == 6) return@forEachIndexed
-                    drawLine(0f, y.toFloat(), mapWidth.toFloat(), y.toFloat(), gridPaint)
-                }
-                drawLine(mapWidth / 2f, 0f, mapWidth / 2f, mapHeight / 1f, gridHalfPaint)
-                drawLine(0f, mapHeight / 2f, mapWidth / 1f, mapHeight / 2f, gridHalfPaint)
-                parallelsLatitudes.forEach { y ->
-                    drawLine(0f, y, mapWidth.toFloat(), y, parallelsPaint)
-                }
+            canvas.drawLine(0f, mapHeight / 2f, mapWidth / 1f, mapHeight / 2f, gridHalfPaint)
+            parallelsLatitudes.forEach { y ->
+                canvas.drawLine(0f, y, mapWidth.toFloat(), y, parallelsPaint)
             }
         }
     }

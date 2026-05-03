@@ -1,6 +1,8 @@
 package ir.namoo.religiousprayers.praytimeprovider
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import com.byagowi.persiancalendar.DEFAULT_CITY
 import com.byagowi.persiancalendar.PREF_GEOCODED_CITYNAME
 import com.byagowi.persiancalendar.entities.Clock
@@ -17,13 +19,11 @@ import ir.namoo.commons.model.LocationsDB
 import ir.namoo.commons.repository.PrayTimeRepository
 import ir.namoo.commons.utils.getDayNum
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 
 // 0=calculated 1=exact 2=edited 3=just asr calculated
-private val prayTimesFrom_ = MutableStateFlow(0)
-val prayTimesFrom = prayTimesFrom_.asStateFlow()
+private val prayTimesFrom_ = mutableIntStateOf(0)
+val prayTimesFrom by prayTimesFrom_
 
 
 class PrayTimeProvider(
@@ -40,25 +40,25 @@ class PrayTimeProvider(
                 context.preferences.getString(PREF_GEOCODED_CITYNAME, DEFAULT_CITY) ?: DEFAULT_CITY
             val result = when {
                 context.isExistAndEnabledEdit() -> {
-                    prayTimesFrom_.value = 2
+                    prayTimesFrom_.intValue = 2
                     replaceWithEdited(prayTimes, dayNumber)
                 }
 
                 isExistExactTimes(cityName) -> {
-                    prayTimesFrom_.value = 1
+                    prayTimesFrom_.intValue = 1
                     replaceWithExact(prayTimes, cityName, dayNumber)
                 }
 
                 else -> {
-                    prayTimesFrom_.value = 0
+                    prayTimesFrom_.intValue = 0
                     prayTimes
                 }
             }
-            if (prayTimesFrom.value == 0 && context.preferences.getBoolean(
+            if (prayTimesFrom == 0 && context.preferences.getBoolean(
                     PREF_SUMMER_TIME, DEFAULT_SUMMER_TIME
                 ) && dayNumber in 2..185
             ) result.addSummerTime()
-            else if (prayTimesFrom.value == 0 ||
+            else if (prayTimesFrom == 0 ||
                 context.preferences.getBoolean(PREF_SUMMER_TIME, DEFAULT_SUMMER_TIME)
                 || dayNumber !in 2..185
             ) result
@@ -113,8 +113,8 @@ class PrayTimeProvider(
     ): PrayTimes {
 
         val exactTimes = runBlocking(Dispatchers.IO) {
-            val city = locationsDB.cityDAO().getCity(cityName)
-            prayTimesRepository.getDownloadedTimesForCity(city!!.id, dayNumber)
+            val city = locationsDB.cityDAO().getCity(cityName) ?: return@runBlocking null
+            prayTimesRepository.getDownloadedTimesForCity(city.id, dayNumber)
         }
         exactTimes ?: return prayTimes
 
@@ -131,7 +131,7 @@ class PrayTimeProvider(
         fajr.set(prayTimes, exactTimes.toDouble(exactTimes.fajr))
         sunrise.set(prayTimes, exactTimes.toDouble(exactTimes.sunrise))
         dhuhr.set(prayTimes, exactTimes.toDouble(exactTimes.dhuhr))
-        when (asrMethod.value) {
+        when (asrMethod) {
             AsrMethod.Standard if exactTimes.asr != "00:00:00" -> asr.set(
                 prayTimes, exactTimes.toDouble(exactTimes.asr)
             )
@@ -140,7 +140,7 @@ class PrayTimeProvider(
                 prayTimes, exactTimes.toDouble(exactTimes.asrHanafi)
             )
 
-            else -> prayTimesFrom_.value = 3
+            else -> prayTimesFrom_.intValue = 3
         }
         sunset.set(prayTimes, exactTimes.toDouble(exactTimes.maghrib))
         maghrib.set(prayTimes, exactTimes.toDouble(exactTimes.maghrib))

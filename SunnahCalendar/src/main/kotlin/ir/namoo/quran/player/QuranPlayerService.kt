@@ -7,28 +7,21 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.utils.applyAppLanguage
 import ir.namoo.commons.utils.appPrefsLite
-import ir.namoo.commons.utils.digitsOf
 import ir.namoo.quran.QuranActivity
 import ir.namoo.quran.qari.QariRepository
 import ir.namoo.quran.sura.data.QuranRepository
 import ir.namoo.quran.utils.DEFAULT_PLAY_NEXT_SURA
-import ir.namoo.quran.utils.DEFAULT_SELECTED_QARI
-import ir.namoo.quran.utils.DEFAULT_TRANSLATE_TO_PLAY
 import ir.namoo.quran.utils.EXTRA_AYA
 import ir.namoo.quran.utils.EXTRA_SURA
-import ir.namoo.quran.utils.PREF_IS_SURA_VIEW_IS_OPEN
 import ir.namoo.quran.utils.PREF_PLAY_NEXT_SURA
-import ir.namoo.quran.utils.PREF_SELECTED_QARI
-import ir.namoo.quran.utils.PREF_TRANSLATE_TO_PLAY
 import ir.namoo.quran.utils.getAyaFileName
-import ir.namoo.quran.utils.getQuranDirectoryInInternal
-import ir.namoo.quran.utils.getQuranDirectoryInSD
 import ir.namoo.quran.utils.playerSpeed
 import ir.namoo.quran.utils.quranVolume
 import ir.namoo.quran.utils.translateVolume
@@ -36,8 +29,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
-import java.io.File
 
+@UnstableApi
 class QuranPlayerService : MediaSessionService(), MediaSession.Callback, Player.Listener {
     private var session: MediaSession? = null
     private var currentSura = -1
@@ -93,8 +86,10 @@ class QuranPlayerService : MediaSessionService(), MediaSession.Callback, Player.
             } else {
                 quranVolume.value
             }
-            currentSura = it.mediaMetadata.title.toString().split("|")[0].digitsOf().toInt()
-            currentAya = it.mediaMetadata.title.toString().split("|")[1].digitsOf().toInt()
+            it.toQuranPlaybackLocationOrNull()?.let { location ->
+                currentSura = location.sura
+                currentAya = location.aya
+            }
             session?.setSessionActivity(
                 PendingIntent.getActivity(
                     this,
@@ -112,63 +107,41 @@ class QuranPlayerService : MediaSessionService(), MediaSession.Callback, Player.
 
 
     override fun onPlaybackStateChanged(playbackState: Int) {
-        val isSuraViewOpen = appPrefsLite.getBoolean(PREF_IS_SURA_VIEW_IS_OPEN, false)
-        if (isSuraViewOpen) return
         super.onPlaybackStateChanged(playbackState)
-        if (playbackState == Player.STATE_ENDED) {
-            if (appPrefsLite.getBoolean(PREF_PLAY_NEXT_SURA, DEFAULT_PLAY_NEXT_SURA)) {
-                val sura = if (currentSura == 114) 1 else currentSura + 1
-                if (!isQuranDownloaded(this, sura)) {
-                    Toast.makeText(this, R.string.audio_files_error, Toast.LENGTH_SHORT).show()
-                    return
-                }
-                if (!isTranslateDownloaded(this, sura)) {
-                    Toast.makeText(this, R.string.audio_translate_files_error, Toast.LENGTH_SHORT)
-                        .show()
-                    return
-                }
-                CoroutineScope(Dispatchers.Main).launch {
-                    val fileName = getAyaFileName(sura, 1)
-                    val folderName = if (File(
-                            getQuranDirectoryInInternal(this@QuranPlayerService) + "/" + appPrefsLite.getString(
-                                PREF_SELECTED_QARI, DEFAULT_SELECTED_QARI
-                            ) + if (fileName.isNotEmpty()) "/$fileName" else ""
-                        ).exists()
-                    ) getQuranDirectoryInInternal(this@QuranPlayerService) + "/" + appPrefsLite.getString(
-                        PREF_SELECTED_QARI, DEFAULT_SELECTED_QARI
-                    )
-                    else getQuranDirectoryInSD(this@QuranPlayerService) + "/" + appPrefsLite.getString(
-                        PREF_SELECTED_QARI, DEFAULT_SELECTED_QARI
-                    )
+        if (playbackState != Player.STATE_ENDED) return
+        if (!appPrefsLite.getBoolean(PREF_PLAY_NEXT_SURA, DEFAULT_PLAY_NEXT_SURA)) {
+            session?.player?.stop()
+            return
+        }
 
-                    val translateFolderName = if (File(
-                            getQuranDirectoryInInternal(this@QuranPlayerService) + "/" + appPrefsLite.getString(
-                                PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY
-                            ) + if (fileName.isNotEmpty()) "/$fileName" else ""
-                        ).exists()
-                    ) getQuranDirectoryInInternal(this@QuranPlayerService) + "/" + appPrefsLite.getString(
-                        PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY
-                    )
-                    else getQuranDirectoryInSD(this@QuranPlayerService) + "/" + appPrefsLite.getString(
-                        PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY
-                    )
+        val sura = if (currentSura == 114) 1 else currentSura + 1
+        if (!isQuranDownloaded(this, sura)) {
+            session?.player?.stop()
+            Toast.makeText(this, R.string.audio_files_error, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!isTranslateDownloaded(this, sura)) {
+            session?.player?.stop()
+            Toast.makeText(this, R.string.audio_translate_files_error, Toast.LENGTH_SHORT).show()
+            return
+        }
 
-                    session?.player?.clearMediaItems()
-                    session?.player?.addMediaItems(
-                        getPlayList(
-                            this@QuranPlayerService,
-                            sura,
-                            1,
-                            folderName,
-                            translateFolderName,
-                            qariRepository.getQariList(),
-                            quranRepository.getChapter(sura)
-                        )
-                    )
-                    session?.player?.prepare()
-                    session?.player?.play()
-                }
-            } else session?.player?.stop()
+        serviceScope.launch {
+            val folders = resolveQuranAudioFolders(this@QuranPlayerService, getAyaFileName(sura, 1))
+            session?.player?.clearMediaItems()
+            session?.player?.addMediaItems(
+                getPlayList(
+                    this@QuranPlayerService,
+                    sura,
+                    1,
+                    folders.quranFolder,
+                    folders.translateFolder,
+                    qariRepository.getQariList(),
+                    quranRepository.getChapter(sura)
+                )
+            )
+            session?.player?.prepare()
+            session?.player?.play()
         }
     }
 

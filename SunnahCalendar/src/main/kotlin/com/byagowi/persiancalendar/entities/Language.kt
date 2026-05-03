@@ -11,6 +11,7 @@ import com.byagowi.persiancalendar.AU_IN_KM
 import com.byagowi.persiancalendar.IRAN_TIMEZONE_ID
 import com.byagowi.persiancalendar.NEPAL_TIMEZONE_ID
 import com.byagowi.persiancalendar.R
+import com.byagowi.persiancalendar.global.iso8601DateFormat
 import com.byagowi.persiancalendar.global.spacedComma
 import com.byagowi.persiancalendar.ui.astronomy.ChineseZodiac
 import com.byagowi.persiancalendar.ui.astronomy.LunarAge
@@ -21,41 +22,40 @@ import com.byagowi.persiancalendar.utils.listOf7Items
 import com.byagowi.persiancalendar.utils.logException
 import io.github.cosinekitty.astronomy.EclipseKind
 import io.github.persiancalendar.praytimes.CalculationMethod
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.annotations.VisibleForTesting
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToLong
 
-
 enum class Language(val code: String, val nativeName: String) {
     // The following order is used for language change dialog also
     // Official languages
-    FA("fa", "فارسی"),
-    FA_AF("fa-AF", "دری"),
-    PS("ps", "پښتو"),
+    FA("fa", "فارسی"), FA_AF("fa-AF", "دری"), PS("ps", "پښتو"),
 
     // Rest, sorted by their language code
-    AR("ar", "العربية"),
-    AZB("azb", "تۆرکجه"),
-    CKB("ckb", "کوردی"),
-    DE("de", "Deutsch"),
-    EN_IR("en", "English (Iran)"),
-    EN_US("en-US", "English"),
-    ES("es", "Español"),
-    FR("fr", "Français"),
-    GLK("glk", "گيلکي"),
-    IT("it", "Italiano"),
-    JA("ja", "日本語"),
-    KMR("kmr", "Kurdî"),
-    NE("ne", "नेपाली"),
-    OTA("ota", "عثمانى"),
-    PT("pt", "Português"),
-    RU("ru", "Русский"),
-    TA("ta", "தமிழ்"),
-    TG("tg", "Тоҷикӣ"),
-    TR("tr", "Türkçe"),
-    UR("ur", "اردو"),
-    ZH_CN("zh-CN", "中文");
+    AR("ar", "العربية"), AZB("azb", "تۆرکجه"), CKB("ckb", "کوردی"), DE("de", "Deutsch"), EN_IR(
+        "en",
+        "English (Iran)",
+    ),
+    EN_US("en-US", "English"), ES("es", "Español"), FR("fr", "Français"), GLK(
+        "glk",
+        "گيلکي",
+    ),
+    IT("it", "Italiano"), JA("ja", "日本語"), KMR("kmr", "Kurdî"), NE("ne", "नेपाली"), OTA(
+        "ota",
+        "عثمانى",
+    ),
+    PT("pt", "Português"), RU("ru", "Русский"), TA("ta", "தமிழ்"), TG("tg", "Тоҷикӣ"), TR(
+        "tr",
+        "Türkçe",
+    ),
+    UR("ur", "اردو"), ZH_CN("zh-CN", "中文");
 
     val isArabic get() = this == AR
     val isDari get() = this == FA_AF
@@ -128,8 +128,10 @@ enum class Language(val code: String, val nativeName: String) {
 
     val preferredCalculationMethod: CalculationMethod
         get() = when (this) {
-            FA_AF, PS, UR, AR, CKB, TR, KMR, TG, NE, TA -> CalculationMethod.MWL
-            else -> CalculationMethod.Tehran
+            FA_AF, PS, UR, ES, DE, AR, CKB, TR, IT, JA, PT, ZH_CN, OTA, KMR, TG, NE, TA -> CalculationMethod.MWL
+            FA, AZB, EN_IR, EN_US, GLK -> CalculationMethod.Tehran
+            FR -> CalculationMethod.France
+            RU -> CalculationMethod.Russia
         }
 
     val isHanafiMajority: Boolean
@@ -206,16 +208,6 @@ enum class Language(val code: String, val nativeName: String) {
             else -> false
         }
 
-    private val prefersNepaliCalendar: Boolean
-        get() = isNepali
-
-    // We can presume user would prefer Gregorian calendar at least initially
-    private val prefersIslamicCalendar: Boolean
-        get() = when (this) {
-            AR, OTA -> true
-            else -> false
-        }
-
     // We can presume user would prefer Gregorian calendar at least initially
     private val prefersPersianCalendar: Boolean
         get() = when (this) {
@@ -223,17 +215,26 @@ enum class Language(val code: String, val nativeName: String) {
             else -> false
         }
 
-    val defaultCalendars
+    val defaultCalendars: ImmutableList<Calendar>
         get() = when {
-            this == FA -> listOf(Calendar.SHAMSI, Calendar.GREGORIAN, Calendar.ISLAMIC)
-            prefersGregorianCalendar -> listOf(
-                Calendar.GREGORIAN, Calendar.ISLAMIC, Calendar.SHAMSI
+            this == FA -> if (userTimeZoneId == IRAN_TIMEZONE_ID || userTimeZoneId == AFGHANISTAN_TIMEZONE_ID) {
+                persistentListOf(Calendar.SHAMSI, Calendar.GREGORIAN, Calendar.ISLAMIC)
+            } else persistentListOf(Calendar.SHAMSI, Calendar.GREGORIAN)
+
+            this == CKB -> if (userTimeZoneId == IRAN_TIMEZONE_ID) persistentListOf(
+                Calendar.SHAMSI, Calendar.GREGORIAN, Calendar.ISLAMIC,
+            ) else persistentListOf(Calendar.GREGORIAN, Calendar.ISLAMIC)
+
+            this == EN_IR -> persistentListOf(Calendar.SHAMSI, Calendar.GREGORIAN)
+            this == TR -> persistentListOf(Calendar.GREGORIAN, Calendar.ISLAMIC)
+            this == AR || this == OTA -> persistentListOf(Calendar.ISLAMIC, Calendar.GREGORIAN)
+            prefersGregorianCalendar -> persistentListOf(Calendar.GREGORIAN)
+            this == NE -> persistentListOf(Calendar.NEPALI, Calendar.GREGORIAN)
+            prefersPersianCalendar -> persistentListOf(
+                Calendar.SHAMSI, Calendar.GREGORIAN, Calendar.ISLAMIC,
             )
 
-            prefersIslamicCalendar -> listOf(Calendar.ISLAMIC, Calendar.GREGORIAN, Calendar.SHAMSI)
-            prefersPersianCalendar -> listOf(Calendar.SHAMSI, Calendar.GREGORIAN, Calendar.ISLAMIC)
-            prefersNepaliCalendar -> listOf(Calendar.NEPALI, Calendar.GREGORIAN)
-            else -> listOf(Calendar.SHAMSI, Calendar.GREGORIAN, Calendar.ISLAMIC)
+            else -> persistentListOf(Calendar.GREGORIAN)
         }
 
     val defaultWeekStart
@@ -244,81 +245,83 @@ enum class Language(val code: String, val nativeName: String) {
         }
     val defaultWeekStartAsString get() = defaultWeekStart.ordinal.toString()
 
-    val defaultWeekEnds
+    val defaultWeekEnds: ImmutableSet<WeekDay>
         get() = when {
-            this == FA || isIranExclusive -> setOf(WeekDay.FRIDAY)
-            isAfghanistanExclusive -> setOf(WeekDay.FRIDAY)
-            isNepali -> setOf(WeekDay.SATURDAY)
-            prefersGregorianCalendar -> setOf(WeekDay.SATURDAY, WeekDay.SUNDAY)
-            else -> setOf(WeekDay.FRIDAY)
+            this == FA || isIranExclusive -> persistentSetOf(WeekDay.FRIDAY)
+            isAfghanistanExclusive -> persistentSetOf(WeekDay.FRIDAY)
+            isNepali -> persistentSetOf(WeekDay.SATURDAY)
+            prefersGregorianCalendar -> persistentSetOf(WeekDay.SATURDAY, WeekDay.SUNDAY)
+            else -> persistentSetOf(WeekDay.FRIDAY)
         }
     val defaultWeekEndsAsStringSet get() = defaultWeekEnds.map { it.ordinal.toString() }.toSet()
 
-    val additionalShiftWorkTitles: List<String>
+    val additionalShiftWorkTitles: ImmutableList<String>
         get() = when (this) {
-            FA -> listOf("مرخصی", "صبح/شب", "صبح/عصر", "عصر/شب")
-            else -> emptyList()
+            FA -> persistentListOf("مرخصی", "صبح/شب", "صبح/عصر", "عصر/شب")
+            else -> persistentListOf()
         }
 
     fun getPersianMonths(
         resources: Resources,
         alternativeMonthsInAzeri: Boolean,
         afghanistanHolidaysIsEnable: Boolean,
-    ): List<String> = when (this) {
+    ): ImmutableList<String> = when (this) {
         FA -> persianCalendarMonthsInPersian
         FA_AF -> persianCalendarMonthsInDariOrPersianOldEra
         AZB -> if (alternativeMonthsInAzeri) persianCalendarMonthsInAzeriAlternative
-        else persianCalendarMonths.map(resources::getString)
+        else persianCalendarMonths.map(resources::getString).toImmutableList()
 
         AR -> if (userTimeZoneId == IRAN_TIMEZONE_ID) persianCalendarMonthsInArabicIran
-        else persianCalendarMonths.map(resources::getString)
+        else persianCalendarMonths.map(resources::getString).toImmutableList()
 
         EN_US -> when {
             userTimeZoneId == AFGHANISTAN_TIMEZONE_ID -> persianCalendarMonthsInDariOrPersianOldEraTransliteration
             afghanistanHolidaysIsEnable -> persianCalendarMonthsInDariOrPersianOldEraTransliteration
-            else -> persianCalendarMonths.map(resources::getString)
+            else -> persianCalendarMonths.map(resources::getString).toImmutableList()
         }
 
-        else -> persianCalendarMonths.map(resources::getString)
+        else -> persianCalendarMonths.map(resources::getString).toImmutableList()
     }
 
-    fun getIslamicMonths(resources: Resources): List<String> = when (this) {
+    fun getIslamicMonths(resources: Resources): ImmutableList<String> = when (this) {
         FA, FA_AF -> islamicCalendarMonthsInPersian
-        else -> islamicCalendarMonths.map(resources::getString)
+        else -> islamicCalendarMonths.map(resources::getString).toImmutableList()
     }
 
-    fun getGregorianMonths(resources: Resources, alternativeGregorianMonths: Boolean) =
-        when (this) {
-            FA -> {
-                if (alternativeGregorianMonths) gregorianCalendarMonthsInPersianEnglishPronunciation
-                else gregorianCalendarMonthsInPersian
-            }
-
-            FA_AF -> gregorianCalendarMonthsInDari
-
-            AR -> {
-                if (alternativeGregorianMonths) easternGregorianCalendarMonths
-                else gregorianCalendarMonths.map(resources::getString)
-            }
-
-            else -> gregorianCalendarMonths.map(resources::getString)
+    fun getGregorianMonths(
+        resources: Resources,
+        alternativeGregorianMonths: Boolean,
+    ): ImmutableList<String> = when (this) {
+        FA -> {
+            if (alternativeGregorianMonths) gregorianCalendarMonthsInPersianEnglishPronunciation
+            else gregorianCalendarMonthsInPersian
         }
 
-    fun getNepaliMonths(): List<String> = when (this) {
+        FA_AF -> gregorianCalendarMonthsInDari
+
+        AR -> {
+            if (alternativeGregorianMonths) easternGregorianCalendarMonths
+            else gregorianCalendarMonths.map(resources::getString).toImmutableList()
+        }
+
+        else -> gregorianCalendarMonths.map(resources::getString).toImmutableList()
+    }
+
+    fun getNepaliMonths(): ImmutableList<String> = when (this) {
         NE -> nepaliMonths
         else -> nepaliMonthsInEnglish
     }
 
-    fun getWeekDays(resources: Resources): List<String> = when (this) {
+    fun getWeekDays(resources: Resources): ImmutableList<String> = when (this) {
         FA, FA_AF -> weekDaysInPersian
         EN_IR -> weekDaysInEnglishIran
-        else -> WeekDay.stringIds.map { resources.getString(it) }
+        else -> WeekDay.stringIds.map { resources.getString(it) }.toImmutableList()
     }
 
-    fun getWeekDaysInitials(resources: Resources): List<String> = when (this) {
+    fun getWeekDaysInitials(resources: Resources): ImmutableList<String> = when (this) {
         FA, FA_AF -> weekDaysInitialsInPersian
         EN_IR -> weekDaysInitialsInEnglishIran
-        else -> WeekDay.shortStringIds.map(resources::getString)
+        else -> WeekDay.shortStringIds.map(resources::getString).toImmutableList()
     }
 
     fun getCountryName(cityItem: CityItem): String = when {
@@ -343,7 +346,7 @@ enum class Language(val code: String, val nativeName: String) {
             else -> irCodeOrder
         }
 
-    // Some languages don't have alphabet order matching with unicode order, this fixes them
+    // Some languages don't have alphabet order matching with Unicode order, this fixes them
     fun prepareForSort(text: String) = when {
         isArabicScript && !isArabic -> prepareForArabicSort(text)
         // We will need some preparation for non-English latin script
@@ -390,12 +393,13 @@ enum class Language(val code: String, val nativeName: String) {
 
     // https://en.wikipedia.org/wiki/List_of_date_formats_by_country
     fun allNumericsDateFormat(year: Int, month: Int, dayOfMonth: Int, numeral: Numeral): String {
-        val sep = when (this) {
+        val iso8601DateFormat = iso8601DateFormat
+        val sep = if (iso8601DateFormat) "-" else when (this) {
             PS, NE -> '-'
             KMR, RU, TR, DE -> '.'
             else -> '/'
         }
-        val needsZeroPad = when (this) {
+        val needsZeroPad = iso8601DateFormat || when (this) {
             FR, IT, NE, PT, RU, TR, KMR -> true
             // According to the dated on the first page of https://calendar.ut.ac.ir/documents/2139738/7092644/Calendar-1404.pdf
             // It seems it's a zero padded locale
@@ -404,7 +408,7 @@ enum class Language(val code: String, val nativeName: String) {
             FA -> false
             else -> false
         }
-        val format = when (this) {
+        val format = if (iso8601DateFormat) $$"%1$s$$sep%2$s$$sep%3$s" else when (this) {
             // Year major
             FA, AZB, GLK, FA_AF, EN_IR, PS, JA, NE, ZH_CN, OTA -> $$"%1$s$$sep%2$s$$sep%3$s"
             // Month major
@@ -414,9 +418,13 @@ enum class Language(val code: String, val nativeName: String) {
             AR, CKB, ES, DE, FR, IT, KMR, PT, RU, TG, TR, UR, TA -> $$"%3$s$$sep%2$s$$sep%1$s"
         }
         return format.format(
-            numeral.format(year), numeral.format(
-                "$month".let { if (needsZeroPad) it.padStart(2, '0') else it }), numeral.format(
-                "$dayOfMonth".let { if (needsZeroPad) it.padStart(2, '0') else it })
+            numeral.format(year),
+            numeral.format(
+                "$month".let { if (needsZeroPad) it.padStart(2, '0') else it },
+            ),
+            numeral.format(
+                "$dayOfMonth".let { if (needsZeroPad) it.padStart(2, '0') else it },
+            ),
         )
     }
 
@@ -577,7 +585,7 @@ enum class Language(val code: String, val nativeName: String) {
                 FA.code -> if (userDeviceCountry == "AF") FA_AF else FA
 
                 "en", EN_US.code -> guessLanguageFromTimezoneId() ?: guessLanguageFromKeyboards(
-                    context
+                    context,
                 )
 
                 else -> valueOfLanguageCode(userDeviceLanguage) ?: EN_US
@@ -604,7 +612,7 @@ enum class Language(val code: String, val nativeName: String) {
                         debugLog("Language: '$locale' is available in keyboards")
                         if (locale.isEmpty()) return@forEach
                         val language = valueOfLanguageCode(locale) ?: valueOfLanguageCode(
-                            locale.split("-").firstOrNull().orEmpty()
+                            locale.split("-").firstOrNull().orEmpty(),
                         )
                         // Use the knowledge only to detect Persian language
                         // as others might be surprising
@@ -617,7 +625,7 @@ enum class Language(val code: String, val nativeName: String) {
 
         fun valueOfLanguageCode(languageCode: String) = entries.find { it.code == languageCode }
 
-        private val arabicSortReplacements = mapOf(
+        private val arabicSortReplacements = persistentMapOf(
             'ی' to "ي",
             'ک' to "ك",
             'گ' to "كی",
@@ -642,26 +650,26 @@ enum class Language(val code: String, val nativeName: String) {
             R.string.farvardin, R.string.ordibehesht, R.string.khordad,
             R.string.tir, R.string.mordad, R.string.shahrivar,
             R.string.mehr, R.string.aban, R.string.azar, R.string.dey,
-            R.string.bahman, R.string.esfand
+            R.string.bahman, R.string.esfand,
         )
         private val islamicCalendarMonths = listOf12Items(
             R.string.muharram, R.string.safar, R.string.rabi_alawwal,
             R.string.rabi_althani, R.string.jumada_al_awwal, R.string.jumada_al_thani,
             R.string.rajab, R.string.shabaan, R.string.ramadan, R.string.shawwal,
-            R.string.dhu_al_qidah, R.string.dhu_al_hijjah
+            R.string.dhu_al_qidah, R.string.dhu_al_hijjah,
         )
         private val gregorianCalendarMonths = listOf12Items(
             R.string.january, R.string.february, R.string.march,
             R.string.april, R.string.may, R.string.june, R.string.july,
             R.string.august, R.string.september, R.string.october,
-            R.string.november, R.string.december
+            R.string.november, R.string.december,
         )
 
         // These are special cases and new ones should be translated in strings.xml of the language
         private val persianCalendarMonthsInPersian = listOf12Items(
             "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد",
             "شهریور", "مهر", "آبان", "آذر", "دی",
-            "بهمن", "اسفند"
+            "بهمن", "اسفند",
         )
         private val persianCalendarMonthsInArabicIran = listOf12Items(
             "فروردین", "أرديبهشت", "خرداد", "تير", "مرداد",
@@ -674,15 +682,15 @@ enum class Language(val code: String, val nativeName: String) {
         )
         private val islamicCalendarMonthsInPersian = listOf12Items(
             "مُحَرَّم", "صَفَر", "ربیع‌الاول", "ربیع‌الثانی", "جمادى‌الاولى", "جمادی‌الثانیه",
-            "رجب", "شعبان", "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه"
+            "رجب", "شعبان", "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه",
         )
         private val gregorianCalendarMonthsInPersian = listOf12Items(
             "ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن",
-            "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"
+            "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر",
         )
         val persianCalendarMonthsInDariOrPersianOldEra = listOf12Items(
             "حمل", "ثور", "جوزا", "سرطان", "اسد", "سنبله",
-            "میزان", "عقرب", "قوس", "جدی", "دلو", "حوت"
+            "میزان", "عقرب", "قوس", "جدی", "دلو", "حوت",
         )
         val persianCalendarMonthsInDariOrPersianOldEraTransliteration = listOf12Items(
             // https://www.evertype.com/standards/af/af-locales.pdf
@@ -695,44 +703,44 @@ enum class Language(val code: String, val nativeName: String) {
         )
         private val gregorianCalendarMonthsInPersianEnglishPronunciation = listOf12Items(
             "جنوری", "فبروری", "مارچ", "اپریل", "می", "جون",
-            "جولای", "آگوست", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"
+            "جولای", "آگوست", "سپتامبر", "اکتبر", "نوامبر", "دسامبر",
         )
         private val easternGregorianCalendarMonths = listOf12Items(
             "كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول",
-            "تشرين الأول", "تشرين الثاني", "كانون الأول"
+            "تشرين الأول", "تشرين الثاني", "كانون الأول",
         )
         private val weekDaysInPersian = listOf7Items(
             // https://apll.ir/wp-content/uploads/2018/10/D-1394.pdf
             // advices to use یکشنبه and پنجشنبه on "مرکبهایی که بسیطگونه است"
             // The updated version https://www.ekhtebar.ir/wp-content/uploads/2023/07/Dastour-e-Khat-17.04.1402-3.pdf
             // doesn't have it though
-            "شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"
+            "شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه",
         )
         private val weekDaysInitialsInPersian = listOf7Items(
-            "ش", "ی", "د", "س", "چ", "پ", "ج"
+            "ش", "ی", "د", "س", "چ", "پ", "ج",
         )
         private val weekDaysInEnglishIran = listOf7Items(
             "Shanbe", "Yekshanbe", "Doshanbe", "Seshanbe", "Chahaarshanbe",
-            "Panjshanbe", "Jom’e"
+            "Panjshanbe", "Jom’e",
         )
         private val weekDaysInitialsInEnglishIran = listOf7Items(
-            "Sh", "Ye", "Do", "Se", "Ch", "Pa", "Jo"
+            "Sh", "Ye", "Do", "Se", "Ch", "Pa", "Jo",
         )
 
         // https://github.com/techgaun/ad-bs-converter/blob/4731f2c/src/converter.js
         // https://en.wikipedia.org/wiki/Vikram_Samvat
         val nepaliMonths = listOf12Items(
             "बैशाख", "जेष्ठ", "आषाढ", "श्रावण", "भाद्र", "आश्विन",
-            "कार्तिक", "मंसिर", "पौष", "माघ", "फाल्गुन", "चैत्र"
+            "कार्तिक", "मंसिर", "पौष", "माघ", "फाल्गुन", "चैत्र",
         )
         val nepaliMonthsInEnglish = listOf12Items(
             "Baisakh", "Jestha", "Ashadh", "Shrawan", "Bhadra", "Ashwin",
-            "Kartik", "Mangsir", "Paush", "Mangh", "Falgun", "Chaitra"
+            "Kartik", "Mangsir", "Paush", "Mangh", "Falgun", "Chaitra",
         )
 
-        private val irCodeOrder = listOf("zz", "ir", "tr", "af", "iq")
-        private val afCodeOrder = listOf("zz", "af", "ir", "tr", "iq")
-        private val arCodeOrder = listOf("zz", "iq", "tr", "ir", "af")
-        private val trCodeOrder = listOf("zz", "tr", "ir", "iq", "af")
+        private val irCodeOrder = persistentListOf("zz", "ir", "tr", "af", "iq")
+        private val afCodeOrder = persistentListOf("zz", "af", "ir", "tr", "iq")
+        private val arCodeOrder = persistentListOf("zz", "iq", "tr", "ir", "af")
+        private val trCodeOrder = persistentListOf("zz", "tr", "ir", "iq", "af")
     }
 }

@@ -15,6 +15,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.lifecycleScope
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.global.initGlobal
@@ -25,7 +27,6 @@ import ir.namoo.commons.utils.toastMessage
 import ir.namoo.quran.home.DownloadQuranDBScreen
 import ir.namoo.quran.home.QuranHomeLoadingScreen
 import ir.namoo.quran.home.QuranHomeScreen
-import ir.namoo.quran.home.QuranRetryScreen
 import ir.namoo.quran.qari.getQariFolder
 import ir.namoo.quran.utils.EXTRA_AYA
 import ir.namoo.quran.utils.EXTRA_SURA
@@ -37,6 +38,7 @@ import java.io.File
 
 class QuranActivity : ComponentActivity() {
     private val viewModel: QuranActivityViewModel = get()
+    private val launchTarget = mutableStateOf(QuranLaunchTarget())
 
     @SuppressLint("SdCardPath")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,37 +50,34 @@ class QuranActivity : ComponentActivity() {
 
         initGlobal(this)
         initQuranUtils(this)
-        viewModel.reload()
-        viewModel.checkDBAndQari(packageName)
-        val startSura = intent.getIntExtra(EXTRA_SURA, -1)
-        val startAya = intent.getIntExtra(EXTRA_AYA, -1)
+        viewModel.refreshStartupState()
+        launchTarget.value = QuranLaunchTarget.fromIntent(intent)
         setContent {
             AppTheme {
                 val isBackgroundColorLight = MaterialTheme.colorScheme.background.isLight
                 val isSurfaceColorLight = MaterialTheme.colorScheme.surface.isLight
+                val currentLaunchTarget = launchTarget.value
                 LaunchedEffect(isBackgroundColorLight, isSurfaceColorLight) {
                     applyEdgeToEdge(isBackgroundColorLight, isSurfaceColorLight)
                 }
-                val isDBExist by viewModel.isDBExist.collectAsState()
-                val isLoading by viewModel.isLoading.collectAsState()
-                val qariList by viewModel.qariList.collectAsState()
-                val pageType by viewModel.pageType.collectAsState()
-                if (isLoading)
+                val uiState by viewModel.uiState.collectAsState()
+                if (uiState.isLoading) {
                     QuranHomeLoadingScreen()
-                else if (!isDBExist)
-                    DownloadQuranDBScreen(checkFile = { viewModel.checkDBAndQari(packageName) })
-                else if (qariList.isEmpty())
-                    QuranRetryScreen(::onResume)
-                else
-                    QuranHomeScreen(
-                        startSura = startSura,
-                        startAya = startAya,
-                        pageType = pageType,
-                        reload = viewModel::reload,
-                        exit = ::finish,
-                        createShortcut = ::createShortcut,
-                        checkFiles = { viewModel.checkDBAndQari(packageName) }
-                    )
+                } else if (!uiState.isDatabaseReady) {
+                    DownloadQuranDBScreen(checkFile = viewModel::refreshStartupState)
+                } else {
+                    key(currentLaunchTarget.requestId) {
+                        QuranHomeScreen(
+                            startSura = currentLaunchTarget.sura,
+                            startAya = currentLaunchTarget.aya,
+                            pageType = uiState.pageType,
+                            reload = viewModel::reload,
+                            finish = ::finish,
+                            createShortcut = ::createShortcut,
+                            checkFiles = viewModel::refreshStartupState,
+                        )
+                    }
+                }
             }
         }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -92,6 +91,12 @@ class QuranActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
     }//end of onCreate
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        launchTarget.value = QuranLaunchTarget.fromIntent(intent)
+    }
 
     @Suppress("DEPRECATION")
     private fun createShortcut() {
@@ -145,3 +150,17 @@ class QuranActivity : ComponentActivity() {
         )
     }
 }//end of QuranActivity
+
+private data class QuranLaunchTarget(
+    val sura: Int = -1,
+    val aya: Int = -1,
+    val requestId: Long = System.nanoTime(),
+) {
+    companion object {
+        fun fromIntent(intent: Intent?): QuranLaunchTarget = QuranLaunchTarget(
+            sura = intent?.getIntExtra(EXTRA_SURA, -1) ?: -1,
+            aya = intent?.getIntExtra(EXTRA_AYA, -1) ?: -1,
+        )
+    }
+}
+

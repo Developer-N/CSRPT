@@ -1,9 +1,8 @@
 package com.byagowi.persiancalendar.ui
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,7 +16,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 // Have a look at https://developer.android.com/static/images/jetpack/compose/compose-testing-cheatsheet.pdf
-@OptIn(ExperimentalSharedTransitionApi::class)
 @RunWith(AndroidJUnit4::class)
 class AboutScreenTest {
     @get:Rule
@@ -27,14 +25,15 @@ class AboutScreenTest {
     fun aboutScreenNavigateToDeviceInformation() {
         var navigateToDeviceInformationIsCalled = false
         var deviceInformationString = ""
-        composeTestRule.setContentWithParent { scope ->
+        composeTestRule.setContent {
             deviceInformationString = stringResource(R.string.device_information)
-            AboutScreen(
-                animatedContentScope = scope,
-                openNavigationRail = {},
-                navigateToDeviceInformation = { navigateToDeviceInformationIsCalled = true },
-                navigateToLicenses = { assert(false) },
-            )
+            NavigationMock {
+                AboutScreen(
+                    openNavigationRail = {},
+                    navigateToDeviceInformation = { navigateToDeviceInformationIsCalled = true },
+                    navigateToLicenses = { assert(false) },
+                )
+            }
         }
         composeTestRule.onNodeWithContentDescription(deviceInformationString)
             .assertHasClickAction()
@@ -46,14 +45,15 @@ class AboutScreenTest {
     fun aboutScreenNavigateToLicenses() {
         var navigateToLicensesIsCalled = false
         var licensesString = ""
-        composeTestRule.setContentWithParent { scope ->
+        composeTestRule.setContent {
             licensesString = stringResource(R.string.about_license_title)
-            AboutScreen(
-                animatedContentScope = scope,
-                openNavigationRail = {},
-                navigateToDeviceInformation = { assert(false) },
-                navigateToLicenses = { navigateToLicensesIsCalled = true },
-            )
+            NavigationMock {
+                AboutScreen(
+                    openNavigationRail = {},
+                    navigateToDeviceInformation = { assert(false) },
+                    navigateToLicenses = { navigateToLicensesIsCalled = true },
+                )
+            }
         }
         composeTestRule.onNodeWithText(licensesString)
             .assertHasClickAction()
@@ -63,13 +63,13 @@ class AboutScreenTest {
 
     @Test
     fun deviceInformationSmokeTest() {
-        composeTestRule.setContentWithParent { scope ->
-            DeviceInformationScreen({}, scope)
+        composeTestRule.setContent {
+            NavigationMock { DeviceInformationScreen {} }
         }
     }
 
     @Test
     fun licensesSmokeTest() {
-        composeTestRule.setContentWithParent { scope -> LicensesScreen(scope) {} }
+        composeTestRule.setContent { NavigationMock { LicensesScreen {} } }
     }
 }

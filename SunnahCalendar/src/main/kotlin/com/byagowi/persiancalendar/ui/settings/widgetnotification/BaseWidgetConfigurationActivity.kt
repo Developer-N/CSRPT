@@ -1,102 +1,127 @@
 package com.byagowi.persiancalendar.ui.settings.widgetnotification
 
+import android.annotation.SuppressLint
 import android.appwidget.AppWidgetManager
 import android.content.Intent
-import android.os.Bundle
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import android.widget.FrameLayout
+import android.widget.RemoteViews
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.edit
+import androidx.core.view.children
+import com.byagowi.persiancalendar.DEFAULT_WIDGET_TEXT_SCALE
+import com.byagowi.persiancalendar.PREF_WIDGET_TEXT_SCALE
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.global.updateStoredPreference
-import com.byagowi.persiancalendar.ui.BaseActivity
-import com.byagowi.persiancalendar.ui.theme.SystemTheme
-import com.byagowi.persiancalendar.ui.utils.AppBlendAlpha
+import com.byagowi.persiancalendar.ui.preferencesUpdateToken
+import com.byagowi.persiancalendar.ui.settings.SettingsSlider
+import com.byagowi.persiancalendar.ui.utils.isLandscape
+import com.byagowi.persiancalendar.utils.getWidgetSize
+import com.byagowi.persiancalendar.utils.preferences
 import com.byagowi.persiancalendar.utils.update
 
-abstract class BaseWidgetConfigurationActivity : BaseActivity() {
-    private fun finishAndSuccess() {
-        setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId()))
+@SuppressLint("ComposeUnstableReceiver")
+abstract class BaseWidgetConfigurationActivity : BaseConfigurationActivity(
+    contentNeedsMaxHeight = true,
+) {
+    final override fun onAcceptClick() {
+        setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
         updateStoredPreference(this)
         update(this, false)
         finish()
     }
 
-    protected fun appWidgetId(): Int {
-        return intent?.extras?.getInt(
-            AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID
-        ) ?: intent?.action?.takeIf { it.startsWith(AppWidgetManager.EXTRA_APPWIDGET_ID) }
-            ?.replace(AppWidgetManager.EXTRA_APPWIDGET_ID, "")?.toIntOrNull()
-        ?: AppWidgetManager.INVALID_APPWIDGET_ID
-    }
+    @Suppress("KotlinConstantConditions")
+    protected val appWidgetId by lazy(LazyThreadSafetyMode.NONE) {
+        val defaultValue = AppWidgetManager.INVALID_APPWIDGET_ID
+        val intent = intent ?: return@lazy defaultValue
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
-        super.onCreate(savedInstanceState)
-        val appWidgetId = appWidgetId()
-        setContent {
-            BackHandler { if (successOnBack) finishAndSuccess() else finish() }
-            SystemTheme { Content(appWidgetId) }
+        run {
+            // first try to get it from intent's extras, usually it is here
+            val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, defaultValue)
+            if (id != defaultValue) return@lazy id
         }
+
+        run {
+            // on age widget plain clicks, id is set as the action so next try that
+            val id = intent.action?.takeIf { it.startsWith(AppWidgetManager.EXTRA_APPWIDGET_ID) }
+                ?.replace(AppWidgetManager.EXTRA_APPWIDGET_ID, "")?.toIntOrNull()
+            if (id != null) return@lazy id
+        }
+
+        // Shouldn't happen but if everything fails, return invalid id
+        defaultValue
     }
 
-    protected open val successOnBack get() = true
-
     @Composable
-    abstract fun Preview(appWidgetId: Int)
-
-    @Composable
-    abstract fun ColumnScope.Settings(appWidgetId: Int)
-
-    @Composable
-    private fun Content(appWidgetId: Int) {
-        Column(
-            Modifier
-                .safeDrawingPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        ) {
-            Preview(appWidgetId)
-            Column(
+    final override fun Header() {
+        val size = AppWidgetManager.getInstance(this)?.getWidgetSize(
+            LocalResources.current, appWidgetId,
+        ) ?: DpSize(100.dp, 100.dp)
+        Box(
+            if (isLandscape()) {
                 Modifier
-                    .fillMaxSize()
-                    .alpha(AppBlendAlpha)
-                    .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.extraLarge),
+                    .padding(end = 16.dp)
+                    .fillMaxHeight()
+            } else {
+                Modifier
+                    .padding(bottom = 16.dp)
+                    .fillMaxWidth()
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            BoxWithConstraints(
+                Modifier.size(
+                    width = size.width.coerceAtMost(320.dp),
+                    height = size.height.coerceAtMost(240.dp),
+                ),
             ) {
-                Column(
-                    Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 16.dp)
-                ) {
-                    Button(
-                        onClick = ::finishAndSuccess,
-                        modifier = Modifier
-                            .align(alignment = Alignment.CenterHorizontally)
-                            .padding(bottom = 8.dp)
-                    ) {
-                        Text(
-                            stringResource(R.string.accept),
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
-                    }
-                    Settings(appWidgetId)
-                }
+                AndroidView(
+                    factory = ::FrameLayout,
+                    update = { parent ->
+                        preferencesUpdateToken.let {}
+                        val remoteViews = preview(DpSize(maxWidth, maxHeight))
+                        val context = parent.context.applicationContext
+                        if (remoteViews.layoutId != parent.children.firstOrNull()?.id) {
+                            parent.removeAllViews()
+                            parent.addView(remoteViews.apply(context, parent))
+                        } else remoteViews.reapply(context, parent)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }
+
+    @Composable
+    protected fun TextScaleSettings() {
+        val key = PREF_WIDGET_TEXT_SCALE + appWidgetId
+        val preferences = LocalContext.current.preferences
+        SettingsSlider(
+            title = stringResource(R.string.widget_text_size),
+            value = preferencesUpdateToken.let {
+                preferences.getFloat(key, DEFAULT_WIDGET_TEXT_SCALE)
+            },
+            valueRange = .65f..3f,
+            visibleScale = 14f,
+            defaultValue = 1f,
+            onValueChange = { preferences.edit { putFloat(key, it) } },
+        )
+    }
+
+    abstract fun preview(size: DpSize): RemoteViews
 }

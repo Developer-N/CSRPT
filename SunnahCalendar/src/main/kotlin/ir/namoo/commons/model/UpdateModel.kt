@@ -6,7 +6,7 @@ import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
 
 @Serializable
 @Parcelize
@@ -28,7 +28,7 @@ class UpdateModel(
 ) : Parcelable {
     val updatedAt: Date
         get() {
-            var date = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", language.value.asSystemLocale())
+            var date = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", language.asSystemLocale())
                 .parse(serverFormatUpdatedAt)
             if (date == null)
                 date = Date()

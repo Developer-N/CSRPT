@@ -17,6 +17,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,7 +41,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,25 +82,25 @@ fun AzkarItemUIElement(
     download: () -> Unit,
     delete: () -> Unit,
     addReadCount: () -> Unit,
-    resetReadCount: () -> Unit
+    resetReadCount: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val numeral by numeral.collectAsState()
     var expanded by remember { mutableStateOf(false) }
     val rotate by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "rotate")
     val downloadProgress by animateFloatAsState(
-        targetValue = itemState.progress, label = "download progress", animationSpec = tween()
+        targetValue = itemState.progress, label = "download progress", animationSpec = tween(),
     )
     ElevatedCard(
-        modifier = Modifier
+        modifier = modifier
             .padding(4.dp, 2.dp)
             .fillMaxWidth()
             .animateContentSize(
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow
-                )
+                    dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow,
+                ),
             )
             .padding(4.dp, 2.dp),
-        onClick = addReadCount
+        onClick = addReadCount,
     ) {
         Column(
             modifier = Modifier
@@ -109,9 +109,9 @@ fun AzkarItemUIElement(
                 .animateContentSize(
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessHigh
-                    )
-                )
+                        stiffness = Spring.StiffnessHigh,
+                    ),
+                ),
         ) {
             SelectionContainer {
                 Text(
@@ -122,17 +122,18 @@ fun AzkarItemUIElement(
                     fontFamily = FontFamily(arabicTypeface),
                     fontSize = 22.sp,
                     lineHeight = 35.sp,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
             if (lang != Language.AR.code) SelectionContainer {
                 Text(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(4.dp), text = when (lang) {
+                        .padding(4.dp),
+                    text = when (lang) {
                         Language.FA.code -> item.persian
                         else -> item.kurdish
-                    } ?: "---"
+                    } ?: "---",
                 )
             }
             Row(
@@ -140,32 +141,32 @@ fun AzkarItemUIElement(
                     .padding(8.dp, 4.dp)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row {
                     ElevatedButton(onClick = { expanded = !expanded }) {
                         Text(
                             text = stringResource(id = R.string.reference),
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(modifier = Modifier.padding(4.dp))
                         Icon(
                             modifier = Modifier.rotate(rotate),
                             imageVector = Icons.Filled.KeyboardArrowDown,
-                            contentDescription = stringResource(id = R.string.reference)
+                            contentDescription = stringResource(id = R.string.reference),
                         )
                     }
                     AnimatedVisibility(
                         visible = !itemState.isDownloading,
                         enter = expandHorizontally(),
-                        exit = shrinkHorizontally()
+                        exit = shrinkHorizontally(),
                     ) {
                         IconButton(
                             onClick = {
                                 if (!itemState.isFileExist) download()
                                 else if (isPlayingCurrentItem) stop()
                                 else play()
-                            }
+                            },
                         ) {
                             Icon(
                                 imageVector = if (itemState.isFileExist) {
@@ -174,14 +175,14 @@ fun AzkarItemUIElement(
                                 } else Icons.Filled.CloudDownload,
                                 contentDescription = stringResource(id = R.string.play),
                                 modifier = Modifier.size(30.dp),
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
                     AnimatedVisibility(
                         visible = itemState.isDownloading,
                         enter = expandHorizontally(),
-                        exit = shrinkHorizontally()
+                        exit = shrinkHorizontally(),
                     ) {
                         CircularProgressIndicator(
                             progress = { downloadProgress / 100f },
@@ -195,57 +196,66 @@ fun AzkarItemUIElement(
                     AnimatedVisibility(
                         visible = itemState.isFileExist,
                         enter = expandHorizontally(),
-                        exit = shrinkHorizontally()
+                        exit = shrinkHorizontally(),
                     ) {
                         IconButton(
                             onClick = { delete() },
                             enabled = !isPlayingCurrentItem,
                             colors = IconButtonDefaults.iconButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            )
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Delete,
                                 contentDescription = stringResource(id = R.string.delete),
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(30.dp),
                             )
                         }
                     }
                 }
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     AnimatedVisibility(
                         visible = itemState.readCount > 0,
                         enter = scaleIn(
                             animationSpec = spring(
                                 dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            )
+                                stiffness = Spring.StiffnessMedium,
+                            ),
                         ),
-                        exit = scaleOut()
+                        exit = scaleOut(),
                     ) {
                         IconButton(
                             onClick = resetReadCount,
-                            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                         ) {
                             Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
                         }
                     }
-                    AnimatedContent(targetState = itemState.readCount, transitionSpec = {
-                        slideInVertically(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
+                    Box(contentAlignment = Alignment.CenterEnd) {
+                        AnimatedContent(
+                            targetState = itemState.readCount,
+                            transitionSpec = {
+                                slideInVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                                ) { -it } togetherWith slideOutVertically { it }
+                            },
+                        ) {
+                            Text(
+                                modifier = Modifier.alpha(if (it == 0) 0.2f else 1f),
+                                text = numeral.format(it),
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
                             )
-                        ) { -it } togetherWith slideOutVertically { it }
-                    }) {
+                        }
                         Text(
-                            modifier = Modifier
-                                .padding(4.dp)
-                                .alpha(if (it == 0) 0.2f else 1f),
-                            text = numeral.format(it),
+                            text = "100",
+                            modifier = Modifier.alpha(0f),
                             fontSize = 24.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -254,11 +264,12 @@ fun AzkarItemUIElement(
                 Text(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(4.dp), text = (when (lang) {
+                        .padding(4.dp),
+                    text = (when (lang) {
                         Language.CKB.code -> reference.kurdish
                         Language.FA.code -> reference.persian
                         else -> reference.arabic
-                    }) ?: "--"
+                    }) ?: "--",
                 )
             }
             AnimatedVisibility(visible = isPlayingCurrentItem) {
@@ -270,7 +281,8 @@ fun AzkarItemUIElement(
                         else resume()
                     },
                     progress = currentPosition.toFloat(),
-                    onSeek = { seekTo(it) })
+                    onSeek = { seekTo(it) },
+                )
             }
         }
     }

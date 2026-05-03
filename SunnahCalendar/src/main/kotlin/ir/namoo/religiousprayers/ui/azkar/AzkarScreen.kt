@@ -3,9 +3,7 @@ package ir.namoo.religiousprayers.ui.azkar
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -32,7 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,8 +54,6 @@ import com.byagowi.persiancalendar.ui.common.NavigationOpenNavigationRailIcon
 import com.byagowi.persiancalendar.ui.common.ThreeDotsDropdownMenu
 import com.byagowi.persiancalendar.ui.theme.appTopAppBarColors
 import com.byagowi.persiancalendar.ui.utils.materialCornerExtraLargeTop
-import ir.namoo.commons.DEFAULT_AZKAR_LANG
-import ir.namoo.commons.PREF_AZKAR_LANG
 import ir.namoo.commons.PREF_AZKAR_REINDER
 import ir.namoo.commons.utils.appPrefsLite
 import ir.namoo.religiousprayers.ui.shared.LoadingUIElement
@@ -65,64 +61,77 @@ import ir.namoo.religiousprayers.ui.shared.NothingFoundUIElement
 import ir.namoo.religiousprayers.ui.shared.SearchAppBar
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.AzkarScreen(
     openNavigationRail: () -> Unit,
-    animatedContentScope: AnimatedContentScope,
-    viewModel: AzkarViewModel = koinViewModel()
+    modifier: Modifier = Modifier,
+    viewModel: AzkarViewModel = koinViewModel(),
 ) {
-    viewModel.loadData()
     val context = LocalContext.current
-    val isLoading by viewModel.isLoading.collectAsState()
     val chapters = viewModel.chapters
-    val azkarLang by viewModel.azkarLang.collectAsState()
-    val isFavoriteShown by viewModel.isFavShowing.collectAsState()
-    val isSearchBoxIsOpen by viewModel.isSearchBoxIsOpen.collectAsState()
 
-    var searchQuery by remember { mutableStateOf("") }
-    val filteredChapters by remember {
+    LaunchedEffect(Unit) {
+        viewModel.loadData()
+    }
+
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var isReminderEnabled by rememberSaveable {
+        mutableStateOf(context.appPrefsLite.getBoolean(PREF_AZKAR_REINDER, false))
+    }
+    val filteredChapters by remember(searchQuery, viewModel.isFavShowing, viewModel.azkarLang, chapters) {
         derivedStateOf {
-            when {
-                searchQuery.isBlank() -> chapters
-                searchQuery.startsWith("fav") -> chapters.filter { it.fav == 1 }
-                else -> chapters.filter {
-                    when (azkarLang) {
-                        Language.FA.code -> it.persian?.contains(searchQuery) == true
-                        Language.CKB.code -> it.kurdish?.contains(searchQuery) == true
-                        else -> it.arabic?.contains(searchQuery) == true
-                    }
+            val normalizedQuery = searchQuery.trim()
+            chapters.filter { chapter ->
+                val matchesFavorite = !viewModel.isFavShowing || chapter.fav == 1
+                val localizedTitle = when (viewModel.azkarLang) {
+                    Language.FA.code -> chapter.persian
+                    Language.CKB.code -> chapter.kurdish
+                    else -> chapter.arabic
                 }
+                val matchesQuery = normalizedQuery.isBlank() ||
+                    localizedTitle?.contains(normalizedQuery, ignoreCase = true) == true
+                matchesFavorite && matchesQuery
             }
         }
     }
 
-    Scaffold(topBar = {
-        BackHandler(enabled = isSearchBoxIsOpen) { viewModel.closeSearch() }
-        AnimatedVisibility(
-            visible = isSearchBoxIsOpen, enter = expandVertically(), exit = shrinkVertically()
-        ) {
-            SearchAppBar(
-                query = searchQuery,
-                updateQuery = { searchQuery = it },
-                closeSearchBar = { viewModel.closeSearch() })
-        }
-        AnimatedVisibility(
-            !isSearchBoxIsOpen, enter = expandVertically(), exit = shrinkVertically()
-        ) {
-            DefaultAppBar(
-                openNavigationRail,
-                isFavoriteShown,
-                openSearchBar = { viewModel.openSearch() },
-                onShowBookmarkClick = { show ->
-                    searchQuery = if (show) "fav" else ""
-                    viewModel.showBookmarks(show)
-                },
-                setLang = { viewModel.setLang(it) },
-                animatedContentScope = animatedContentScope
-            )
-        }
-    }) { paddingValues ->
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            BackHandler(enabled = viewModel.isSearchBoxIsOpen) { viewModel.closeSearch() }
+            AnimatedVisibility(
+                visible = viewModel.isSearchBoxIsOpen,
+                enter = expandVertically(),
+                exit = shrinkVertically(),
+            ) {
+                SearchAppBar(
+                    query = searchQuery,
+                    updateQuery = { searchQuery = it },
+                    closeSearchBar = {
+                        searchQuery = ""
+                        viewModel.closeSearch()
+                    },
+                )
+            }
+            AnimatedVisibility(
+                !viewModel.isSearchBoxIsOpen, enter = expandVertically(), exit = shrinkVertically(),
+            ) {
+                DefaultAppBar(
+                    openNavigationRail,
+                    viewModel.isFavShowing,
+                    openSearchBar = { viewModel.openSearch() },
+                    isReminderEnabled = isReminderEnabled,
+                    onReminderChange = {
+                        isReminderEnabled = it
+                        context.appPrefsLite.edit { putBoolean(PREF_AZKAR_REINDER, it) }
+                    },
+                    onShowBookmarkClick = viewModel::showBookmarks,
+                    selectedLang = viewModel.azkarLang,
+                    setLang = { viewModel.setLang(it) },
+                )
+            }
+        },
+    ) { paddingValues ->
         Surface(
             shape = materialCornerExtraLargeTop(),
             modifier = Modifier
@@ -133,9 +142,9 @@ fun SharedTransitionScope.AzkarScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(4.dp)
-                    .padding(bottom = paddingValues.calculateBottomPadding())
+                    .padding(bottom = paddingValues.calculateBottomPadding()),
             ) {
-                AnimatedVisibility(isLoading) {
+                AnimatedVisibility(viewModel.isLoading) {
                     LoadingUIElement()
                 }
                 val listState = rememberLazyListState()
@@ -144,29 +153,32 @@ fun SharedTransitionScope.AzkarScreen(
                         items(items = filteredChapters, key = { chapter -> chapter.id }) { zikr ->
                             Box(
                                 modifier = Modifier.animateItem(
-                                    fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(
+                                    fadeInSpec = null, fadeOutSpec = null,
+                                    placementSpec = spring(
                                         dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessLow
-                                    )
-                                )
+                                        stiffness = Spring.StiffnessLow,
+                                    ),
+                                ),
                             ) {
                                 AzkarChapterUI(
                                     zikr,
                                     searchText = searchQuery,
-                                    lang = azkarLang,
+                                    lang = viewModel.azkarLang,
                                     onFavClick = { zkr -> viewModel.updateAzkarChapter(zkr) },
                                     onCardClick = { id ->
                                         context.startActivity(
                                             Intent(
-                                                context, AzkarActivity::class.java
+                                                context, AzkarActivity::class.java,
                                             ).apply {
-                                                putExtra("chapterID", id)
-                                            })
-                                    })
+                                                putExtra(EXTRA_AZKAR_CHAPTER_ID, id)
+                                            },
+                                        )
+                                    },
+                                )
                             }
                         }
                     }
-                } else if (!isLoading && searchQuery.isNotEmpty()) {
+                } else if (!viewModel.isLoading && searchQuery.isNotEmpty()) {
                     NothingFoundUIElement()
                 }
             }
@@ -174,18 +186,18 @@ fun SharedTransitionScope.AzkarScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SharedTransitionScope.DefaultAppBar(
     openNavigationRail: () -> Unit,
     isFavoriteShown: Boolean,
     openSearchBar: () -> Unit,
+    isReminderEnabled: Boolean,
+    onReminderChange: (Boolean) -> Unit,
     onShowBookmarkClick: (Boolean) -> Unit,
+    selectedLang: String,
     setLang: (String) -> Unit,
-    animatedContentScope: AnimatedContentScope
 ) {
-    val context = LocalContext.current
-
     TopAppBar(
         title = {
             Column {
@@ -193,78 +205,77 @@ private fun SharedTransitionScope.DefaultAppBar(
                 Text(
                     text = stringResource(id = R.string.hisnulmuslim),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },
         colors = appTopAppBarColors(),
         navigationIcon = {
             NavigationOpenNavigationRailIcon(
-                animatedContentScope,
-                openNavigationRail
+                openNavigationRail,
             )
         },
         actions = {
             AppIconButton(
-                icon = Icons.Default.Search, title = stringResource(id = R.string.search)
+                icon = Icons.Default.Search, title = stringResource(id = R.string.search),
             ) {
                 openSearchBar()
             }
-            AnimatedContent(targetState = isFavoriteShown, label = "bookmark", transitionSpec = {
-                if (isFavoriteShown)
-                    slideInHorizontally(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        )
-                    ) { -it } togetherWith slideOutHorizontally { it }
-                else
-                    slideInHorizontally(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        )
-                    ) { it } togetherWith slideOutHorizontally { -it }
-            }) {
+            AnimatedContent(
+                targetState = isFavoriteShown, label = "bookmark",
+                transitionSpec = {
+                    if (isFavoriteShown)
+                        slideInHorizontally(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        ) { -it } togetherWith slideOutHorizontally { it }
+                    else
+                        slideInHorizontally(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        ) { it } togetherWith slideOutHorizontally { -it }
+                },
+            ) {
                 AppIconButton(
                     icon = if (it) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    title = stringResource(id = R.string.favorite)
+                    title = stringResource(id = R.string.favorite),
                 ) { onShowBookmarkClick(!isFavoriteShown) }
             }
 
-            ThreeDotsDropdownMenu(animatedContentScope) { closeMenu ->
+            ThreeDotsDropdownMenu { closeMenu ->
                 AppDropdownMenuCheckableItem(
-                    text = stringResource(id = R.string.azkar_reminder),
-                    isChecked = context.appPrefsLite.getBoolean(PREF_AZKAR_REINDER, false),
+                    text = { Text(stringResource(id = R.string.azkar_reminder)) },
+                    isChecked = isReminderEnabled,
                     onValueChange = {
-                        context.appPrefsLite.edit { putBoolean(PREF_AZKAR_REINDER, it) }
+                        onReminderChange(it)
                         closeMenu()
-                    })
+                    },
+                )
                 HorizontalDivider()
                 var showLanguageSubMenu by rememberSaveable { mutableStateOf(false) }
                 AppDropdownMenuExpandableItem(
-                    text = stringResource(R.string.language),
+                    text = { Text(stringResource(R.string.language)) },
                     isExpanded = showLanguageSubMenu,
                     onClick = { showLanguageSubMenu = !showLanguageSubMenu },
                 )
-                val selectedLang =
-                    context.appPrefsLite.getString(PREF_AZKAR_LANG, DEFAULT_AZKAR_LANG)
-                        ?: DEFAULT_AZKAR_LANG
 
                 listOf(Language.FA, Language.CKB, Language.AR).forEach { lang ->
                     AnimatedVisibility(visible = showLanguageSubMenu) {
                         AppDropdownMenuRadioItem(
-                            text = lang.nativeName,
+                            text = { Text(lang.nativeName) },
                             isSelected = lang.code == selectedLang,
                             setSelected = {
-                                context.appPrefsLite.edit {
-                                    putString(PREF_AZKAR_LANG, lang.code)
-                                }
                                 setLang(lang.code)
                                 closeMenu()
-                            })
+                            },
+                        )
                     }
                 }
             }
-        })
+        },
+    )
 }

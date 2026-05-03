@@ -1,10 +1,7 @@
 package com.byagowi.persiancalendar.ui.calendar
 
-import android.content.res.Configuration
 import androidx.collection.mutableLongSetOf
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,10 +9,13 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,7 +28,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -47,7 +45,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.byagowi.persiancalendar.R
-import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_EVENTS
 import com.byagowi.persiancalendar.entities.CalendarEvent
 import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.global.customFontName
@@ -66,26 +63,31 @@ import com.byagowi.persiancalendar.ui.common.ScrollShadow
 import com.byagowi.persiancalendar.ui.common.ThreeDotsDropdownMenu
 import com.byagowi.persiancalendar.ui.common.TodayActionButton
 import com.byagowi.persiancalendar.ui.theme.appTopAppBarColors
-import com.byagowi.persiancalendar.ui.utils.appBoundsTransform
+import com.byagowi.persiancalendar.ui.utils.isLandscape
 import com.byagowi.persiancalendar.ui.utils.openHtmlInBrowser
 import com.byagowi.persiancalendar.utils.formatDate
 import com.byagowi.persiancalendar.utils.logException
 import com.byagowi.persiancalendar.utils.monthName
 import com.byagowi.persiancalendar.utils.readDayDeviceEvents
+import com.byagowi.persiancalendar.utils.viewEvent
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.ScheduleScreen(
-    calendarViewModel: CalendarViewModel,
-    animatedContentScope: AnimatedContentScope,
+    refreshToken: Int,
+    refreshCalendar: () -> Unit,
+    commandBringDay: (Jdn) -> Unit,
     initiallySelectedDay: Jdn,
     navigateUp: () -> Unit,
+    navigateToHolidaysSettings: (String?) -> Unit,
+    today: Jdn,
+    modifier: Modifier = Modifier,
 ) {
     var baseJdn by remember { mutableStateOf(initiallySelectedDay) }
     val listState = rememberLazyListState(ITEMS_COUNT / 2, 0)
-    val today by calendarViewModel.today.collectAsState()
     var isFirstTime by remember { mutableStateOf(true) }
     val firstVisibleItemJdn by remember {
         derivedStateOf { indexToJdn(baseJdn, listState.firstVisibleItemIndex) }
@@ -99,10 +101,10 @@ fun SharedTransitionScope.ScheduleScreen(
         }
     }
     val coroutineScope = rememberCoroutineScope()
-    val language by language.collectAsState()
+    val language = language
 
-    val preferredSwipeUpAction by preferredSwipeUpAction.collectAsState()
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val preferredSwipeUpAction = preferredSwipeUpAction
+    val isLandscape = isLandscape()
     val swipeDownModifier = Modifier.detectSwipe {
         { isUp ->
             if (!isLandscape && !isUp) when (preferredSwipeUpAction) {
@@ -111,9 +113,9 @@ fun SharedTransitionScope.ScheduleScreen(
             }
         }
     }
-    val numeral by numeral.collectAsState()
 
     Scaffold(
+        modifier = modifier,
         containerColor = Color.Transparent,
         topBar = {
             @OptIn(ExperimentalMaterial3Api::class) TopAppBar(
@@ -122,10 +124,10 @@ fun SharedTransitionScope.ScheduleScreen(
                     val date = firstVisibleItemJdn on mainCalendar
                     val screenTitle = stringResource(R.string.schedule)
                     Column(Modifier.semantics { this.contentDescription = screenTitle }) {
-                        Crossfade(date.monthName, label = "title") { state ->
+                        Crossfade(targetState = date.monthName) { state ->
                             Text(state, style = MaterialTheme.typography.titleLarge)
                         }
-                        Crossfade(numeral.format(date.year), label = "subtitle") { state ->
+                        Crossfade(targetState = numeral.format(date.year)) { state ->
                             Text(state, style = MaterialTheme.typography.titleMedium)
                         }
                     }
@@ -145,9 +147,11 @@ fun SharedTransitionScope.ScheduleScreen(
 
                     var showDatePickerDialog by rememberSaveable { mutableStateOf(false) }
                     if (showDatePickerDialog) {
-                        DatePickerDialog(firstVisibleItemJdn, {
-                            showDatePickerDialog = false
-                        }) { jdn ->
+                        DatePickerDialog(
+                            initialJdn = firstVisibleItemJdn,
+                            onDismissRequest = { showDatePickerDialog = false },
+                            today = today,
+                        ) { jdn ->
                             if (abs(firstVisibleItemJdn - jdn) > 30 || abs(baseJdn - jdn) > 30) {
                                 baseJdn = jdn
                             }
@@ -157,7 +161,7 @@ fun SharedTransitionScope.ScheduleScreen(
                         }
                     }
 
-                    ThreeDotsDropdownMenu(animatedContentScope) { closeMenu ->
+                    ThreeDotsDropdownMenu { closeMenu ->
                         AppDropdownMenuItem({ Text(stringResource(R.string.select_date)) }) {
                             showDatePickerDialog = true
                             closeMenu()
@@ -169,7 +173,7 @@ fun SharedTransitionScope.ScheduleScreen(
                             val date = firstVisibleItemJdn on mainCalendar
                             runCatching {
                                 context.openHtmlInBrowser(
-                                    monthHtmlReport(context, date, wholeYear = isWholeYear)
+                                    monthHtmlReport(context, date, wholeYear = isWholeYear),
                                 )
                             }.onFailure(logException)
                         }
@@ -188,7 +192,7 @@ fun SharedTransitionScope.ScheduleScreen(
                                             onLongClick = { showPrintReport(true) },
                                             onLongClickLabel = language.inParentheses.format(
                                                 stringResource(R.string.print),
-                                                stringResource(R.string.year)
+                                                stringResource(R.string.year),
                                             ),
                                         ),
                                 ) { /*Icon(Icons.Default.Print, contentDescription = "Print")*/ }
@@ -199,126 +203,114 @@ fun SharedTransitionScope.ScheduleScreen(
             )
         },
     ) { paddingValues ->
-        Box(Modifier.padding(top = paddingValues.calculateTopPadding())) {
-            ScreenSurface(animatedContentScope) {
-                val customFontName by customFontName.collectAsState()
-                val isTalkBackEnabled by isTalkBackEnabled.collectAsState()
-                val circleTextStyle =
-                    if (!mainCalendarNumeral.isArabicIndicVariants || customFontName != null) MaterialTheme.typography.titleMedium
-                    else MaterialTheme.typography.titleLarge
-                Box {
-                    val eventsCache = eventsCache(calendarViewModel)
-                    LazyColumn(state = listState) {
-                        items(ITEMS_COUNT) { index ->
-                            val jdn = indexToJdn(baseJdn, index)
-                            if (index == 0 || index == ITEMS_COUNT - 1) return@items Box(
-                                Modifier.padding(
-                                    top = if (index == 0) 20.dp else 16.dp,
-                                    bottom = if (index == 0) 8.dp else paddingValues.calculateBottomPadding(),
-                                    start = 24.dp,
-                                )
-                            ) {
-                                MoreButton(stringResource(R.string.more)) {
-                                    baseJdn = jdn
-                                    coroutineScope.launch { listState.scrollToItem(ITEMS_COUNT / 2) }
-                                }
-                            }
-                            val events = eventsCache(jdn)
-                            Column {
-                                val date = jdn on mainCalendar
-                                if (events.isNotEmpty()) Row(
-                                    Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp),
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .padding(top = 4.dp)
-                                            .clickable(
-                                                interactionSource = null,
-                                                indication = ripple(bounded = false),
-                                            ) {
-                                                calendarViewModel.bringDay(jdn)
-                                                navigateUp()
-                                            }
-                                            .size(36.dp)
-                                            .background(
-                                                when {
-                                                    jdn < today -> MaterialTheme.colorScheme.primaryContainer.copy(
-                                                        alpha = .6f
-                                                    )
-
-                                                    jdn > today -> MaterialTheme.colorScheme.primaryContainer
-                                                    else -> MaterialTheme.colorScheme.primary
-                                                },
-                                                CircleShape,
-                                            ),
-                                        contentAlignment = Alignment.Center,
+        ScreenSurface(Modifier.padding(top = paddingValues.calculateTopPadding())) {
+            val circleTextStyle =
+                if (!mainCalendarNumeral.isArabicIndicVariants || customFontName != null) MaterialTheme.typography.titleMedium
+                else MaterialTheme.typography.titleLarge
+            val eventsCache = eventsCache(refreshToken)
+            val viewEvent = viewEvent(refreshCalendar)
+            LazyColumn(
+                state = listState,
+                contentPadding = WindowInsets.safeDrawing.only(
+                    sides = WindowInsetsSides.Horizontal,
+                ).asPaddingValues(),
+            ) {
+                items(ITEMS_COUNT) { index ->
+                    val jdn = indexToJdn(baseJdn, index)
+                    if (index == 0 || index == ITEMS_COUNT - 1) return@items MoreButton(
+                        title = stringResource(R.string.more),
+                        modifier = Modifier.padding(
+                            top = if (index == 0) 20.dp else 16.dp,
+                            bottom = if (index == 0) 8.dp else paddingValues.calculateBottomPadding(),
+                            start = 24.dp,
+                        ),
+                    ) {
+                        baseJdn = jdn
+                        coroutineScope.launch { listState.scrollToItem(ITEMS_COUNT / 2) }
+                    }
+                    val events = eventsCache(jdn)
+                    Column {
+                        val date = jdn on mainCalendar
+                        if (events.isNotEmpty()) Row(
+                            Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .clickable(
+                                        interactionSource = null,
+                                        indication = ripple(bounded = false),
                                     ) {
-                                        Text(
-                                            text = numeral.format(date.dayOfMonth),
-                                            style = circleTextStyle,
-                                            color = when {
-                                                jdn < today -> MaterialTheme.colorScheme.onPrimaryContainer
-                                                jdn > today -> MaterialTheme.colorScheme.onPrimaryContainer
-                                                else -> MaterialTheme.colorScheme.onPrimary
-                                            },
-                                            modifier = Modifier.semantics {
-                                                if (isTalkBackEnabled) this.contentDescription =
-                                                    formatDate(date, forceNonNumerical = true)
-                                            },
-                                        )
+                                        commandBringDay(jdn)
+                                        navigateUp()
                                     }
-                                    Spacer(Modifier.width(8.dp))
-                                    Column(
-                                        if (baseJdn == jdn) Modifier.sharedBounds(
-                                            rememberSharedContentState(SHARED_CONTENT_KEY_EVENTS),
-                                            animatedVisibilityScope = animatedContentScope,
-                                            boundsTransform = appBoundsTransform,
-                                        ) else Modifier,
-                                    ) { DayEvents(events) {} }
-                                }
-                                if (mainCalendar.getMonthLength(
-                                        date.year,
-                                        date.month,
-                                    ) == date.dayOfMonth
-                                ) {
-                                    val nextMonth = mainCalendar.getMonthStartFromMonthsDistance(
-                                        jdn, 1
-                                    )
-                                    Text(
-                                        if (nextMonth.month == 1) language.my.format(
-                                            nextMonth.monthName,
-                                            numeral.format(nextMonth.year),
-                                        ) else nextMonth.monthName,
-                                        fontSize = 24.sp,
-                                        modifier = Modifier
-                                            .padding(
-                                                start = 24.dp, end = 24.dp, top = 24.dp
+                                    .size(32.dp)
+                                    .background(
+                                        when {
+                                            jdn < today -> MaterialTheme.colorScheme.primaryContainer.copy(
+                                                alpha = .6f,
                                             )
-                                            .clickable(
-                                                interactionSource = null,
-                                                indication = ripple(bounded = false),
-                                            ) {
-                                                val monthOffset = mainCalendar.getMonthsDistance(
-                                                    Jdn.today(),
-                                                    Jdn(nextMonth),
-                                                )
-                                                calendarViewModel.changeSelectedMonthOffsetCommand(
-                                                    monthOffset
-                                                )
-                                                calendarViewModel.notifySelectedMonthOffset(
-                                                    monthOffset
-                                                )
-                                                calendarViewModel.openYearView()
-                                                navigateUp()
-                                            },
-                                    )
-                                }
+
+                                            jdn > today -> MaterialTheme.colorScheme.primaryContainer
+                                            else -> MaterialTheme.colorScheme.primary
+                                        },
+                                        CircleShape,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = numeral.format(date.dayOfMonth),
+                                    style = circleTextStyle,
+                                    color = when {
+                                        jdn < today -> MaterialTheme.colorScheme.onPrimaryContainer
+                                        jdn > today -> MaterialTheme.colorScheme.onPrimaryContainer
+                                        else -> MaterialTheme.colorScheme.onPrimary
+                                    },
+                                    modifier = Modifier.semantics {
+                                        if (isTalkBackEnabled) this.contentDescription =
+                                            formatDate(date, forceNonNumerical = true)
+                                    },
+                                )
                             }
+                            DayEvents(
+                                events = events,
+                                navigateToHolidaysSettings = navigateToHolidaysSettings,
+                                viewEvent = viewEvent,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                        if (mainCalendar.getMonthLength(
+                                date.year,
+                                date.month,
+                            ) == date.dayOfMonth
+                        ) {
+                            val nextMonth = mainCalendar.getMonthStartFromMonthsDistance(
+                                jdn, 1,
+                            )
+                            Text(
+                                if (nextMonth.month == 1) language.my.format(
+                                    nextMonth.monthName,
+                                    numeral.format(nextMonth.year),
+                                ) else nextMonth.monthName,
+                                fontSize = 24.sp,
+                                modifier = Modifier
+                                    .padding(
+                                        start = 24.dp, end = 24.dp, top = 24.dp,
+                                    )
+                                    .clickable(
+                                        interactionSource = null,
+                                        indication = ripple(bounded = false),
+                                    ) {
+                                        // This used to bring year view directly but now
+                                        // only brings the day on the calendar
+                                        commandBringDay(Jdn(nextMonth))
+                                        navigateUp()
+                                    },
+                            )
                         }
                     }
-                    ScrollShadow(listState)
                 }
             }
+            ScrollShadow(listState)
         }
     }
 }
@@ -327,17 +319,15 @@ private const val ITEMS_COUNT = 365 * 2
 private fun indexToJdn(baseJdn: Jdn, index: Int) = baseJdn + index - ITEMS_COUNT / 2
 
 @Composable
-private fun eventsCache(calendarViewModel: CalendarViewModel): @Composable (Jdn) -> List<CalendarEvent<*>> {
-    val refreshToken by calendarViewModel.refreshToken.collectAsState()
+private fun eventsCache(refreshToken: Int): @Composable (Jdn) -> ImmutableList<CalendarEvent<*>> {
     val emptyDays by remember(refreshToken) { mutableStateOf(mutableLongSetOf()) }
     val context = LocalContext.current
     return { jdn ->
-        if (jdn.value in emptyDays) emptyList() else {
+        if (jdn.value in emptyDays) persistentListOf() else {
             val deviceEvents = remember(jdn, refreshToken) { context.readDayDeviceEvents(jdn) }
-            val events = readEvents(jdn, calendarViewModel, deviceEvents)
-            if (events.isEmpty()) emptyDays.add(jdn.value)
+            val events = readEvents(jdn, deviceEvents)
+            if (events.isEmpty()) emptyDays += jdn.value
             events
         }
     }
 }
-

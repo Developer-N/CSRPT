@@ -24,8 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,60 +45,57 @@ import com.byagowi.persiancalendar.entities.PrayTime
 import com.byagowi.persiancalendar.entities.PrayTime.Companion.get
 import com.byagowi.persiancalendar.ui.utils.AppBlendAlpha
 import io.github.persiancalendar.praytimes.PrayTimes
+import ir.namoo.religiousprayers.ui.shared.LoadingUIElement
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun NTimes(
-    isToday: Boolean = true,
     prayTimes: PrayTimes,
     navigateToAthanSetting: (Int) -> Unit,
     navigateToDownload: () -> Unit,
-    viewModel: NTimesViewModel = koinViewModel()
+    modifier: Modifier = Modifier,
+    isToday: Boolean = true,
+    viewModel: NTimesViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
     LaunchedEffect(key1 = prayTimes) {
         viewModel.load(context, prayTimes, isToday)
     }
-    val isTimeAvailable by viewModel.isTimesAvailableForDownload.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
     val times = viewModel.times
+    Column(modifier = modifier) {
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        AnimatedVisibility(visible = isLoading) {
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp), strokeCap = StrokeCap.Round
-            )
+        AnimatedVisibility(visible = viewModel.isLoading) {
+            LoadingUIElement()
         }
-
-        AnimatedVisibility(visible = isTimeAvailable) {
+        AnimatedVisibility(visible = viewModel.isTimesAvailableForDownload) {
             ElevatedButton(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp, horizontal = 10.dp),
-                onClick = { navigateToDownload() },
+                onClick = navigateToDownload,
                 colors = ButtonDefaults.elevatedButtonColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
             ) {
                 Text(
                     text = stringResource(id = R.string.available_exact_times),
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    fontSize = MaterialTheme.typography.bodyLarge.fontSize
+                    fontSize = MaterialTheme.typography.bodyLarge.fontSize,
                 )
             }
         }
         times.forEach { time ->
-            TimeItem(
-                modifier = Modifier,
-                time = time,
-                prayTimes = prayTimes,
-                changeTimeState = { viewModel.changeTimeState(context, time) },
-                navigationToAthanSetting = { navigateToAthanSetting(time.position + 1) }
-            )
+            key(time.position) {
+                TimeItem(
+                    modifier = Modifier,
+                    time = time,
+                    prayTimes = prayTimes,
+                    changeTimeState = { viewModel.changeTimeState(context, time) },
+                    navigationToAthanSetting = { navigateToAthanSetting(time.position + 1) },
+                )
+            }
         }
     }
 }
@@ -106,27 +103,27 @@ fun NTimes(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TimeItem(
-    modifier: Modifier = Modifier,
     time: TimesState,
     prayTimes: PrayTimes?,
     changeTimeState: () -> Unit,
-    navigationToAthanSetting: () -> Unit
+    navigationToAthanSetting: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val cardScale by animateFloatAsState(
         targetValue = if (time.isNext) 1f else 0.94f,
         label = "scale",
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        )
+            stiffness = Spring.StiffnessMedium,
+        ),
     )
     val scale by animateFloatAsState(
         targetValue = if (time.isNext) 1.2f else 1.1f,
         label = "scale",
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        )
+            stiffness = Spring.StiffnessMedium,
+        ),
     )
 
     Surface(
@@ -135,57 +132,57 @@ private fun TimeItem(
             .scale(cardScale),
         border = BorderStroke(
             if (time.isNext) (1.5).dp else 1.dp,
-            MaterialTheme.colorScheme.primary.copy(alpha = if (time.isNext) 0.5f else 0.3f)
+            MaterialTheme.colorScheme.primary.copy(alpha = if (time.isNext) 0.5f else 0.3f),
         ),
         shape = MaterialTheme.shapes.extraLarge,
-        shadowElevation = if (time.isNext) 1.dp else 0.5.dp
+        shadowElevation = if (time.isNext) 1.dp else 0.5.dp,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp, horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 modifier = Modifier
                     .weight(1f)
                     .scale(scale),
                 painter = painterResource(
-                    id = time.icon
+                    id = time.icon,
                 ),
                 contentDescription = stringResource(id = time.time.stringRes),
-                tint = MaterialTheme.colorScheme.primary
+                tint = MaterialTheme.colorScheme.primary,
             )
             Text(
                 modifier = Modifier.weight(3f),
                 text = stringResource(id = time.time.stringRes),
                 fontWeight = if (time.isNext) FontWeight.SemiBold else FontWeight.Normal,
-                fontSize = MaterialTheme.typography.titleMedium.fontSize
+                fontSize = MaterialTheme.typography.titleMedium.fontSize,
             )
             AnimatedContent(
                 modifier = Modifier.weight(2f),
                 targetState = prayTimes?.get(time.time)
                     ?.toFormattedString() ?: "--:--",
-                label = "time"
+                label = "time",
             ) {
                 Text(
                     modifier = Modifier.alpha(AppBlendAlpha),
                     text = it,
                     fontWeight = if (time.isNext) FontWeight.SemiBold else FontWeight.Normal,
-                    fontSize = MaterialTheme.typography.titleMedium.fontSize
+                    fontSize = MaterialTheme.typography.titleMedium.fontSize,
                 )
             }
             AnimatedContent(
                 modifier = Modifier.weight(2f),
                 targetState = time.remainingTime,
-                label = "rem"
+                label = "rem",
             ) {
                 Text(
                     text = it,
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = if (time.isNext) FontWeight.SemiBold else FontWeight.Normal,
-                    fontSize = MaterialTheme.typography.titleMedium.fontSize
+                    fontSize = MaterialTheme.typography.titleMedium.fontSize,
                 )
             }
 
@@ -196,11 +193,11 @@ private fun TimeItem(
                     .clip(MaterialTheme.shapes.large)
                     .combinedClickable(
                         onClick = changeTimeState,
-                        onLongClick = navigationToAthanSetting
+                        onLongClick = navigationToAthanSetting,
                     ),
                 imageVector = if (time.isActive) Icons.AutoMirrored.Default.VolumeUp else Icons.AutoMirrored.Default.VolumeOff,
                 contentDescription = "",
-                tint = MaterialTheme.colorScheme.primary
+                tint = MaterialTheme.colorScheme.primary,
             )
         }
     }
@@ -218,11 +215,11 @@ private fun PreviewTimeItem() {
                     time = PrayTime.FAJR,
                     remainingTime = "",
                     isActive = false,
-                    isNext = false
+                    isNext = false,
                 ),
                 prayTimes = null,
                 changeTimeState = {},
-                navigationToAthanSetting = {}
+                navigationToAthanSetting = {},
             )
             TimeItem(
                 time = TimesState(
@@ -231,11 +228,11 @@ private fun PreviewTimeItem() {
                     time = PrayTime.DHUHR,
                     remainingTime = "",
                     isActive = true,
-                    isNext = true
+                    isNext = true,
                 ),
                 prayTimes = null,
                 changeTimeState = {},
-                navigationToAthanSetting = {}
+                navigationToAthanSetting = {},
             )
         }
     }

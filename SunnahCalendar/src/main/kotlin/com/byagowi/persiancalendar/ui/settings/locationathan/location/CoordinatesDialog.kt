@@ -13,7 +13,6 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +46,7 @@ import kotlin.math.abs
 
 @Composable
 fun CoordinatesDialog(
+    modifier: Modifier = Modifier,
     navigateToMap: (() -> Unit)? = null,
     inputCoordinates: Coordinates? = null,
     notifyChange: (Coordinates) -> Unit = {},
@@ -55,7 +55,7 @@ fun CoordinatesDialog(
     toggleSaveCoordinates: (Boolean) -> Unit = {},
     onDismissRequest: () -> Unit,
 ) {
-    val coordinates = inputCoordinates ?: coordinates.collectAsState().value
+    val coordinates = inputCoordinates ?: coordinates
     val fields = listOf(
         R.string.latitude to PREF_LATITUDE,
         R.string.longitude to PREF_LONGITUDE,
@@ -68,16 +68,24 @@ fun CoordinatesDialog(
     // Whenever text field change this signals geocoder rerun
     // and no need to save as below remember also isn't saved
     var changeCounter by remember { mutableIntStateOf(0) }
-    val numeral by numeral.collectAsState()
     fun parseDouble(value: String): Double? = numeral.parseDouble(value.replace("°", ""))
+    fun isValidPart(value: Double, i: Int): Boolean {
+        return when (i) {
+            0 -> abs(value) <= 90 // Valid latitudes
+            1 -> abs(value) <= 180 // Valid longitudes
+            else -> value in -418.0..8_849.0 // Altitude, from Dead Sea to Mount Everest
+        }
+    }
     AppDialog(
         title = { Text(stringResource(R.string.coordinates)) },
         neutralButton = {
             navigateToMap?.also {
-                TextButton(onClick = {
-                    onDismissRequest()
-                    navigateToMap()
-                }) { Text(stringResource(R.string.map)) }
+                TextButton(
+                    onClick = {
+                        onDismissRequest()
+                        navigateToMap()
+                    },
+                ) { Text(stringResource(R.string.map)) }
             }
             if (isFromMap) SwitchWithLabel(
                 stringResource(R.string.save),
@@ -89,35 +97,32 @@ fun CoordinatesDialog(
         },
         confirmButton = {
             val context = LocalContext.current
-            TextButton(onClick = {
-                onDismissRequest()
-                val parts = state.mapIndexed { i, x ->
-                    // Replace empty elevation with zero
-                    if (i == 2 && x.value.isEmpty()) "0" else x.value
-                }.mapIndexedNotNull { i, coordinate ->
-                    // Make sure coordinates array has both parsable and in range numbers
-                    parseDouble(coordinate)?.takeIf {
-                        when (i) {
-                            0 -> abs(it) <= 90 // Valid latitudes
-                            1 -> abs(it) <= 180 // Valid longitudes
-                            else -> it in -418.0..8_849.0 // Altitude, from Dead Sea to Mount Everest
-                        }
+            TextButton(
+                onClick = {
+                    onDismissRequest()
+                    val parts = state.mapIndexed { i, x ->
+                        // Replace empty elevation with zero
+                        if (i == 2 && x.value.isEmpty()) "0" else x.value
+                    }.mapIndexedNotNull { i, coordinate ->
+                        // Make sure coordinates array has both parsable and in range numbers
+                        parseDouble(coordinate)?.takeIf { isValidPart(it, i) }
                     }
-                }
-                if (parts.size == 3) {
-                    val newCoordinates = Coordinates(parts[0], parts[1], parts[2])
-                    if (saveCoordinates) context.preferences.saveLocation(
-                        coordinates = newCoordinates,
-                        cityName = cityName.orEmpty(),
-                        countryCode = countryCode.orEmpty()
-                    )
-                    notifyChange(newCoordinates)
-                } else context.preferences.edit { fields.map { it.second }.forEach(::remove) }
-            }) { Text(stringResource(R.string.accept)) }
+                    if (parts.size == 3) {
+                        val newCoordinates = Coordinates(parts[0], parts[1], parts[2])
+                        if (saveCoordinates) context.preferences.saveLocation(
+                            coordinates = newCoordinates,
+                            cityName = cityName.orEmpty(),
+                            countryCode = countryCode.orEmpty(),
+                        )
+                        notifyChange(newCoordinates)
+                    } else context.preferences.edit { fields.map { it.second }.forEach(::remove) }
+                },
+            ) { Text(stringResource(R.string.accept)) }
         },
         onDismissRequest = onDismissRequest,
+        modifier = modifier,
     ) {
-        fields.zip(state) { (stringId), fieldState ->
+        fields.zip(state.withIndex()) { (stringId), (i, fieldState) ->
             val uiDirection = LocalLayoutDirection.current
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 TextField(
@@ -126,13 +131,10 @@ fun CoordinatesDialog(
                         .padding(vertical = 2.dp),
                     label = {
                         CompositionLocalProvider(LocalLayoutDirection provides uiDirection) {
-                            Text(
-                                stringResource(stringId),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            Text(stringResource(stringId), modifier = Modifier.fillMaxWidth())
                         }
                     },
-                    isError = parseDouble(fieldState.value) == null,
+                    isError = parseDouble(fieldState.value)?.takeIf { isValidPart(it, i) } == null,
                     value = numeral.format(fieldState.value, isInEdit = true).let {
                         if (stringId == R.string.altitude) it else it.replace("°", "") + "°"
                     },
@@ -151,15 +153,14 @@ fun CoordinatesDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
         )
-        this.AnimatedVisibility(
+        AnimatedVisibility(
             !cityName.isNullOrBlank(),
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(horizontal = 16.dp),
         ) {
             AnimatedContent(
-                cityName.orEmpty(),
-                label = "summary",
+                targetState = cityName.orEmpty(),
                 transitionSpec = appCrossfadeSpec,
             ) { state ->
                 SelectionContainer { Text(state, style = MaterialTheme.typography.titleSmall) }
@@ -170,10 +171,9 @@ fun CoordinatesDialog(
             val latitude = parseDouble(state[0].value) ?: return@LaunchedEffect
             val longitude = parseDouble(state[1].value) ?: return@LaunchedEffect
             if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return@LaunchedEffect
-            geocode(context, Coordinates(latitude, longitude, .0)) {
-                cityName = it?.friendlyName
-                countryCode = it?.countryCode
-            }
+            val address = geocode(context, latitude, longitude)
+            cityName = address?.friendlyName
+            countryCode = address?.countryCode
         }
     }
 }

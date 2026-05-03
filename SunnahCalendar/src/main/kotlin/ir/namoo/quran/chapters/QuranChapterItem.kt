@@ -23,8 +23,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -53,7 +51,6 @@ fun QuranChapterItem(
     onFavClick: () -> Unit,
     cardClick: () -> Unit
 ) {
-    val numeral by numeral.collectAsState()
     val suraName = buildAnnotatedString {
         append(numeral.format(rowID) + ": ")
         if (query.isNotEmpty() && chapter.nameArabic.contains(query)) {

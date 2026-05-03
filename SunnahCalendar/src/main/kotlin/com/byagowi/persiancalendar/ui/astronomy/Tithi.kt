@@ -84,7 +84,7 @@ object Tithi {
      * Linear interpolation for theta in Hindu table.
      */
     private fun hinduSine(theta: Double): Double {
-        val entry = theta / angle(0, 225, 0.0)  // Interpolate in table
+        val entry = theta / angle(0, 225, 0.0) // Interpolate in table
         val fraction = entry % 1
         return fraction * hinduSineTable(ceil(entry).toInt()) +
                 (1 - fraction) * hinduSineTable(floor(entry).toInt())
@@ -108,8 +108,8 @@ object Tithi {
         if (amp < 0) return -hinduArcsin(-amp)
 
         val pos = next(0) { k -> amp <= hinduSineTable(k) }
-        val below = hinduSineTable(pos - 1)  // Lower value in table
-        return angle(0, 225, 0.0) * (pos - 1 +  // Interpolate
+        val below = hinduSineTable(pos - 1) // Lower value in table
+        return angle(0, 225, 0.0) * (pos - 1 + // Interpolate
                 (amp - below) / (hinduSineTable(pos) - below))
     }
 
@@ -124,12 +124,12 @@ object Tithi {
         period: Double,
         size: Double,
         anomalistic: Double,
-        change: Double
+        change: Double,
     ): Double {
-        val lambda = hinduMeanPosition(tee, period)  // Position of epicycle center
-        val offset = hinduSine(hinduMeanPosition(tee, anomalistic))  // Sine of anomaly
+        val lambda = hinduMeanPosition(tee, period) // Position of epicycle center
+        val offset = hinduSine(hinduMeanPosition(tee, anomalistic)) // Sine of anomaly
         val contraction = abs(offset) * change * size
-        val equation = hinduArcsin(offset * (size - contraction))  // Equation of center
+        val equation = hinduArcsin(offset * (size - contraction)) // Equation of center
         return (lambda - equation) % 360.0
     }
 
@@ -148,7 +148,7 @@ object Tithi {
     private fun hinduLunarLongitude(tee: Double): Double {
         return hinduTruePosition(
             tee, hinduSiderealMonth,
-            32.0 / 360.0, hinduAnomalisticMonth, 1.0 / 96.0
+            32.0 / 360.0, hinduAnomalisticMonth, 1.0 / 96.0,
         )
     }
 
@@ -163,7 +163,7 @@ object Tithi {
     private fun hinduSolarLongitude(tee: Double): Double {
         return hinduTruePosition(
             tee, hinduSiderealYear,
-            14.0 / 360.0, hinduAnomalisticYear, 1.0 / 42.0
+            14.0 / 360.0, hinduAnomalisticYear, 1.0 / 42.0,
         )
     }
 
@@ -186,7 +186,7 @@ object Tithi {
         "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी", "पूर्णिमा",
 
         "प्रतिपदा", "द्वितीया", "तृतीया", "चतुर्थी (चौथी)", "पञ्चमी", "षष्ठी", "सप्तमी", "अष्टमी",
-        "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी", "अमावश्या (औंसी)"
+        "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी", "अमावश्या (औंसी)",
     )
 
     fun tithiName(timeMillis: Long): String {

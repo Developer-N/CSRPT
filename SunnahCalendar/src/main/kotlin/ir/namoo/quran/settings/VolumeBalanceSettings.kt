@@ -39,7 +39,6 @@ import ir.namoo.quran.utils.updateTranslateVolumeGlobal
 fun VolumeBalanceSettings() {
     val manualQuranVolume by quranVolume.collectAsState()
     val manualTranslateVolume by translateVolume.collectAsState()
-    val numeral by numeral.collectAsState()
 
     ElevatedCard(
         modifier = Modifier

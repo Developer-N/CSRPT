@@ -1,7 +1,6 @@
 package com.byagowi.persiancalendar.ui.calendar.yearview
 
-import android.content.res.Configuration
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,20 +29,18 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -55,6 +53,7 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.core.util.lruCache
 import com.byagowi.persiancalendar.R
+import com.byagowi.persiancalendar.entities.Calendar
 import com.byagowi.persiancalendar.entities.DeviceCalendarEventsStore
 import com.byagowi.persiancalendar.entities.EventsStore
 import com.byagowi.persiancalendar.entities.Jdn
@@ -65,15 +64,16 @@ import com.byagowi.persiancalendar.global.isShowWeekOfYearEnabled
 import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.mainCalendar
 import com.byagowi.persiancalendar.global.numeral
-import com.byagowi.persiancalendar.ui.calendar.CalendarViewModel
+import com.byagowi.persiancalendar.global.secondaryCalendar
 import com.byagowi.persiancalendar.ui.calendar.calendarpager.DayPainter
 import com.byagowi.persiancalendar.ui.calendar.calendarpager.renderMonthWidget
 import com.byagowi.persiancalendar.ui.calendar.detectHorizontalSwipe
 import com.byagowi.persiancalendar.ui.calendar.detectZoom
 import com.byagowi.persiancalendar.ui.theme.appMonthColors
 import com.byagowi.persiancalendar.ui.theme.resolveFontFile
-import com.byagowi.persiancalendar.ui.utils.AnimatableFloatSaver
 import com.byagowi.persiancalendar.ui.utils.LargeShapeCornerSize
+import com.byagowi.persiancalendar.ui.utils.enabledCalendarsWithDefault
+import com.byagowi.persiancalendar.ui.utils.isLandscape
 import com.byagowi.persiancalendar.utils.monthName
 import com.byagowi.persiancalendar.utils.otherCalendarFormat
 import com.byagowi.persiancalendar.utils.readYearDeviceEvents
@@ -82,25 +82,33 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 @Composable
-fun YearView(viewModel: CalendarViewModel, maxWidth: Dp, maxHeight: Dp, bottomPadding: Dp) {
-    val today by viewModel.today.collectAsState()
-    val calendar = viewModel.yearViewCalendar.collectAsState().value ?: mainCalendar
+fun YearView(
+    selectedDay: Jdn,
+    selectedMonthOffset: Int,
+    closeYearView: () -> Unit,
+    yearViewCalendar: Calendar?,
+    onYearViewCalendarChange: (Calendar) -> Unit,
+    lazyListState: LazyListState,
+    scale: MutableFloatState,
+    maxWidth: Dp,
+    maxHeight: Dp,
+    bottomPadding: Dp,
+    today: Jdn,
+    modifier: Modifier = Modifier,
+    selectMonth: (calendar: Calendar, monthsDistance: Int) -> Unit,
+) {
+    if (yearViewCalendar == null) onYearViewCalendarChange(mainCalendar)
+    val calendar = yearViewCalendar ?: mainCalendar
     val todayDate = today on calendar
-    val selectedMonthOffset by viewModel.selectedMonthOffset.collectAsState()
-    val yearOffsetInMonths = run {
-        val selectedMonth = calendar.getMonthStartFromMonthsDistance(today, selectedMonthOffset)
-        selectedMonth.year - todayDate.year
-    }
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape = isLandscape()
 
-    val scale = rememberSaveable(saver = AnimatableFloatSaver) { Animatable(1f) }
     val horizontalDivisions = if (isLandscape) 4 else 3
-    viewModel.yearViewIsInYearSelection(scale.value < yearSelectionModeMaxScale)
 
-    val width = floor(maxWidth.value / horizontalDivisions * scale.value).coerceAtLeast(1f).dp
-    val height = ((maxHeight - bottomPadding) / if (isLandscape) 3 else 4) * scale.value
-    val shape = MaterialTheme.shapes.large.copy(CornerSize(LargeShapeCornerSize.dp * scale.value))
+    val width = floor(maxWidth.value / horizontalDivisions * scale.floatValue).coerceAtLeast(1f).dp
+    val height = ((maxHeight - bottomPadding) / if (isLandscape) 3 else 4) * scale.floatValue
+    val shape =
+        MaterialTheme.shapes.large.copy(CornerSize(LargeShapeCornerSize.dp * scale.floatValue))
 
     val titleHeight = with(LocalDensity.current) {
         (height / 10).coerceAtLeast(20.dp).toSp() / 1.6f
@@ -116,91 +124,65 @@ fun YearView(viewModel: CalendarViewModel, maxWidth: Dp, maxHeight: Dp, bottomPa
 
     val monthColors = appMonthColors()
     val fontFile = resolveFontFile()
-    val isBoldFont by isBoldFont.collectAsState()
+    val isBoldFont = isBoldFont
     val context = LocalContext.current
-    val dayPainter = remember(monthColors, widthInPx, fontFile, isBoldFont) {
-        lruCache(4, create = { height: Float ->
-            DayPainter(
-                context = context,
-                resources = resources,
-                width = (widthInPx - paddingInPx * 2f) / if (isShowWeekOfYearEnabled.value) 8 else 7,
-                height = height / 7,/* rows count*/
-                isRtl = isRtl,
-                colors = monthColors,
-                fontFile = fontFile,
-                isYearView = true,
-                selectedDayColor = monthColors.indicator.toArgb(),
-                holidayCircleColor = monthColors.holidaysCircle.toArgb(),
-                isBoldFont = isBoldFont,
-            )
-        })
-    }
-
-    val lazyListState = rememberLazyListState(halfPages + yearOffsetInMonths)
-    val yearViewCommand by viewModel.yearViewCommand.collectAsState()
-    LaunchedEffect(key1 = yearViewCommand) {
-        when (yearViewCommand ?: return@LaunchedEffect) {
-            YearViewCommand.ToggleYearSelection -> scale.snapTo(if (scale.value > .5f) 0.01f else 1f)
-
-            YearViewCommand.PreviousMonth -> {
-                lazyListState.animateScrollToItem(
-                    (lazyListState.firstVisibleItemIndex - 1).coerceAtLeast(0)
+    val dayPainter = remember(monthColors, widthInPx, fontFile, isBoldFont, secondaryCalendar) {
+        lruCache(
+            4,
+            create = { height: Float ->
+                DayPainter(
+                    context = context,
+                    secondaryCalendar = secondaryCalendar,
+                    resources = resources,
+                    width = (widthInPx - paddingInPx * 2f) / if (isShowWeekOfYearEnabled) 8 else 7,
+                    height = height / 7, /* rows count*/
+                    isRtl = isRtl,
+                    colors = monthColors,
+                    fontFile = fontFile,
+                    isYearView = true,
+                    holidayCircleColor = monthColors.holidaysFill.toArgb(),
+                    isBoldFont = isBoldFont,
                 )
-            }
-
-            YearViewCommand.NextMonth -> {
-                lazyListState.animateScrollToItem(lazyListState.firstVisibleItemIndex + 1)
-            }
-
-            YearViewCommand.TodayMonth -> {
-                scale.animateTo(1f)
-                if (abs(lazyListState.firstVisibleItemIndex - halfPages) > 2) {
-                    lazyListState.scrollToItem(halfPages)
-                } else lazyListState.animateScrollToItem(halfPages)
-            }
-        }
-        viewModel.clearYearViewCommand()
+            },
+        )
     }
-
-    val current by remember { derivedStateOf { lazyListState.firstVisibleItemIndex - halfPages } }
-    LaunchedEffect(key1 = current) { viewModel.notifyYearViewOffset(current) }
 
     val coroutineScope = rememberCoroutineScope()
 
     val detectZoom = Modifier.detectZoom {
-        coroutineScope.launch {
-            val value = scale.value * it
-            scale.snapTo(
-                value.coerceIn(yearSelectionModeMaxScale, horizontalDivisions.toFloat())
-            )
-        }
+        scale.floatValue = (scale.floatValue * it).coerceIn(
+            yearSelectionModeScale,
+            horizontalDivisions.toFloat(),
+        )
     }
-    val isShowDeviceCalendarEvents by isShowDeviceCalendarEvents.collectAsState()
-    val language by language.collectAsState()
-    val numeral by numeral.collectAsState()
+    val language = language
+    val selectedDayMonth = calendar.getMonthStartFromMonthsDistance(
+        baseJdn = selectedDay,
+        monthsDistance = 0,
+    )
 
     LazyColumn(
         state = lazyListState,
-        modifier = detectZoom.detectHorizontalSwipe {
-            { isLeft ->
-                val calendars = enabledCalendars.takeIf { it.size > 1 } ?: language.defaultCalendars
-                val currentCalendar = viewModel.yearViewCalendar.value
-                val index = calendars.indexOf(currentCalendar) + if (isLeft xor isRtl) 1 else -1
-                val newCalendar = calendars[index.mod(calendars.size)]
-                coroutineScope.launch { viewModel.changeYearViewCalendar(newCalendar) }
-            }
-        }
+        modifier = modifier
+            .then(detectZoom)
+            .detectHorizontalSwipe(calendar) {
+                { isLeft ->
+                    val calendars = enabledCalendarsWithDefault
+                    val index = calendars.indexOf(calendar) + if (isLeft xor isRtl) 1 else -1
+                    onYearViewCalendarChange(calendars[index.mod(calendars.size)])
+                }
+            },
     ) {
         items(halfPages * 2) {
             val yearOffset = it - halfPages
 
             Column(Modifier.fillMaxWidth()) {
-                if (scale.value > yearSelectionModeMaxScale) {
+                if (scale.floatValue != yearSelectionModeScale) {
                     val yearDeviceEvents: DeviceCalendarEventsStore = remember(yearOffset, today) {
                         val yearStartJdn = Jdn(
                             calendar.createDate(
-                                (today on calendar).year + yearOffset, 1, 1
-                            )
+                                (today on calendar).year + yearOffset, 1, 1,
+                            ),
                         )
                         if (isShowDeviceCalendarEvents) {
                             context.readYearDeviceEvents(yearStartJdn)
@@ -214,8 +196,10 @@ fun YearView(viewModel: CalendarViewModel, maxWidth: Dp, maxHeight: Dp, bottomPa
                             repeat(if (isLandscape) 4 else 3) { column ->
                                 val month = 1 + column + row * if (isLandscape) 4 else 3
                                 val offset = yearOffset * 12 + month - todayDate.month
-                                val monthDate =
-                                    calendar.getMonthStartFromMonthsDistance(today, offset)
+                                val monthDate = calendar.getMonthStartFromMonthsDistance(
+                                    baseJdn = today,
+                                    monthsDistance = offset,
+                                )
                                 val title = language.my.format(
                                     monthDate.monthName,
                                     numeral.format(yearOffset + todayDate.year),
@@ -227,18 +211,16 @@ fun YearView(viewModel: CalendarViewModel, maxWidth: Dp, maxHeight: Dp, bottomPa
                                         .clip(shape)
                                         .then(detectZoom)
                                         .clickable(onClickLabel = stringResource(R.string.select_month)) {
-                                            viewModel.closeYearView()
-                                            if (mainCalendar == calendar) {
-                                                viewModel.changeSelectedMonthOffsetCommand(offset)
-                                            } else viewModel.bringDay(Jdn(monthDate))
+                                            closeYearView()
+                                            selectMonth(calendar, offset)
                                         }
                                         .background(LocalContentColor.current.copy(alpha = .1f))
                                         .then(
                                             if (offset != selectedMonthOffset) Modifier else Modifier.border(
                                                 width = 2.dp,
                                                 color = LocalContentColor.current.copy(alpha = .15f),
-                                                shape = shape
-                                            )
+                                                shape = shape,
+                                            ),
                                         ),
                                 ) {
                                     Text(
@@ -248,7 +230,15 @@ fun YearView(viewModel: CalendarViewModel, maxWidth: Dp, maxHeight: Dp, bottomPa
                                         textAlign = TextAlign.Center,
                                         lineHeight = titleLineHeight,
                                     )
-                                    Canvas(Modifier.fillMaxSize()) {
+                                    Canvas(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .then(
+                                                if (monthDate == selectedDayMonth) Modifier.graphicsLayer(
+                                                    compositingStrategy = CompositingStrategy.Offscreen,
+                                                ) else Modifier,
+                                            ),
+                                    ) {
                                         drawIntoCanvas { canvas ->
                                             renderMonthWidget(
                                                 dayPainter = dayPainter[this.size.height],
@@ -258,8 +248,8 @@ fun YearView(viewModel: CalendarViewModel, maxWidth: Dp, maxHeight: Dp, bottomPa
                                                 baseDate = monthDate,
                                                 deviceEvents = yearDeviceEvents,
                                                 isRtl = isRtl,
-                                                isShowWeekOfYearEnabled = isShowWeekOfYearEnabled.value,
-                                                selectedDay = viewModel.selectedDay.value,
+                                                isShowWeekOfYearEnabled = isShowWeekOfYearEnabled,
+                                                selectedDay = selectedDay,
                                                 calendar = calendar,
                                             )
                                         }
@@ -269,8 +259,8 @@ fun YearView(viewModel: CalendarViewModel, maxWidth: Dp, maxHeight: Dp, bottomPa
                         }
                     }
                 }
-                val space = bottomPadding * scale.value.coerceIn(.4f, 1f)
-                val alpha = (.15f * (1 - scale.value)).coerceIn(0f, .15f)
+                val space = bottomPadding * scale.floatValue.coerceIn(.4f, 1f)
+                val alpha = (.15f * (1 - scale.floatValue)).coerceIn(0f, .15f)
                 Spacer(Modifier.height(space))
                 if (yearOffset != halfPages - 1) Box(Modifier.align(Alignment.CenterHorizontally)) {
                     val yearViewYear = yearOffset + todayDate.year + 1
@@ -286,7 +276,7 @@ fun YearView(viewModel: CalendarViewModel, maxWidth: Dp, maxHeight: Dp, bottomPa
                             }.joinToString("\n")
                     @OptIn(ExperimentalMaterial3Api::class) TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                            TooltipAnchorPosition.Above
+                            TooltipAnchorPosition.Above,
                         ),
                         tooltip = { PlainTooltip { Text(tooltip, textAlign = TextAlign.Center) } },
                         state = rememberTooltipState(),
@@ -302,9 +292,9 @@ fun YearView(viewModel: CalendarViewModel, maxWidth: Dp, maxHeight: Dp, bottomPa
                                 .then(detectZoom)
                                 .clickable(onClickLabel = stringResource(R.string.select_year)) {
                                     coroutineScope.launch {
-                                        if (scale.value <= yearSelectionModeMaxScale) scale.snapTo(
-                                            1f
-                                        )
+                                        if (scale.floatValue == yearSelectionModeScale) {
+                                            scale.floatValue = 1f
+                                        }
                                         lazyListState.animateScrollToItem(halfPages + yearOffset + 1)
                                     }
                                 },
@@ -316,5 +306,72 @@ fun YearView(viewModel: CalendarViewModel, maxWidth: Dp, maxHeight: Dp, bottomPa
     }
 }
 
-private const val yearSelectionModeMaxScale = .2f
+@Composable
+fun yearViewLazyListState(
+    today: Jdn,
+    selectedMonthOffset: Int,
+    yearViewCalendar: Calendar?,
+): LazyListState {
+    return rememberLazyListState(
+        remember {
+            val calendar = yearViewCalendar ?: mainCalendar
+            val yearOffsetInMonths = calendar.getMonthStartFromMonthsDistance(
+                baseJdn = today,
+                monthsDistance = selectedMonthOffset,
+            ).year - (today on calendar).year
+            halfPages + yearOffsetInMonths
+        },
+    )
+}
+
+sealed interface YearViewCommand {
+    object NextMonth : YearViewCommand
+    object PreviousMonth : YearViewCommand
+    object TodayMonth : YearViewCommand
+    object ToggleYearSelection : YearViewCommand
+
+    suspend fun execute(
+        yearViewLazyListState: LazyListState?,
+        yearViewScale: MutableFloatState?,
+    ) {
+        val lazyListState = yearViewLazyListState ?: return
+        val scale = yearViewScale ?: return
+        when (this) {
+            ToggleYearSelection -> scale.floatValue = if (scale.floatValue > .5f) 0.01f else 1f
+
+            PreviousMonth -> {
+                lazyListState.animateScrollToItem(
+                    (lazyListState.firstVisibleItemIndex - 1).coerceAtLeast(0),
+                )
+            }
+
+            NextMonth -> {
+                lazyListState.animateScrollToItem(lazyListState.firstVisibleItemIndex + 1)
+            }
+
+            TodayMonth -> {
+                animate(scale.floatValue, targetValue = 1f) { value, _ ->
+                    scale.floatValue = value
+                }
+                if (abs(lazyListState.firstVisibleItemIndex - halfPages) > 2) {
+                    lazyListState.scrollToItem(halfPages)
+                } else lazyListState.animateScrollToItem(halfPages)
+            }
+        }
+    }
+}
+
+@Composable
+fun yearViewOffset(lazyListState: LazyListState?): Int {
+    lazyListState ?: return 0
+    return remember {
+        derivedStateOf { lazyListState.firstVisibleItemIndex - halfPages }
+    }.value
+}
+
+fun yearViewIsInYearSelection(
+    yearViewScale: MutableFloatState?,
+): Boolean = yearViewScale?.floatValue == yearSelectionModeScale
+
+private const val yearSelectionModeScale = .2f
 private const val halfPages = 200

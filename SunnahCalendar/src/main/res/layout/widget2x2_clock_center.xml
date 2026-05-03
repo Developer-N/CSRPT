@@ -4,13 +4,13 @@
     android:id="@+id/widget_layout2x2"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:theme="@style/WidgetTheme"
     tools:context=".Widget2x2">
 
     <ImageView
         android:id="@+id/widget_layout2x2_background"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:foreground="@drawable/widget_root_click_ripple_effect"
         android:importantForAccessibility="no"
         android:scaleType="fitXY" />
 
@@ -46,7 +46,7 @@
             android:gravity="center" />
 
         <TextView
-            android:id="@+id/owghat_2x2"
+            android:id="@+id/times_2x2"
             style="@style/WidgetTextStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

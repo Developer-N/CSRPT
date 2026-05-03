@@ -30,30 +30,33 @@ import com.byagowi.persiancalendar.R
 
 @Composable
 fun NothingFoundUIElement(
-    message: String = stringResource(id = R.string.nothing_found)
+    modifier: Modifier = Modifier,
+    message: String = stringResource(id = R.string.nothing_found),
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "infinity_transition")
     val rotate by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 90f, animationSpec = infiniteRepeatable(
-            animation = tween(500), repeatMode = RepeatMode.Reverse
-        ), label = "rotate_animation"
+        initialValue = 0f, targetValue = 90f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(500), repeatMode = RepeatMode.Reverse,
+        ),
+        label = "rotate_animation",
     )
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(8.dp)
             .clip(MaterialTheme.shapes.extraLarge)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(8.dp),
         horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             modifier = Modifier.padding(horizontal = 8.dp),
             text = message,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
         )
         Icon(
             Icons.Filled.Search,
@@ -61,7 +64,7 @@ fun NothingFoundUIElement(
                 .rotate(rotate)
                 .size(32.dp),
             contentDescription = message,
-            tint = MaterialTheme.colorScheme.primary
+            tint = MaterialTheme.colorScheme.primary,
         )
     }
 }

@@ -1,17 +1,7 @@
 package com.byagowi.persiancalendar.ui.calendar
 
-import android.content.ContentUris
-import android.content.Context
-import android.content.Intent
-import android.provider.CalendarContract
-import androidx.activity.compose.ManagedActivityResultLauncher
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -19,9 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,10 +37,8 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -62,7 +48,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
@@ -74,14 +59,11 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
-import com.byagowi.persiancalendar.PREF_HOLIDAY_TYPES
 import com.byagowi.persiancalendar.PREF_SHOW_DEVICE_CALENDAR_EVENTS
 import com.byagowi.persiancalendar.R
-import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_EVENTS
 import com.byagowi.persiancalendar.entities.Calendar
 import com.byagowi.persiancalendar.entities.CalendarEvent
 import com.byagowi.persiancalendar.entities.DeviceCalendarEventsStore
@@ -99,144 +81,32 @@ import com.byagowi.persiancalendar.global.isTalkBackEnabled
 import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.mainCalendar
 import com.byagowi.persiancalendar.global.numeral
-import com.byagowi.persiancalendar.global.spacedColon
 import com.byagowi.persiancalendar.global.spacedComma
 import com.byagowi.persiancalendar.ui.astronomy.ChineseZodiac
 import com.byagowi.persiancalendar.ui.astronomy.YearHoroscopeDialog
-import com.byagowi.persiancalendar.ui.common.AskForCalendarPermissionDialog
-import com.byagowi.persiancalendar.ui.common.equinoxTitle
 import com.byagowi.persiancalendar.ui.icons.AstrologyIcon
 import com.byagowi.persiancalendar.ui.theme.animateColor
 import com.byagowi.persiancalendar.ui.theme.appCrossfadeSpec
 import com.byagowi.persiancalendar.ui.theme.noTransitionSpec
-import com.byagowi.persiancalendar.ui.utils.appBoundsTransform
 import com.byagowi.persiancalendar.ui.utils.isLight
 import com.byagowi.persiancalendar.utils.calendar
-import com.byagowi.persiancalendar.utils.getShiftWorkTitle
-import com.byagowi.persiancalendar.utils.getShiftWorksInDaysDistance
+import com.byagowi.persiancalendar.utils.formatDateAndTime
 import com.byagowi.persiancalendar.utils.jalaliDayOfYear
 import com.byagowi.persiancalendar.utils.logException
 import com.byagowi.persiancalendar.utils.monthName
-import com.byagowi.persiancalendar.utils.preferences
-import com.byagowi.persiancalendar.utils.readDayDeviceEvents
-import com.byagowi.persiancalendar.utils.showUnsupportedActionToast
+import com.byagowi.persiancalendar.utils.toGregorianCalendar
+import io.github.cosinekitty.astronomy.seasons
 import io.github.persiancalendar.calendar.PersianDate
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.util.Date
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
-
-
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Composable
-fun SharedTransitionScope.EventsTab(
-    navigateToHolidaysSettings: (String?) -> Unit,
-    viewModel: CalendarViewModel,
-    animatedContentScope: AnimatedContentScope,
-    fabPlaceholderHeight: Dp,
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp, bottom = fabPlaceholderHeight.coerceAtLeast(0.dp)),
-    ) {
-        val jdn by viewModel.selectedDay.collectAsState()
-
-        val refreshToken by viewModel.refreshToken.collectAsState()
-        val shiftWorkTitle = remember(jdn, refreshToken) { getShiftWorkTitle(jdn) }
-        this.AnimatedVisibility(visible = shiftWorkTitle != null) {
-            AnimatedContent(
-                targetState = shiftWorkTitle.orEmpty(),
-                label = "shift work title",
-                transitionSpec = appCrossfadeSpec,
-            ) { state ->
-                SelectionContainer {
-                    Text(
-                        state,
-                        style = MaterialTheme.typography.titleLarge,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp),
-                    )
-                }
-            }
-        }
-        val shiftWorkInDaysDistance = getShiftWorksInDaysDistance(jdn)
-        this.AnimatedVisibility(visible = shiftWorkInDaysDistance != null) {
-            AnimatedContent(
-                targetState = shiftWorkInDaysDistance.orEmpty(),
-                label = "shift work days diff",
-                transitionSpec = appCrossfadeSpec,
-            ) { state ->
-                SelectionContainer {
-                    Text(
-                        state,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
-
-        Column(Modifier.padding(horizontal = 24.dp)) {
-            val context = LocalContext.current
-            val deviceEvents = remember(jdn, refreshToken) { context.readDayDeviceEvents(jdn) }
-            val events = readEvents(jdn, viewModel, deviceEvents)
-            Spacer(Modifier.height(16.dp))
-            this.AnimatedVisibility(events.isEmpty()) {
-                Text(
-                    stringResource(R.string.no_event),
-                    Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Column(
-                Modifier.sharedBounds(
-                    rememberSharedContentState(SHARED_CONTENT_KEY_EVENTS),
-                    animatedVisibilityScope = animatedContentScope,
-                    boundsTransform = appBoundsTransform,
-                )
-            ) {
-                DayEvents(events, navigateToHolidaysSettings) {
-                    viewModel.refreshCalendar()
-                }
-            }
-        }
-
-        val language by language.collectAsState()
-        val context = LocalContext.current
-        if (PREF_HOLIDAY_TYPES !in context.preferences && language.isIranExclusive) {
-            Spacer(Modifier.height(16.dp))
-            EncourageActionLayout(
-                header = stringResource(R.string.warn_if_events_not_set),
-                discardAction = {
-                    context.preferences.edit {
-                        putStringSet(PREF_HOLIDAY_TYPES, EventsRepository.iranDefault)
-                    }
-                },
-                acceptAction = { navigateToHolidaysSettings(null) },
-            )
-        } else if (PREF_SHOW_DEVICE_CALENDAR_EVENTS !in context.preferences) {
-            var showDialog by remember { mutableStateOf(false) }
-            if (showDialog) AskForCalendarPermissionDialog { showDialog = false }
-
-            Spacer(Modifier.height(16.dp))
-            EncourageActionLayout(
-                header = stringResource(R.string.ask_calendar_permission),
-                discardAction = {
-                    context.preferences.edit { putBoolean(PREF_SHOW_DEVICE_CALENDAR_EVENTS, false) }
-                },
-                acceptButton = stringResource(R.string.yes),
-                acceptAction = { showDialog = true },
-            )
-        }
-    }
-}
 
 @Composable
 fun eventColor(event: CalendarEvent<*>): Color {
@@ -251,17 +121,8 @@ fun eventColor(event: CalendarEvent<*>): Color {
     }
 }
 
-fun ManagedActivityResultLauncher<Long, Void?>.viewEvent(
-    event: CalendarEvent.DeviceCalendarEvent, context: Context
-) {
-    runCatching { this@viewEvent.launch(event.id) }.onFailure {
-        showUnsupportedActionToast(context)
-    }.onFailure(logException)
-}
-
 fun eventTextColor(color: Int): Int = eventTextColor(Color(color)).toArgb()
 fun eventTextColor(color: Color): Color = if (color.isLight) Color.Black else Color.White
-
 
 private val String.directionality
     get() = this.firstNotNullOfOrNull {
@@ -279,45 +140,45 @@ private val String.directionality
         }
     }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DayEvents(
-    events: List<CalendarEvent<*>>,
-    navigateToHolidaysSettings: ((String?) -> Unit)? = null,
-    refreshCalendar: () -> Unit,
+    events: ImmutableList<CalendarEvent<*>>,
+    navigateToHolidaysSettings: ((String?) -> Unit),
+    viewEvent: (CalendarEvent.DeviceCalendarEvent) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val language by language.collectAsState()
-    val numeral by numeral.collectAsState()
-    val launcher = rememberLauncherForActivityResult(ViewEventContract()) { refreshCalendar() }
+    val language = language
     val coroutineScope = rememberCoroutineScope()
-    events.forEach { event ->
-        val backgroundColor by animateColor(eventColor(event))
-        AnimatedContent(
-            targetState = event.title.let { title ->
-                (event as? CalendarEvent.DeviceCalendarEvent)?.time?.let { "$title\n$it" } ?: title
-            },
-            label = "event title",
-            transitionSpec = {
-                when (event) {
-                    is CalendarEvent.EquinoxCalendarEvent -> noTransitionSpec
-                    else -> appCrossfadeSpec
-                }()
-            },
-        ) { title ->
-            val titleDirection = title.directionality ?: LocalLayoutDirection.current
-            val originalLayoutDirection = LocalLayoutDirection.current
-            CompositionLocalProvider(LocalLayoutDirection provides titleDirection) {
-                DayEventContent(
-                    navigateToHolidaysSettings = navigateToHolidaysSettings,
-                    backgroundColor = backgroundColor,
-                    event = event,
-                    title = title,
-                    launcher = launcher,
-                    language = language,
-                    numeral = numeral,
-                    coroutineScope = coroutineScope,
-                    originalLayoutDirection = originalLayoutDirection,
-                )
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        events.forEach { event ->
+            val backgroundColor by animateColor(eventColor(event))
+            AnimatedContent(
+                targetState = event.title.let { title ->
+                    (event as? CalendarEvent.DeviceCalendarEvent)?.time?.let { "$title\n$it" }
+                        ?: title
+                },
+                transitionSpec = {
+                    when (event) {
+                        is CalendarEvent.EquinoxCalendarEvent -> noTransitionSpec
+                        else -> appCrossfadeSpec
+                    }()
+                },
+            ) { title ->
+                val titleDirection = title.directionality ?: LocalLayoutDirection.current
+                val originalLayoutDirection = LocalLayoutDirection.current
+                CompositionLocalProvider(LocalLayoutDirection provides titleDirection) {
+                    DayEventContent(
+                        navigateToHolidaysSettings = navigateToHolidaysSettings,
+                        backgroundColor = backgroundColor,
+                        event = event,
+                        title = title,
+                        viewEvent = viewEvent,
+                        language = language,
+                        numeral = numeral,
+                        coroutineScope = coroutineScope,
+                        originalLayoutDirection = originalLayoutDirection,
+                    )
+                }
             }
         }
     }
@@ -330,13 +191,13 @@ private fun DayEventContent(
     event: CalendarEvent<*>,
     title: String,
     language: Language,
-    launcher: ManagedActivityResultLauncher<Long, Void?>,
+    viewEvent: (CalendarEvent.DeviceCalendarEvent) -> Unit,
     coroutineScope: CoroutineScope,
-    navigateToHolidaysSettings: ((item: String?) -> Unit)?,
+    navigateToHolidaysSettings: ((item: String?) -> Unit),
     numeral: Numeral,
     originalLayoutDirection: LayoutDirection,
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val tooltipState = rememberTooltipState(isPersistent = true)
     val hasTooltip = when {
         language.isPersianOrDari && event is CalendarEvent.DeviceCalendarEvent -> true
@@ -349,33 +210,32 @@ private fun DayEventContent(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clip(MaterialTheme.shapes.medium)
+            .clip(MaterialTheme.shapes.small)
             .background(backgroundColor)
             .clickable(onClickLabel = stringResource(R.string.view_source)) {
                 if (event is CalendarEvent.DeviceCalendarEvent) {
-                    launcher.viewEvent(event, context)
-                } else if (hasTooltip) {
-                    coroutineScope.launch {
-                        if (tooltipState.isVisible) tooltipState.dismiss() else tooltipState.show()
-                    }
+                    viewEvent(event)
+                } else if (hasTooltip) coroutineScope.launch {
+                    if (tooltipState.isVisible) tooltipState.dismiss() else tooltipState.show()
                 }
             }
             .focusable(true)
             .semantics {
-                this.contentDescription = if (event.isHoliday) context.getString(
-                    R.string.holiday_reason, event.title
+                this.contentDescription = if (event.isHoliday) resources.getString(
+                    R.string.holiday_reason, event.title,
                 ) else event.oneLinerTitleWithTime
             }
-            .padding(8.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val contentColor by animateColor(eventTextColor(backgroundColor))
         Column(modifier = Modifier.weight(1f, fill = false)) {
             SelectionContainer(Modifier.semantics { this.hideFromAccessibility() }) {
                 Text(
                     text = title,
+                    maxLines = if (event.source == EventSource.Iran) 1 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
                     color = contentColor,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         textDirection = TextDirection.Content,
@@ -387,12 +247,12 @@ private fun DayEventContent(
                 EquinoxCountDown(contentColor, event, backgroundColor)
             }
         }
-        this.AnimatedVisibility(
+        AnimatedVisibility(
             when (event) {
                 is CalendarEvent.DeviceCalendarEvent -> !language.isPersianOrDari
                 is CalendarEvent.EquinoxCalendarEvent -> true
                 else -> false
-            }
+            },
         ) {
             Icon(
                 if (event is CalendarEvent.EquinoxCalendarEvent) Icons.Default.Yard
@@ -402,10 +262,10 @@ private fun DayEventContent(
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
-        this.AnimatedVisibility(hasTooltip) {
+        AnimatedVisibility(hasTooltip) {
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                    TooltipAnchorPosition.Above
+                    TooltipAnchorPosition.Above,
                 ),
                 tooltip = {
                     val text = when {
@@ -413,7 +273,7 @@ private fun DayEventContent(
                         event.source == EventSource.Afghanistan -> stringResource(R.string.afghanistan_events)
                         event.source == EventSource.International -> stringResource(R.string.international)
                         event.source == EventSource.AncientIran -> "این رویداد با تقویم جلالی تنظیم شده که طول ماه‌هایش با تقویم شمسی کنونی متفاوت است"
-                        event.source == EventSource.Iran -> """تقویم رسمی کشور
+                        event.source == EventSource.Iran -> event.title + """ از تقویم رسمی
 تنظیم شورای مرکز تقویم مؤسسهٔ ژئوفیزیک دانشگاه تهران"""
 
                         else -> ""
@@ -428,7 +288,7 @@ private fun DayEventContent(
                         tonalElevation = 12.dp,
                         action = if (event.source == EventSource.Iran || event is CalendarEvent.DeviceCalendarEvent) ({
                             CompositionLocalProvider(
-                                LocalLayoutDirection provides originalLayoutDirection
+                                LocalLayoutDirection provides originalLayoutDirection,
                             ) {
                                 Box(
                                     Modifier
@@ -437,16 +297,20 @@ private fun DayEventContent(
                                         .fillMaxWidth(),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    // It won't use the theme level defined uri handler but it's ok
+                                    // It won't use the theme level defined uri handler but, it's ok
                                     // since it's a PDF
                                     val uriHandler = LocalUriHandler.current
-                                    FilledTonalButton(onClick = {
-                                        if (event.source == EventSource.Iran) {
-                                            uriHandler.openUri(event.source.link)
-                                        } else if (event is CalendarEvent.DeviceCalendarEvent) {
-                                            launcher.viewEvent(event, context)
-                                        }
-                                    }) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            if (event.source == EventSource.Iran) {
+                                                runCatching {
+                                                    uriHandler.openUri(event.source.link)
+                                                }.onFailure(logException)
+                                            } else if (event is CalendarEvent.DeviceCalendarEvent) {
+                                                viewEvent(event)
+                                            }
+                                        },
+                                    ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(stringResource(R.string.view_source))
                                             Icon(
@@ -466,7 +330,7 @@ private fun DayEventContent(
                             CompositionLocalProvider(
                                 LocalLayoutDirection provides if (event.source == EventSource.AncientIran) {
                                     LocalLayoutDirection.current
-                                } else originalLayoutDirection
+                                } else originalLayoutDirection,
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
@@ -480,7 +344,7 @@ private fun DayEventContent(
                                                     language.dm.format(
                                                         numeral.format(event.date.dayOfMonth),
                                                         event.date.monthName,
-                                                    ) + spacedComma
+                                                    ) + spacedComma,
                                                 )
                                                 append(stringResource(event.date.calendar.shortTitle))
                                             }
@@ -490,9 +354,9 @@ private fun DayEventContent(
                                             .padding(start = 4.dp)
                                             .weight(1f),
                                     )
-                                    if (navigateToHolidaysSettings != null) OutlineSettingsButton(
+                                    OutlineSettingsButton(
                                         modifier = Modifier.padding(
-                                            top = 8.dp, start = 4.dp, bottom = 8.dp
+                                            top = 8.dp, start = 4.dp, bottom = 8.dp,
                                         ),
                                     ) {
                                         coroutineScope.launch {
@@ -501,7 +365,7 @@ private fun DayEventContent(
                                                 EventsRepository.keyFromDetails(
                                                     event.source,
                                                     event.isHoliday,
-                                                ) ?: PREF_SHOW_DEVICE_CALENDAR_EVENTS
+                                                ) ?: PREF_SHOW_DEVICE_CALENDAR_EVENTS,
                                             )
                                         }
                                     }
@@ -548,7 +412,7 @@ private fun DayEventContent(
                     else -> false
                 }
                 val clickModifier = if (isClickable) Modifier.clickable(
-                    onClickLabel = stringResource(R.string.view_source)
+                    onClickLabel = stringResource(R.string.view_source),
                 ) {
                     coroutineScope.launch {
                         if (tooltipState.isVisible) tooltipState.dismiss() else tooltipState.show()
@@ -557,7 +421,7 @@ private fun DayEventContent(
                 Row(
                     Modifier
                         .padding(start = 8.dp)
-                        .clip(MaterialTheme.shapes.medium)
+                        .clip(MaterialTheme.shapes.small)
                         .then(clickModifier),
                 ) {
                     parts.forEachIndexed { i, part ->
@@ -598,29 +462,27 @@ private val countDownTimeParts = listOf(
     R.plurals.minutes to 1.minutes,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EquinoxCountDown(
     contentColor: Color,
     event: CalendarEvent.EquinoxCalendarEvent,
     backgroundColor: Color,
 ) {
-    val isAstronomicalExtraFeaturesEnabled by isAstronomicalExtraFeaturesEnabled.collectAsState()
     val year = event.date.year + 1
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CompositionLocalProvider(
-            LocalLayoutDirection provides LayoutDirection.Ltr
+            LocalLayoutDirection provides LayoutDirection.Ltr,
         ) { EquinoxCountDownContent(contentColor, event, backgroundColor) }
         var showHoroscopeDialog by rememberSaveable { mutableStateOf(false) }
         if (showHoroscopeDialog) YearHoroscopeDialog(year) {
             showHoroscopeDialog = false
         }
-        if (isAstronomicalExtraFeaturesEnabled) TooltipBox(
+        if (isAstronomicalExtraFeaturesEnabled) @OptIn(ExperimentalMaterial3Api::class) TooltipBox(
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                TooltipAnchorPosition.Above
+                TooltipAnchorPosition.Above,
             ),
             tooltip = { PlainTooltip { Text(stringResource(R.string.horoscope)) } },
-            state = rememberTooltipState()
+            state = rememberTooltipState(),
         ) {
             Surface(
                 shape = CircleShape,
@@ -645,7 +507,6 @@ private fun EquinoxCountDownContent(
     var remainedTime = event.remainingMillis.milliseconds
     if (remainedTime !in Duration.ZERO..356.days) return
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val isGradient by isGradient.collectAsState()
         val foldedCardBrush = if (isGradient) Brush.verticalGradient(
             .25f to contentColor,
             .499f to contentColor.copy(alpha = if (contentColor.isLight) .75f else .5f),
@@ -656,8 +517,6 @@ private fun EquinoxCountDownContent(
             .509f to Color.Transparent,
             .51f to contentColor,
         )
-        val isTalkBackEnabled by isTalkBackEnabled.collectAsState()
-        val numeral by numeral.collectAsState()
         countDownTimeParts.map { (pluralId, interval) ->
             val x = (remainedTime / interval).toInt()
             remainedTime -= interval * x
@@ -665,7 +524,7 @@ private fun EquinoxCountDownContent(
         }.dropWhile { it.first == 0 }.forEach { (_, x) ->
             val parts = x.split(" ")
             if (parts.size == 2 && parts[0].length <= 3 && !isTalkBackEnabled) Column(
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     val digits = parts[0].padStart(2, numeral.format(0)[0])
@@ -685,7 +544,7 @@ private fun EquinoxCountDownContent(
                     }
                 }
                 Text(
-                    parts[1], color = contentColor, style = MaterialTheme.typography.bodyMedium
+                    parts[1], color = contentColor, style = MaterialTheme.typography.bodyMedium,
                 )
             } else Text(x, color = contentColor, style = MaterialTheme.typography.bodyMedium)
         }
@@ -695,35 +554,47 @@ private fun EquinoxCountDownContent(
 @Composable
 fun readEvents(
     jdn: Jdn,
-    viewModel: CalendarViewModel,
     deviceEvents: DeviceCalendarEventsStore,
-): List<CalendarEvent<*>> {
-    val resources = LocalResources.current
-    val eventsRepository by eventsRepository.collectAsState()
-    val language by language.collectAsState()
-    val events = sortEvents(eventsRepository.getEvents(jdn, deviceEvents), language)
+): ImmutableList<CalendarEvent<*>> =
+    sortEvents(eventsRepository.getEvents(jdn, deviceEvents), language).toImmutableList()
 
-    val isAstronomicalExtraFeaturesEnabled by isAstronomicalExtraFeaturesEnabled.collectAsState()
-    if (mainCalendar == Calendar.SHAMSI || isAstronomicalExtraFeaturesEnabled) {
+@Composable
+fun readEventsWithEquinox(
+    jdn: Jdn,
+    now: Long,
+    deviceEvents: DeviceCalendarEventsStore,
+): ImmutableList<CalendarEvent<*>> {
+    val events = sortEvents(eventsRepository.getEvents(jdn, deviceEvents), language)
+    return (if (mainCalendar == Calendar.SHAMSI || isAstronomicalExtraFeaturesEnabled) {
+        val resources = LocalResources.current
         val date = jdn.toPersianDate()
-        if (jdn + 1 == Jdn(PersianDate(date.year + 1, 1, 1))) {
-            val now by viewModel.now.collectAsState()
-            val (rawTitle, equinoxTime) = equinoxTitle(date, jdn, resources)
-            val title = rawTitle.split(spacedColon).mapIndexed { i, x ->
-                if (i == 0 && isAstronomicalExtraFeaturesEnabled) {
+        val nextPersianYearDate = PersianDate(date.year + 1, 1, 1)
+        val nextYearJdn = Jdn(nextPersianYearDate)
+        if ((jdn - nextYearJdn) in -1..<0) {
+            val gregorianYear = (nextYearJdn - 1).toCivilDate().year
+            val equinoxTime = seasons(gregorianYear).marchEquinox.toMillisecondsSince1970()
+            val title = resources.getString(
+                R.string.spring_equinox,
+                numeral.format(
+                    when (mainCalendar) {
+                        Calendar.SHAMSI -> date.year + if (date.month == 12) 1 else 0
+                        else -> gregorianYear
+                    },
+                ),
+            ).let {
+                if (isAstronomicalExtraFeaturesEnabled) {
                     val yearString = stringResource(R.string.year)
-                    val zodiac = ChineseZodiac.fromPersianCalendar(date)
+                    val zodiac = ChineseZodiac.fromPersianCalendar(nextPersianYearDate)
                     val title = zodiac.format(resources, withEmoji = false, isPersian = true)
                     val symbol = zodiac.resolveEmoji(true)
-                    language.inParentheses.format(x, "$yearString $title $symbol")
-                } else x
-            }.joinToString("\n")
+                    language.inParentheses.format(it, "$yearString $title $symbol")
+                } else it
+            } + "\n" + Date(equinoxTime).toGregorianCalendar().formatDateAndTime(withWeekDay = true)
             val remainedTime = equinoxTime - now
             val event = CalendarEvent.EquinoxCalendarEvent(title, false, date, null, remainedTime)
-            return listOf(event) + events
-        }
-    }
-    return events
+            listOf(event) + events
+        } else events
+    } else events).toImmutableList()
 }
 
 fun sortEvents(events: List<CalendarEvent<*>>, language: Language): List<CalendarEvent<*>> {
@@ -736,14 +607,5 @@ fun sortEvents(events: List<CalendarEvent<*>>, language: Language): List<Calenda
             it !is CalendarEvent.DeviceCalendarEvent -> if (priority) 2L else 3L
             else -> it.start.timeInMillis
         }
-    }
-}
-
-class ViewEventContract : ActivityResultContract<Long, Void?>() {
-    override fun parseResult(resultCode: Int, intent: Intent?) = null
-    override fun createIntent(context: Context, input: Long): Intent {
-        return Intent(Intent.ACTION_VIEW).setData(
-            ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, input)
-        )
     }
 }

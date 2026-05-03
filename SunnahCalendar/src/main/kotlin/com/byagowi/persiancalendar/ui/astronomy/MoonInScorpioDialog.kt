@@ -26,7 +26,7 @@ import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +60,7 @@ import com.byagowi.persiancalendar.ui.common.TodayActionButton
 import com.byagowi.persiancalendar.ui.utils.performHapticFeedbackVirtualKey
 import com.byagowi.persiancalendar.utils.formatDate
 import com.byagowi.persiancalendar.utils.lunarLongitude
-import com.byagowi.persiancalendar.utils.searchMoonAgeTime
+import com.byagowi.persiancalendar.utils.searchLunarLongitude
 import com.byagowi.persiancalendar.utils.toCivilDate
 import kotlinx.coroutines.launch
 import java.util.GregorianCalendar
@@ -80,11 +80,13 @@ private const val yearPages = 5000
 private enum class HeaderAction { DialogIcon, Reset, Confirm }
 
 @Composable
-fun MoonInScorpioDialog(now: GregorianCalendar, onDismissRequest: () -> Unit) {
+fun MoonInScorpioDialog(
+    now: GregorianCalendar,
+    modifier: Modifier = Modifier,
+    onDismissRequest: () -> Unit,
+) {
     val today = Jdn(now.toCivilDate())
     val currentYear = (today on mainCalendar).year
-    val numeral by numeral.collectAsState()
-    val language by language.collectAsState()
     val types = listOf(
         run {
             if (language.isPersianOrDari) "صورت فلکی" else stringResource(R.string.astronomy)
@@ -95,18 +97,21 @@ fun MoonInScorpioDialog(now: GregorianCalendar, onDismissRequest: () -> Unit) {
     )
     val yearPagerState = rememberPagerState(initialPage = yearPages / 2, pageCount = { yearPages })
     val pendingConfirms = remember { mutableStateListOf<() -> Unit>() }
-    if (yearPagerState.currentPageOffsetFraction != 0f) pendingConfirms.forEach { it() }
+    if (remember { derivedStateOf { yearPagerState.currentPageOffsetFraction != 0f } }.value) {
+        pendingConfirms.forEach { it() }
+    }
     val coroutineScope = rememberCoroutineScope()
     AppDialog(
+        modifier = modifier,
         onDismissRequest = onDismissRequest,
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Crossfade(
-                    when {
+                    targetState = when {
                         pendingConfirms.isNotEmpty() -> HeaderAction.Confirm
                         yearPagerState.currentPage != yearPages / 2 -> HeaderAction.Reset
                         else -> HeaderAction.DialogIcon
-                    }
+                    },
                 ) { action ->
                     when (action) {
                         HeaderAction.Confirm -> AppIconButton(
@@ -122,7 +127,7 @@ fun MoonInScorpioDialog(now: GregorianCalendar, onDismissRequest: () -> Unit) {
                         HeaderAction.DialogIcon -> Text(
                             Zodiac.SCORPIO.symbol,
                             fontFamily = FontFamily(
-                                Font(R.font.notosanssymbolsregularzodiacsubset)
+                                Font(R.font.notosanssymbolsregularzodiacsubset),
                             ),
                             fontSize = 20.sp,
                         )
@@ -131,7 +136,7 @@ fun MoonInScorpioDialog(now: GregorianCalendar, onDismissRequest: () -> Unit) {
                 HorizontalPager(yearPagerState) { page ->
                     val year = page - yearPages / 2 + currentYear
                     var showTextEdit by remember { mutableStateOf(false) }
-                    Crossfade(showTextEdit) { state ->
+                    Crossfade(targetState = showTextEdit) { state ->
                         Box(contentAlignment = Alignment.Center) {
                             if (state) NumberEdit(
                                 dismissNumberEdit = { showTextEdit = false },
@@ -151,7 +156,7 @@ fun MoonInScorpioDialog(now: GregorianCalendar, onDismissRequest: () -> Unit) {
                             }
                             Text(
                                 stringResource(R.string.moon_in_scorpio) + spacedComma + numeral.format(
-                                    year
+                                    year,
                                 ),
                                 maxLines = 1,
                                 modifier = Modifier
@@ -230,7 +235,7 @@ fun MoonInScorpioDialog(now: GregorianCalendar, onDismissRequest: () -> Unit) {
                                 start = Offset(size.width / 2, 0f),
                                 end = Offset(size.width / 2, size.height),
                             )
-                        }
+                        },
                     ) {
                         entries.forEach { entry ->
                             HorizontalDivider()
@@ -243,7 +248,7 @@ fun MoonInScorpioDialog(now: GregorianCalendar, onDismissRequest: () -> Unit) {
                                         if (entry.upcoming) Modifier.background(
                                             MaterialTheme.colorScheme.surfaceContainerLowest,
                                             MaterialTheme.shapes.medium,
-                                        ) else Modifier
+                                        ) else Modifier,
                                     )
                                     .padding(vertical = 2.dp, horizontal = 4.dp),
                             ) {
@@ -276,11 +281,11 @@ fun generateMoonInScorpioEntries(
         var day = start
         while (lunarLongitude(day, hourOfDay = 0) in range) day -= 1
         while (day <= end) {
-            searchMoonAgeTime(day, rangeStart)?.let parent@{ startClock ->
+            searchLunarLongitude(day, rangeStart)?.let parent@{ startClock ->
 //                while (lunarLongitude(day, hourOfDay = 0) in range) day += 1
                 val startDay = day
                 while (true) {
-                    searchMoonAgeTime(day, rangeEnd)?.let { endClock ->
+                    searchLunarLongitude(day, rangeEnd)?.let { endClock ->
                         val endDay = day
                         val upcoming = if (firstComing && today <= startDay) {
                             firstComing = false
@@ -293,7 +298,7 @@ fun generateMoonInScorpioEntries(
                                 endClock = endClock.toFormattedString(),
                                 endDate = formatDate(endDay on mainCalendar),
                                 upcoming = upcoming,
-                            )
+                            ),
                         )
                         return@parent
                     }

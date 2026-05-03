@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="returned_to_default">Retour aux valeurs par défaut</string>
     <string name="location_access">Accès à la localisation</string>
     <string name="calendar_access">Accès au calendrier</string>
     <string name="version">Version %1$s</string>
     <string name="about_license_title">Licence de l’application</string>
     <string name="licenses">Licence</string>
-    <string name="about_report_bug_sum">Préférable pour signaler les erreurs ou demander une nouvelle fonctionnalité, ce qui nécessite un compte GitHub</string>
-    <string name="about_report_bug">Signaler un erreur sur GitHub</string>
     <string name="about_no_client">Aucun client de messagerie n’est installé</string>
     <string name="about_email_sum">Envoyer un courriel personnel aux auteurs de l’application</string>
     <string name="about_send_mail">Courriel</string>
@@ -27,7 +24,7 @@
     <string name="spaced_and">" et "</string>
     <string name="spaced_or">" ou "</string>
     <string name="spaced_comma">", "</string>
-    <string name="spaced_colon">" : "</string>
+    <string name="spaced_colon">": "</string>
     <plurals name="hours">
         <item quantity="one">%1$s heure</item>
         <item quantity="many">%1$s heures</item>
@@ -96,8 +93,8 @@
     <string name="widget_text_color">Couleur du texte du widget</string>
     <string name="showing_clock_in_24">Afficher l’horloge en 24 heures</string>
     <string name="clock_in_24">Horloge en 24 heures</string>
-    <string name="islamic_offset_summary">Ajuster le calendrier islamique en ajoutant un chiffre</string>
-    <string name="islamic_offset">Compensation islamique</string>
+    <string name="hijri_offset_summary">Ajuster le calendrier islamique en ajoutant un chiffre</string>
+    <string name="hijri_offset">Compensation islamique</string>
     <string name="week_ends_summary">Sélectionnez les jours de fin de semaine</string>
     <string name="week_ends">Fins de semaine</string>
     <string name="week_start_summary">Sélectionnez le jour de début de semaine</string>
@@ -124,7 +121,6 @@
     <string name="south">Sud</string>
     <string name="east">Est</string>
     <string name="north">Nord</string>
-    <string name="set_location">Pour obtenir la position du Soleil et de la Lune, ainsi que la Qibla, définissez la position dans les paramètres.</string>
     <string name="resume">Reprendre</string>
     <string name="stop">Arrêter</string>
     <string name="level">Niveau</string>
@@ -138,7 +134,7 @@
     <string name="select_year">Sélectionnez l’année</string>
     <string name="year">Année</string>
     <string name="select_type_date">Sélectionnez le type de date</string>
-    <string name="spring_equinox">Période de l’année de l’équinoxe de printemps %1$s : %2$s</string>
+    <string name="spring_equinox">Période de l’année de l’équinoxe de printemps %1$s</string>
     <string name="midnight">Minuit</string>
     <string name="sunset">Coucher du soleil</string>
     <string name="sunrise">Lever du soleil</string>
@@ -151,7 +147,6 @@
     <string name="sunset_sun_view">Coucher du soleil</string>
     <string name="midday_sun_view">Midi</string>
     <string name="sunrise_sun_view">Lever du soleil</string>
-    <string name="warn_if_events_not_set">Pour sélectionner et afficher les jours fériés et les évènements préférés, rendez-vous dans les Paramètres</string>
     <string name="no_event">Aucun évènement ou rendez-vous pour ce jour</string>
     <string name="events">Évènements</string>
     <string name="moon_in_scorpio">La Lune est en Scorpion</string>
@@ -196,8 +191,6 @@
     <string name="date_converter">Convertisseur de date</string>
     <string name="converter">Convertisseur</string>
     <string name="calendar">Calendrier</string>
-    <string name="update">Mettre à jour</string>
-    <string name="outdated_app">En raison de leur ancienneté, les informations peuvent être inexactes</string>
     <string name="continue_button">Continuer</string>
     <string name="cancel">Annuler</string>
     <string name="more">Plus</string>
@@ -217,13 +210,11 @@
     <string name="shift_work_starting_date">%1$s, sélectionné sur le calendrier, est le jour de début du travail par postes.</string>
     <string name="shift_work_settings">Paramètres de travail par postes</string>
     <string name="week_days_name_column">colonne %1$s dans le tableau des jours</string>
-    <string name="about_support_developers">Assistance développeur</string>
     <string name="about_license_sum">Vérifier la licence GPLv3 et les autres conditions de licence utilisées pour Calendrier persan.</string>
     <string name="phone_calendar_required">Cette partie de l’application nécessite l’autorisation du calendrier. Si vous l’autorisez, vos évènements personnels seront affichés sur le calendrier.</string>
     <string name="phone_location_required">Cette partie de l’application nécessite une autorisation de localisation. Si vous choisissez de la refuser, vous devez saisir manuellement votre latitude et votre longitude.</string>
     <string name="athan_volume_summary">Régler le volume de l’alarme</string>
     <string name="athan_volume">Volume de l’athan</string>
-    <string name="default_athan_summary">Retour à l’Athan par défaut</string>
     <string name="default_athan">Athan par défaut</string>
     <string name="custom_notification_is_set">La notification personnalisée vient d’être définie</string>
     <string name="abdulbasit">Abdul-Basit Abdel-Samad</string>
@@ -256,11 +247,11 @@
     <string name="theme_modern">Moderne</string>
     <string name="theme_aqua">Bleu</string>
     <string name="theme_black">Noir</string>
-    <string name="shamsi_calendar">Calendrier persan</string>
-    <string name="islamic_calendar">Calendrier islamique</string>
+    <string name="persian_calendar">Calendrier persan</string>
+    <string name="hijri_calendar">Calendrier islamique</string>
     <string name="gregorian_calendar">Calendrier grégorien</string>
-    <string name="shamsi_calendar_short">Persan</string>
-    <string name="islamic_calendar_short">Islamique</string>
+    <string name="persian_calendar_short">Persan</string>
+    <string name="hijri_calendar_short">Islamique</string>
     <string name="gregorian_calendar_short">Grégorien</string>
     <string name="shift_work_morning">Matin</string>
     <string name="shift_work_off">Libre</string>
@@ -273,20 +264,12 @@
     <string name="method_makkah">Université Oumm al-Qura, La Mecque</string>
     <string name="method_karachi">Université des sciences islamiques, Karachi</string>
     <string name="method_tehran">Institut de géophysique, Université de Téhéran</string>
-    <string name="iran_holidays">Jours fériés en Iran</string>
-    <string name="iran_ancient">Iran ancien (en persan)</string>
-    <string name="iran_others">Autres évènements en Iran</string>
-    <string name="international">Évènements internationaux (en persan)</string>
-    <string name="afghanistan_holidays">Jours fériés en Afghanistan</string>
-    <string name="afghanistan_others">Autres évènements en Afghanistan</string>
-    <string name="iran_official_events">Iran, officiel (en persan)</string>
-    <string name="afghanistan_events">Afghanistan (en persan)</string>
     <string name="other_holidays">Autres</string>
     <string name="view_source">voir la source</string>
     <string name="widget_customization_other_calendars">Autres calendriers sur les gadgets logiciels 1×4 et 2×2</string>
     <string name="widget_customization_non_holiday_events">Jours non fériés sur le gadget logiciel 2×2 et la notification</string>
-    <string name="widget_customization_owghat">Temps de prière sur les gadgets logiciels et notification (si défini)</string>
-    <string name="widget_customization_owghat_location">Localisation des temps de prière sur 2×2 et notification (si défini)</string>
+    <string name="widget_customization_times">Temps de prière sur les gadgets logiciels et notification (si défini)</string>
+    <string name="widget_customization_times_location">Localisation des temps de prière sur 2×2 et notification (si défini)</string>
     <string name="farvardin">farvardin</string>
     <string name="ordibehesht">ordibehešt</string>
     <string name="khordad">khordâd</string>
@@ -351,7 +334,6 @@
     <string name="widget_prefer_device_colors">Suivre la coloration du système dans les widgets</string>
     <string name="show_secondary_calendar">Afficher le calendrier secondaire</string>
     <string name="season">Saison</string>
-    <string name="nepal">Nepal</string>
     <string name="solar_eclipse">Éclipse solaire</string>
     <string name="lunar_eclipse">Éclipse lunaire</string>
     <string name="autumn">Automne</string>
@@ -362,7 +344,6 @@
     <string name="summer">Été</string>
     <string name="tropical">Tropicale</string>
     <string name="calculator">Calculatrice</string>
-    <string name="chinese_calendar">Calendrier chinois</string>
     <string name="chinese">chinois</string>
     <string name="mercury">Mercure</string>
     <string name="venus">Vénus</string>
@@ -382,11 +363,6 @@
     <string name="exit_full_screen">Quitter le plein écran</string>
     <string name="color_gradient">Dégradé de couleurs</string>
     <string name="qr_code">Code QR</string>
-    <plurals name="seconds">
-        <item quantity="one">%1$s seconde</item>
-        <item quantity="many">%1$s secondes</item>
-        <item quantity="other">%1$s secondes</item>
-    </plurals>
     <string name="time_zones">Fuseaux horaires</string>
     <plurals name="weeks">
         <item quantity="one">%1$s semaine</item>
@@ -397,8 +373,7 @@
     <string name="more_options">Plus d’options</string>
     <string name="yes">Oui</string>
     <string name="sample_inputs">Exemples d’entrées</string>
-    <string name="ask_calendar_permission">Souhaitez-vous transmettre vos événements personnels à partir du calendrier de votre appareil?</string>
-    <string name="exempt_app_battery_optimization">Souhaitez-vous ajouter l’application à l’économiseur de la batterie pour un fonctionnement correct des notifications ?</string>
+    <string name="ask_calendar_permission">Souhaitez-vous transmettre vos évènements personnels à partir de l’agenda de votre appareil ?</string>
     <string name="holidays_in_red">Vacances en rouge</string>
     <plurals name="work_days">
         <item quantity="one">%1$s jour de travail</item>
@@ -413,7 +388,6 @@
     <string name="nothing_scheduled">Rien de panifié</string>
     <string name="starting_date">Date de début</string>
     <string name="month_view">Vue mensuelle</string>
-    <string name="daily_schedule">Planification journalière</string>
     <string name="vibration">Vibration</string>
     <string name="schedule">Agenda</string>
     <string name="print">Imprimer</string>
@@ -421,4 +395,14 @@
     <string name="day_view">Vue journalière</string>
     <string name="horoscope">Horoscope</string>
     <string name="planetary_hours">Heures planétaires</string>
+    <string name="select_font">Sélectionner une police</string>
+    <string name="move_up">Monter</string>
+    <string name="move_down">Descendre</string>
+    <string name="black_moon">Lilith</string>
+    <string name="dynamic_icon">Icône dynamique</string>
+    <string name="large_day_number_on_notification">Nombre long du jour dans la notification</string>
+    <string name="pref_ui">Interface utilisateur</string>
+    <string name="week">Semaine</string>
+    <string name="bold_text">Texte en gras</string>
+    <string name="widget_text_size">Taille du texte</string>
 </resources>

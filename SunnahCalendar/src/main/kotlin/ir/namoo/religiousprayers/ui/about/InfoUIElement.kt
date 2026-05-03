@@ -88,7 +88,6 @@ fun InfoVersion(versionDescription: String) {
             logoAnimationAtEnd = true
             logoEffect = effectsGenerator
                 ?.invoke()
-                ?.asComposeRenderEffect()
         },
         verticalAlignment = Alignment.CenterVertically
     ) {

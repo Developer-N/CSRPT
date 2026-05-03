@@ -33,12 +33,13 @@ import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.mainCalendar
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.global.numericalDatePreferred
+import com.byagowi.persiancalendar.global.shiftWorkSettings
 import com.byagowi.persiancalendar.global.showMoonInScorpio
 import com.byagowi.persiancalendar.global.spacedAndInDates
 import com.byagowi.persiancalendar.global.spacedComma
 import com.byagowi.persiancalendar.global.spacedOr
 import com.byagowi.persiancalendar.global.weekStart
-import com.byagowi.persiancalendar.global.yearMonthNameOfDate
+import com.byagowi.persiancalendar.global.yearAwareMonthsNames
 import io.github.persiancalendar.calendar.AbstractDate
 import io.github.persiancalendar.calendar.CivilDate
 import io.github.persiancalendar.calendar.IslamicDate
@@ -58,7 +59,7 @@ val supportedYearOfIranCalendar: Int get() = IranianIslamicDateConverter.latestS
 fun dayTitleSummary(jdn: Jdn, date: AbstractDate, calendarNameInLinear: Boolean = true): String =
     jdn.weekDay.title + spacedComma + formatDate(date, calendarNameInLinear)
 
-val AbstractDate.monthName get() = yearMonthNameOfDate(this).getOrNull(month - 1).orEmpty()
+val AbstractDate.monthName get() = yearAwareMonthsNames(this).getOrNull(month - 1).orEmpty()
 
 // Generating text used in TalkBack / Voice Assistant
 fun getA11yDaySummary(
@@ -69,10 +70,10 @@ fun getA11yDaySummary(
     withZodiac: Boolean,
     withOtherCalendars: Boolean,
     withTitle: Boolean,
-    withWeekOfYear: Boolean = isShowWeekOfYearEnabled.value,
+    withWeekOfYear: Boolean = isShowWeekOfYearEnabled,
 ): String = buildString {
     // It has some expensive calculations, lets not do that when not needed
-    if (!isTalkBackEnabled.value) return@buildString
+    if (!isTalkBackEnabled) return@buildString
 
     if (isToday) appendLine(resources.getString(R.string.today))
 
@@ -80,18 +81,18 @@ fun getA11yDaySummary(
 
     if (withTitle) appendLine().append(dayTitleSummary(jdn, mainDate))
 
-    val shift = getShiftWorkTitle(jdn)
+    val shift = shiftWorkSettings.workTitle(jdn)
     if (shift != null) appendLine().append(shift)
 
     if (withOtherCalendars) {
         val otherCalendars = dateStringOfOtherCalendars(jdn, spacedComma)
-        if (otherCalendars.isNotEmpty()) {
+        if (otherCalendars != null) {
             appendLine().appendLine().append(resources.getString(R.string.equivalent_to))
                 .append(" ").append(otherCalendars)
         }
     }
 
-    val events = eventsRepository.value.getEvents(jdn, deviceCalendarEvents)
+    val events = eventsRepository.getEvents(jdn, deviceCalendarEvents)
     val holidays = getEventsTitle(
         events,
         true,
@@ -117,15 +118,15 @@ fun getA11yDaySummary(
 
     if (withWeekOfYear) {
         val startOfYearJdn = Jdn(mainCalendar, mainDate.year, 1, 1)
-        val weekOfYearStart = jdn.getWeekOfYear(startOfYearJdn, weekStart.value)
+        val weekOfYearStart = jdn.getWeekOfYear(startOfYearJdn, weekStart)
         appendLine().appendLine().append(
             resources.getString(
-                R.string.nth_week_of_year, numeral.value.format(weekOfYearStart)
-            )
+                R.string.nth_week_of_year, numeral.format(weekOfYearStart),
+            ),
         )
     }
 
-    if (withZodiac && showMoonInScorpio.value) {
+    if (withZodiac && showMoonInScorpio) {
         appendLine().appendLine().appendLine(generateYearName(resources, jdn, withEmoji = false))
         if (isMoonInScorpio(jdn)) append(resources.getString(R.string.moon_in_scorpio))
     }
@@ -139,13 +140,13 @@ fun GregorianCalendar.toCivilDate(): CivilDate {
     return CivilDate(
         this[GregorianCalendar.YEAR],
         this[GregorianCalendar.MONTH] + 1,
-        this[GregorianCalendar.DAY_OF_MONTH]
+        this[GregorianCalendar.DAY_OF_MONTH],
     )
 }
 
 fun Date.toGregorianCalendar(forceLocalTime: Boolean = false): GregorianCalendar {
     val calendar = GregorianCalendar()
-    if (!forceLocalTime && isForcedIranTimeEnabled.value) calendar.timeZone =
+    if (!forceLocalTime && isForcedIranTimeEnabled) calendar.timeZone =
         TimeZone.getTimeZone(IRAN_TIMEZONE_ID)
     calendar.time = this
     return calendar
@@ -154,9 +155,9 @@ fun Date.toGregorianCalendar(forceLocalTime: Boolean = false): GregorianCalendar
 fun GregorianCalendar.formatDateAndTime(withWeekDay: Boolean = false): String {
     val jdn = Jdn(this.toCivilDate())
     val weekDayName = if (withWeekDay) jdn.weekDay.title + spacedComma else ""
-    return language.value.timeAndDateFormat.format(
+    return language.timeAndDateFormat.format(
         Clock(this).toFormattedString(),
-        weekDayName + formatDate(jdn on mainCalendar, forceNonNumerical = true)
+        weekDayName + formatDate(jdn on mainCalendar, forceNonNumerical = true),
     )
 }
 
@@ -170,8 +171,8 @@ private fun readDeviceEvents(
     limit: Int,
     searchTerm: String? = null,
 ): List<CalendarEvent.DeviceCalendarEvent> {
-    if (!isShowDeviceCalendarEvents.value || ActivityCompat.checkSelfPermission(
-            context, Manifest.permission.READ_CALENDAR
+    if (!isShowDeviceCalendarEvents || ActivityCompat.checkSelfPermission(
+            context, Manifest.permission.READ_CALENDAR,
         ) != PackageManager.PERMISSION_GRANTED
     ) return emptyList()
 
@@ -194,7 +195,7 @@ private fun readDeviceEvents(
             CalendarContract.Instances.CONTENT_URI.buildUpon().apply {
                 ContentUris.appendId(this, startingDate.timeInMillis - 1.days.inWholeMilliseconds)
                 ContentUris.appendId(
-                    this, startingDate.timeInMillis + (duration + 1.days).inWholeMilliseconds
+                    this, startingDate.timeInMillis + (duration + 1.days).inWholeMilliseconds,
                 )
             }.build(),
             arrayOf(
@@ -211,13 +212,15 @@ private fun readDeviceEvents(
             ),
             selection,
             selectionArgs,
-            CalendarContract.Instances.BEGIN + " ASC LIMIT ${limit * 3}",
-        )?.use {
-            generateSequence { if (it.moveToNext()) it else null }.filter {
+            CalendarContract.Instances.BEGIN + " ASC LIMIT ${
+                limit * if (searchTerm != null) 3 else 1
+            }",
+        )?.use { cursor ->
+            generateSequence { if (cursor.moveToNext()) cursor else null }.filter {
                 it.getString(5) == "1" && // is visible
-                        it.getLong(9) !in eventCalendarsIdsToExclude.value && run {
+                        it.getLong(9) !in eventCalendarsIdsToExclude && run {
                     boundaryRegex == null || boundaryRegex.containsMatchIn(
-                        it.getString(1).orEmpty()
+                        it.getString(1).orEmpty(),
                     ) || boundaryRegex.containsMatchIn(it.getString(2).orEmpty())
                 }
             }.map {
@@ -227,7 +230,7 @@ private fun readDeviceEvents(
                     id = it.getLong(0),
                     title = it.getString(1),
                     time = if (it.getString(6/*ALL_DAY*/) == "1") null else Clock(start).toBasicFormatString() + (if (it.getLong(
-                            3
+                            3,
                         ) != it.getLong(4) && it.getLong(4) != 0L
                     ) " $EN_DASH ${Clock(end).toBasicFormatString()}"
                     else ""),
@@ -237,7 +240,7 @@ private fun readDeviceEvents(
                         .orEmpty(),
                     date = start.toCivilDate(),
                     color = it.getString(7) ?: it.getString(8).orEmpty(),
-                    isHoliday = it.getLong(9) in eventCalendarsIdsAsHoliday.value,
+                    isHoliday = it.getLong(9) in eventCalendarsIdsAsHoliday,
                     source = null,
                 )
             }.take(limit).toList()
@@ -246,7 +249,7 @@ private fun readDeviceEvents(
 }
 
 fun createSearchRegex(searchTerm: String): Regex =
-    Regex("\\b" + Regex.escape(searchTerm), RegexOption.IGNORE_CASE)
+    Regex("^" + Regex.escape(searchTerm), RegexOption.IGNORE_CASE)
 
 fun Context.readDaysDeviceEvents(
     jdn: Jdn,
@@ -258,20 +261,20 @@ fun Context.readDaysDeviceEvents(
         jdn.toGregorianCalendar(),
         duration,
         limit = limit,
-    )
+    ),
 )
 
-fun Context.readDayDeviceEvents(jdn: Jdn) = readDaysDeviceEvents(jdn, 1.days, 20)
+fun Context.readDayDeviceEvents(jdn: Jdn) = readDaysDeviceEvents(jdn, 1.days, 120)
 fun Context.readWeekDeviceEvents(jdn: Jdn) = readDaysDeviceEvents(jdn, 7.days)
 fun Context.readTwoWeekDeviceEvents(jdn: Jdn) = readDaysDeviceEvents(jdn, 14.days)
-fun Context.readMonthDeviceEvents(jdn: Jdn) = readDaysDeviceEvents(jdn, 32.days, 250)
+fun Context.readMonthDeviceEvents(jdn: Jdn) = readDaysDeviceEvents(jdn, 32.days, 750)
 fun Context.readYearDeviceEvents(jdn: Jdn) = readDaysDeviceEvents(jdn, 366.days)
 
 fun createMonthEventsList(context: Context, date: AbstractDate): Map<Jdn, List<CalendarEvent<*>>> {
     val baseJdn = Jdn(date)
     val deviceEvents = context.readMonthDeviceEvents(baseJdn)
     return (0..<mainCalendar.getMonthLength(date.year, date.month)).map { baseJdn + it }
-        .associateWith { eventsRepository.value.getEvents(it, deviceEvents) }
+        .associateWith { eventsRepository.getEvents(it, deviceEvents) }
 }
 
 fun Context.searchDeviceCalendarEvents(searchTerm: String?): List<CalendarEvent.DeviceCalendarEvent> {
@@ -296,7 +299,7 @@ fun getEventsTitle(
     holiday: Boolean,
     showDeviceCalendarEvents: Boolean,
     insertRLM: Boolean,
-    addIsHoliday: Boolean
+    addIsHoliday: Boolean,
 ) =
     dayEvents.filter { it.isHoliday == holiday && (it !is CalendarEvent.DeviceCalendarEvent || showDeviceCalendarEvents) }
         .map {
@@ -317,7 +320,7 @@ val AbstractDate.calendar: Calendar
     }
 
 fun calculateDatePartsDifference(
-    fromDate: AbstractDate, toDate: AbstractDate, calendar: Calendar
+    fromDate: AbstractDate, toDate: AbstractDate, calendar: Calendar,
 ): Triple<Int, Int, Int> {
     var y = toDate.year - fromDate.year
     var m = toDate.month - fromDate.month
@@ -338,43 +341,43 @@ fun calculateDaysDifference(
     jdn: Jdn,
     baseJdn: Jdn,
     calendar: Calendar = mainCalendar,
-    isInWidget: Boolean = false
+    isInWidget: Boolean = false,
 ): String {
     val baseDate = baseJdn on calendar
     val date = jdn on calendar
     val (years, months, daysOfMonth) = calculateDatePartsDifference(
-        if (baseJdn > jdn) date else baseDate, if (baseJdn > jdn) baseDate else date, calendar
+        if (baseJdn > jdn) date else baseDate, if (baseJdn > jdn) baseDate else date, calendar,
     )
     val days = abs(baseJdn - jdn)
-    val daysString = resources.getQuantityString(R.plurals.days, days, numeral.value.format(days))
+    val daysString = resources.getQuantityString(R.plurals.days, days, numeral.format(days))
     val weeks = if (isInWidget || days < 7) 0 else (days / 7.0).roundToInt()
     val result = listOfNotNull(
         if (months == 0 && years == 0) null
         else listOf(
-            R.plurals.years to years, R.plurals.months to months, R.plurals.days to daysOfMonth
+            R.plurals.years to years, R.plurals.months to months, R.plurals.days to daysOfMonth,
         ).filter { (_, n) -> n != 0 }.joinToString(spacedAndInDates) { (@PluralsRes pluralId, n) ->
-            resources.getQuantityString(pluralId, n, numeral.value.format(n))
+            resources.getQuantityString(pluralId, n, numeral.format(n))
         },
         if (weeks == 0) null
         else (if (days % 7 == 0) "" else "~") + resources.getQuantityString(
             R.plurals.weeks,
             weeks,
-            numeral.value.format(weeks),
+            numeral.format(weeks),
         ),
         run {
             if (years != 0 || isInWidget) return@run null
-            val workDays = eventsRepository.value.calculateWorkDays(
+            val workDays = eventsRepository.calculateWorkDays(
                 if (baseJdn > jdn) jdn else baseJdn,
                 if (baseJdn > jdn) baseJdn else jdn,
             )
             if (workDays == days || workDays == 0) return@run null
             resources.getQuantityString(
-                R.plurals.work_days, workDays, numeral.value.format(workDays)
+                R.plurals.work_days, workDays, numeral.format(workDays),
             )
         },
     )
     if (result.isEmpty()) return daysString
-    return language.value.inParentheses.format(daysString, result.joinToString(spacedOr))
+    return language.inParentheses.format(daysString, result.joinToString(spacedOr))
 }
 
 fun formatDate(
@@ -382,21 +385,21 @@ fun formatDate(
     calendarNameInLinear: Boolean = true,
     forceNonNumerical: Boolean = false,
 ): String {
-    return if (numericalDatePreferred.value && !forceNonNumerical) buildString {
+    return if (numericalDatePreferred && !forceNonNumerical) buildString {
         append(date.toLinearDate())
         if (calendarNameInLinear) {
             append(" ")
-            append(calendarsTitlesAbbr.value[date.calendar].orEmpty())
+            append(calendarsTitlesAbbr[date.calendar].orEmpty())
         }
-    }.trim() else language.value.dmy.format(
-        numeral.value.format(date.dayOfMonth),
+    }.trim() else language.dmy.format(
+        numeral.format(date.dayOfMonth),
         date.monthName,
-        numeral.value.format(date.year),
+        numeral.format(date.year),
     )
 }
 
-fun AbstractDate.toLinearDate(numeral: Numeral = com.byagowi.persiancalendar.global.numeral.value) =
-    language.value.allNumericsDateFormat(year, month, dayOfMonth, numeral)
+fun AbstractDate.toLinearDate(numeral: Numeral = com.byagowi.persiancalendar.global.numeral) =
+    language.allNumericsDateFormat(year, month, dayOfMonth, numeral)
 
 fun monthFormatForSecondaryCalendar(
     date: AbstractDate,
@@ -405,53 +408,59 @@ fun monthFormatForSecondaryCalendar(
 ): String {
     val mainCalendar = date.calendar
     val from = Jdn(
-        mainCalendar.createDate(date.year, date.month, 1)
+        mainCalendar.createDate(date.year, date.month, 1),
     ) on secondaryCalendar
     val to = Jdn(
         mainCalendar.createDate(
-            date.year, date.month, date.calendar.getMonthLength(date.year, date.month)
-        )
+            date.year, date.month, date.calendar.getMonthLength(date.year, date.month),
+        ),
     ) on secondaryCalendar
     val separator = if (spaced) " $EN_DASH " else EN_DASH
     return when {
-        from.month == to.month -> language.value.my.format(
-            from.monthName, numeral.value.format(from.year)
+        from.month == to.month -> language.my.format(
+            from.monthName, numeral.format(from.year),
         )
 
         from.year != to.year -> listOf(
             from.year to from.month..secondaryCalendar.getYearMonths(from.year),
-            to.year to 1..to.month
+            to.year to 1..to.month,
         ).joinToString(separator) { (year, months) ->
-            language.value.my.format(months.joinToString(separator) { month ->
-                from.calendar.createDate(year, month, 1).monthName
-            }, numeral.value.format(year))
+            language.my.format(
+                months.joinToString(separator) { month ->
+                    from.calendar.createDate(year, month, 1).monthName
+                },
+                numeral.format(year),
+            )
         }
 
-        else -> language.value.my.format(
+        else -> language.my.format(
             (from.month..to.month).joinToString(separator) { month ->
                 from.calendar.createDate(from.year, month, 1).monthName
-            }, numeral.value.format(from.year)
+            },
+            numeral.format(from.year),
         )
     }
 }
 
 fun getSecondaryCalendarNumeral(secondaryCalendar: Calendar?) = when {
-    !language.value.canHaveLocalNumeral -> Numeral.ARABIC
-    numeral.value.isArabic -> Numeral.ARABIC
+    !language.canHaveLocalNumeral -> Numeral.ARABIC
+    numeral.isArabic -> Numeral.ARABIC
     else -> secondaryCalendar?.preferredNumeral ?: Numeral.ARABIC
 }
 
 fun otherCalendarFormat(
-    yearViewYear: Int, calendar: Calendar, otherCalendar: Calendar
+    yearViewYear: Int, calendar: Calendar, otherCalendar: Calendar,
 ): String {
     val startOfYear = (Jdn(calendar.createDate(yearViewYear, 1, 1)) on otherCalendar).year
     val endOfYear = ((Jdn(
-        calendar.createDate(yearViewYear + 1, 1, 1)
+        calendar.createDate(yearViewYear + 1, 1, 1),
     ) - 1) on otherCalendar).year
     return listOf(startOfYear, endOfYear).distinct().joinToString(EN_DASH) {
-        numeral.value.format(it)
+        numeral.format(it)
     }
 }
 
-fun dateStringOfOtherCalendars(jdn: Jdn, separator: String) =
-    enabledCalendars.drop(1).joinToString(separator) { formatDate(jdn on it) }
+fun dateStringOfOtherCalendars(jdn: Jdn, separator: String): String? {
+    return enabledCalendars.drop(1).takeIf { it.isNotEmpty() }
+        ?.joinToString(separator) { formatDate(jdn on it) }
+}

@@ -2,9 +2,7 @@ package ir.namoo.quran.notes
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -66,18 +64,16 @@ import com.byagowi.persiancalendar.ui.utils.materialCornerExtraLargeTop
 import ir.namoo.religiousprayers.ui.shared.NothingFoundUIElement
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedTransitionScope.NotesScreen(
-    animatedContentScope: AnimatedContentScope,
-    openDrawer: () -> Unit,
+    openNavigationRail: () -> Unit,
     navigateToVerse: (Int, Int) -> Unit,
     viewModel: NotesViewModel = koinViewModel()
 ) {
     LaunchedEffect(key1 = Unit) {
         viewModel.loadData()
     }
-    val numeral by numeral.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val notes = viewModel.notes
     val chapters = viewModel.chapters
@@ -90,7 +86,7 @@ fun SharedTransitionScope.NotesScreen(
         TopAppBar(title = {
             Text(text = stringResource(id = R.string.notes))
         }, navigationIcon = {
-            NavigationOpenNavigationRailIcon(animatedContentScope, openDrawer)
+            NavigationOpenNavigationRailIcon(openNavigationRail)
         }, colors = appTopAppBarColors(), actions = {
             if (notes.isNotEmpty()) AnimatedContent(
                 targetState = notes.size, label = "Size"

@@ -19,7 +19,7 @@
  */
 package com.byagowi.persiancalendar.ui.level
 
-import android.app.Activity
+import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -34,7 +34,11 @@ import kotlin.math.asin
 import kotlin.math.hypot
 import kotlin.math.min
 
-class OrientationProvider(activity: Activity, private val view: LevelView) :
+class OrientationProvider(
+    context: Context,
+    private val invalidate: () -> Unit,
+    private val setOrientation: (newOrientation: Orientation, newPitch: Float, newRoll: Float, newBalance: Float) -> Unit,
+) :
     SensorEventListener {
 
     /**
@@ -45,13 +49,14 @@ class OrientationProvider(activity: Activity, private val view: LevelView) :
     private val R = FloatArray(16)
     private val outR = FloatArray(16)
     private val LOC = FloatArray(3)
-    private val sensorManager = activity.getSystemService<SensorManager>()
-    private val displayOrientation = ActivityCompat.getDisplayOrDefault(activity).rotation
+    private val sensorManager = context.getSystemService<SensorManager>()
+    private val displayOrientation = ActivityCompat.getDisplayOrDefault(context).rotation
     private val sensor = sensorManager?.getSensorList(Sensor.TYPE_ACCELEROMETER)?.getOrNull(0)
 
     /**
      * Returns true if the manager is listening to orientation changes
      */
+
     /**
      * indicates whether or not Accelerometer Sensor is running
      */
@@ -84,9 +89,9 @@ class OrientationProvider(activity: Activity, private val view: LevelView) :
         isListening = sensorManager.registerListener(
             this, sensor,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) SensorManager.SENSOR_DELAY_GAME
-            else SensorManager.SENSOR_DELAY_FASTEST
+            else SensorManager.SENSOR_DELAY_FASTEST,
         )
-        view.invalidate()
+        invalidate()
     }
 
     override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
@@ -97,23 +102,23 @@ class OrientationProvider(activity: Activity, private val view: LevelView) :
         SensorManager.getRotationMatrix(R, I, event.values, MAG)
         when (displayOrientation) {
             Surface.ROTATION_270 -> SensorManager.remapCoordinateSystem(
-                R, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, outR
+                R, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, outR,
             )
 
             Surface.ROTATION_180 -> SensorManager.remapCoordinateSystem(
-                R, SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y, outR
+                R, SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y, outR,
             )
 
             Surface.ROTATION_90 -> SensorManager.remapCoordinateSystem(
-                R, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, outR
+                R, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, outR,
             )
 
             Surface.ROTATION_0 -> SensorManager.remapCoordinateSystem(
-                R, SensorManager.AXIS_X, SensorManager.AXIS_Y, outR
+                R, SensorManager.AXIS_X, SensorManager.AXIS_Y, outR,
             )
 
             else -> SensorManager.remapCoordinateSystem(
-                R, SensorManager.AXIS_X, SensorManager.AXIS_Y, outR
+                R, SensorManager.AXIS_X, SensorManager.AXIS_Y, outR,
             )
         }
         SensorManager.getOrientation(outR, LOC)
@@ -156,7 +161,7 @@ class OrientationProvider(activity: Activity, private val view: LevelView) :
             else -> Orientation.LANDING
         }
         // propagation of the orientation
-        view.setOrientation(orientation, pitch, roll, balance)
+        setOrientation(orientation, pitch, roll, balance)
     }
 
     companion object {

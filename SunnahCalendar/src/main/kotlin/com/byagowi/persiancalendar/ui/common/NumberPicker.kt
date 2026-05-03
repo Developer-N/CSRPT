@@ -1,5 +1,6 @@
 package com.byagowi.persiancalendar.ui.common
 
+import android.annotation.SuppressLint
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
@@ -32,12 +33,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -75,15 +76,15 @@ import kotlin.math.roundToInt
 // MIT licensed
 @Composable
 fun NumberPicker(
-    modifier: Modifier = Modifier,
-    label: (Int) -> String = numeral.collectAsState().value::format,
+    value: Int,
     range: IntRange,
+    pendingConfirms: SnapshotStateList<() -> Unit>,
+    modifier: Modifier = Modifier,
+    label: (Int) -> String = numeral::format,
     onClickLabel: String? = null,
     disableEdit: Boolean = false,
     onPreviousLabel: String? = null,
     onNextLabel: String? = null,
-    pendingConfirms: MutableCollection<() -> Unit>,
-    value: Int,
     onValueChange: (Int) -> Unit,
 ) {
     val minimumAlpha = 0.3f
@@ -112,7 +113,9 @@ fun NumberPicker(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { deltaY ->
                     coroutineScope.launch {
-                        animatedOffset.snapTo(animatedOffset.value + deltaY)
+                        @SuppressLint("AnimatableSnapTo") animatedOffset.snapTo(
+                            animatedOffset.value + deltaY,
+                        )
                     }
                 },
                 onDragStarted = { focusManager.clearFocus() },
@@ -124,7 +127,7 @@ fun NumberPicker(
                             adjustTarget = { target ->
                                 val coercedTarget = target % halfNumbersColumnHeightPx
                                 val coercedAnchors = listOf(
-                                    -halfNumbersColumnHeightPx, 0f, halfNumbersColumnHeightPx
+                                    -halfNumbersColumnHeightPx, 0f, halfNumbersColumnHeightPx,
                                 )
                                 val coercedPoint =
                                     coercedAnchors.minByOrNull { abs(it - coercedTarget) } ?: 0f
@@ -140,9 +143,9 @@ fun NumberPicker(
                                 value,
                                 endValue,
                                 halfNumbersColumnHeightPx,
-                            )
+                            ),
                         )
-                        animatedOffset.snapTo(0f)
+                        @SuppressLint("AnimatableSnapTo") animatedOffset.snapTo(0f)
                     }
                 },
             )
@@ -162,7 +165,7 @@ fun NumberPicker(
                         .height(numbersColumnHeight / 3)
                         .offset(y = -halfNumbersColumnHeight)
                         .alpha(
-                            maxOf(minimumAlpha, coercedAnimatedOffset / halfNumbersColumnHeightPx)
+                            maxOf(minimumAlpha, coercedAnimatedOffset / halfNumbersColumnHeightPx),
                         )
                         .clickable(
                             onClickLabel = onPreviousLabel,
@@ -176,7 +179,7 @@ fun NumberPicker(
                         .clearAndSetSemantics {},
                 )
                 var showTextEdit by remember { mutableStateOf(false) }
-                Crossfade(showTextEdit, label = "edit toggle") { isInNumberEdit ->
+                Crossfade(targetState = showTextEdit) { isInNumberEdit ->
                     if (isInNumberEdit) NumberEdit(
                         dismissNumberEdit = { showTextEdit = false },
                         modifier = Modifier.height(numbersColumnHeight / 3),
@@ -202,8 +205,8 @@ fun NumberPicker(
                             .alpha(
                                 maxOf(
                                     minimumAlpha,
-                                    1 - abs(coercedAnimatedOffset) / halfNumbersColumnHeightPx
-                                )
+                                    1 - abs(coercedAnimatedOffset) / halfNumbersColumnHeightPx,
+                                ),
                             )
                             .then(
                                 if (disableEdit) Modifier else Modifier.clickable(
@@ -220,7 +223,7 @@ fun NumberPicker(
                         .height(numbersColumnHeight / 3)
                         .offset(y = halfNumbersColumnHeight)
                         .alpha(
-                            maxOf(minimumAlpha, -coercedAnimatedOffset / halfNumbersColumnHeightPx)
+                            maxOf(minimumAlpha, -coercedAnimatedOffset / halfNumbersColumnHeightPx),
                         )
                         .clickable(
                             onClickLabel = onNextLabel,
@@ -249,16 +252,15 @@ fun NumberPicker(
 
 @Composable
 fun NumberEdit(
-    dismissNumberEdit: () -> Unit,
-    pendingConfirms: MutableCollection<() -> Unit>,
-    modifier: Modifier = Modifier,
-    isValid: (Int) -> Boolean,
     initialValue: Int,
+    isValid: (Int) -> Boolean,
+    dismissNumberEdit: () -> Unit,
+    pendingConfirms: SnapshotStateList<() -> Unit>,
+    modifier: Modifier = Modifier,
     onValueChange: (Int) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
-    val numeral by numeral.collectAsState()
     var value by remember(numeral) {
         val valueText = numeral.format(initialValue)
         mutableStateOf(TextFieldValue(valueText, selection = TextRange(0, valueText.length)))
@@ -276,9 +278,10 @@ fun NumberEdit(
     }
 
     DisposableEffect(clearFocus) {
-        pendingConfirms.add(clearFocus)
-        onDispose { pendingConfirms.remove(clearFocus) }
+        pendingConfirms += clearFocus
+        onDispose { pendingConfirms -= clearFocus }
     }
+    @SuppressLint("UseBackHandlerInsteadOfPredictiveBackHandler")
     BackHandler { clearFocus() }
 
     fun resolveValue() = value.text.toIntOrNull()?.takeIf(isValid)
@@ -287,7 +290,7 @@ fun NumberEdit(
         val inError = resolveValue() == null
         val context = LocalContext.current
         LaunchedEffect(inError) {
-            if (inError) Toast.makeText(
+            if (value.text.isNotEmpty() && inError) Toast.makeText(
                 context,
                 R.string.incorrect_date,
                 Toast.LENGTH_SHORT,
@@ -295,7 +298,7 @@ fun NumberEdit(
         }
         val textBackground by animateColor(
             if (inError) MaterialTheme.colorScheme.error.copy(alpha = .1f)
-            else Color.Transparent
+            else Color.Transparent,
         )
         BasicTextField(
             value = value,
@@ -316,7 +319,7 @@ fun NumberEdit(
                 .focusRequester(focusRequester)
                 .onFocusChanged {
                     if (!it.isFocused) {
-                        pendingConfirms.remove(clearFocus)
+                        pendingConfirms -= clearFocus
                         resolveValue()?.let(onValueChange)
                     }
                 },
@@ -335,7 +338,10 @@ private fun getItemIndexForOffset(
 }
 
 @Composable
-private fun Label(text: String, modifier: Modifier) {
+private fun Label(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxWidth()) {
         Text(
             text = text,
@@ -345,7 +351,7 @@ private fun Label(text: String, modifier: Modifier) {
             autoSize = TextAutoSize.StepBased(
                 minFontSize = MaterialTheme.typography.labelSmall.fontSize,
                 maxFontSize = LocalTextStyle.current.fontSize,
-            )
+            ),
         )
     }
 }

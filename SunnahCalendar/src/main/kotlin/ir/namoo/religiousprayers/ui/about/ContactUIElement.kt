@@ -32,9 +32,7 @@ fun ContactUIElement(namooClick: () -> Unit, developerNClick: () -> Unit) {
 }
 
 @Composable
-fun ContactsButtons(
-    namooClick: () -> Unit, developerNClick: () -> Unit
-) {
+fun ContactsButtons(namooClick: () -> Unit, developerNClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()

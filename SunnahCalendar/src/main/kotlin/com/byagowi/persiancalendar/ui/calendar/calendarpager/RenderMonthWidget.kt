@@ -12,10 +12,10 @@ import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.mainCalendarNumeral
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.global.secondaryCalendar
+import com.byagowi.persiancalendar.global.shiftWorkSettings
 import com.byagowi.persiancalendar.global.weekEnds
 import com.byagowi.persiancalendar.global.weekStart
 import com.byagowi.persiancalendar.global.whatToShowOnWidgets
-import com.byagowi.persiancalendar.utils.getShiftWorkTitle
 import com.byagowi.persiancalendar.utils.monthName
 import io.github.persiancalendar.calendar.AbstractDate
 
@@ -40,18 +40,17 @@ fun renderMonthWidget(
     val cellWidth = dayPainter.width
     val cellHeight = dayPainter.height
 
-    val footer =
-        language.value.my.format(baseDate.monthName, numeral.value.format(baseDate.year))
+    val footer = language.my.format(baseDate.monthName, numeral.format(baseDate.year))
 
-    val weekStart = weekStart.value
-    val weekEnds = weekEnds.value
+    val weekStart = weekStart
+    val weekEnds = weekEnds
     canvas.also {
-        (0..<7).forEach { column ->
+        repeat(7) { column ->
             val xStart = cellWidth * if (isShowWeekOfYearEnabled) 1 else 0
             it.withTranslation(
                 if (isRtl) width - cellWidth * (column + 1) - xStart
                 else cellWidth * column + xStart,
-                0f
+                0f,
             ) {
                 val text = (weekStart + column).shortTitle
                 setText?.invoke(column, text, false) ?: dayPainter.setInitialOfWeekDay(text)
@@ -60,11 +59,11 @@ fun renderMonthWidget(
         }
         val monthRange = 0..<monthLength
         val rowsCount = 7
-        val eventsRepository = eventsRepository.value
+        val eventsRepository = eventsRepository
         val secondaryCalendar =
-            if (OTHER_CALENDARS_KEY in whatToShowOnWidgets.value) secondaryCalendar else null
-        (0..<rowsCount - 1).forEach { row ->
-            (0..<7).forEach cell@{ column ->
+            if (OTHER_CALENDARS_KEY in whatToShowOnWidgets) secondaryCalendar else null
+        repeat(rowsCount - 1) { row ->
+            repeat(7) cell@{ column ->
                 val dayOffset = (column + row * 7) - (startingWeekDay - weekStart)
                 if (dayOffset !in monthRange) return@cell
                 val day = monthStartJdn + dayOffset
@@ -81,7 +80,7 @@ fun renderMonthWidget(
                     isHoliday = isHoliday,
                     jdn = day,
                     dayOfMonth = if (setText == null) text else "",
-                    header = getShiftWorkTitle(day, true),
+                    header = shiftWorkSettings.workTitle(day, true),
                     secondaryCalendar = secondaryCalendar,
                 )
                 if (setText != null) setText((row + 1) * 7 + column, text, isHoliday)
@@ -102,7 +101,7 @@ fun renderMonthWidget(
                         weekOfYearStart + 1
             (1..6).forEach { week ->
                 val weekNumber = if (week > weeksCount) ""
-                else numeral.value.format(weekOfYearStart + week - 1)
+                else numeral.format(weekOfYearStart + week - 1)
                 if (setWeekNumberText != null) {
                     setWeekNumberText(week, weekNumber)
                 } else if (weekNumber.isNotEmpty()) {
@@ -118,4 +117,3 @@ fun renderMonthWidget(
 
     return footer
 }
-

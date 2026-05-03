@@ -31,7 +31,21 @@ class QuranDownloader(context: Context) : QuranDownloaderInterface {
         downloadManager?.remove(downloadID)
     }
 
-    override fun getDownloadManager(): DownloadManager? {
-        return downloadManager
+    override fun getDownloadSnapshot(downloadID: Long): QuranDownloadSnapshot? {
+        val query = DownloadManager.Query().setFilterById(downloadID)
+        return downloadManager?.query(query)?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+            val totalSizeIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            val bytesDownloadedIndex =
+                cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            val reasonIndex = cursor.getColumnIndex(DownloadManager.COLUMN_REASON)
+            QuranDownloadSnapshot(
+                status = cursor.getInt(statusIndex),
+                totalBytes = cursor.getLong(totalSizeIndex),
+                downloadedBytes = cursor.getLong(bytesDownloadedIndex),
+                reason = cursor.getInt(reasonIndex),
+            )
+        }
     }
 }

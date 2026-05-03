@@ -16,7 +16,7 @@ import java.util.Locale
 
 class AngleDisplay(
     context: Context, defaultFormat: String = "00.0",
-    private val backgroundText: String = "88.8"
+    private val backgroundText: String = "88.8",
 ) {
     private val lcd = ResourcesCompat.getFont(context, R.font.dseg7classicminibolditalicsubset)
 
@@ -28,51 +28,54 @@ class AngleDisplay(
         it.color = 0xFF00FF00.toInt()
         it.textSize = lcdTextSize
         if (lcd != null) it.typeface = lcd
-        if (isBoldFont.value) it.isFakeBoldText = true
+        if (isBoldFont) it.isFakeBoldText = true
         it.textAlign = Paint.Align.CENTER
     }
     private val lcdBackgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
         it.color = 0x44FFFFFF
         it.textSize = lcdTextSize
         if (lcd != null) it.typeface = lcd
-        if (isBoldFont.value) it.isFakeBoldText = true
+        if (isBoldFont) it.isFakeBoldText = true
         it.textAlign = Paint.Align.CENTER
     }
     private val displayRect = Rect().also {
         lcdBackgroundPaint.getTextBounds(backgroundText, 0, backgroundText.length, it)
     }
     private val lcdWidth = displayRect.width()
-    val lcdHeight = displayRect.height()
+    private val lcdHeight = displayRect.height()
     private val displayDrawable = context.resources.getDrawable(R.drawable.display, null)
     private val displayFormat = DecimalFormat(defaultFormat).also {
         it.decimalFormatSymbols = DecimalFormatSymbols(Locale.ENGLISH)
     }
     private val displayPadding = (8 * dp).toInt()
-    val displayGap = (24 * dp).toInt()
 
     fun updatePlacement(x: Int, y: Int) {
         displayRect.set(
             x - lcdWidth / 2 - displayPadding,
-            y - displayGap - 2 * displayPadding - lcdHeight,
+            y - lcdHeight / 2 - displayPadding,
             x + lcdWidth / 2 + displayPadding,
-            y - displayGap
+            y + lcdHeight / 2 + displayPadding,
         )
     }
 
-    fun draw(canvas: Canvas, angle: Float, offsetXFactor: Int = 0) {
-        canvas.withTranslation(x = offsetXFactor * (displayRect.width() + displayGap) / 2f) {
-            displayDrawable.bounds = displayRect
-            displayDrawable.draw(this)
-            drawText(
-                backgroundText,
-                displayRect.exactCenterX(), displayRect.centerY() + lcdHeight / 2f,
-                lcdBackgroundPaint
-            )
-            drawText(
-                displayFormat.format(angle).padStart(backgroundText.length, whiteSpace),
-                displayRect.exactCenterX(), displayRect.centerY() + lcdHeight / 2f,
-                lcdForegroundPaint
-            )
-        }
+    private val gap = 14 * dp
+    fun draw(canvas: Canvas, angle1: Float, angle2: Float) {
+        canvas.withTranslation(x = -lcdWidth / 2 - gap) { draw(canvas, angle1) }
+        canvas.withTranslation(x = lcdWidth / 2 + gap) { draw(canvas, angle2) }
+    }
+
+    fun draw(canvas: Canvas, angle: Float) {
+        displayDrawable.bounds = displayRect
+        displayDrawable.draw(canvas)
+        canvas.drawText(
+            backgroundText,
+            displayRect.exactCenterX(), displayRect.centerY() + lcdHeight / 2f,
+            lcdBackgroundPaint,
+        )
+        canvas.drawText(
+            displayFormat.format(angle).padStart(backgroundText.length, whiteSpace),
+            displayRect.exactCenterX(), displayRect.centerY() + lcdHeight / 2f,
+            lcdForegroundPaint,
+        )
     }
 }

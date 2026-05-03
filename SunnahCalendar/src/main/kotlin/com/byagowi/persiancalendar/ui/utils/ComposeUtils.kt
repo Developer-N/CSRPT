@@ -1,11 +1,13 @@
 package com.byagowi.persiancalendar.ui.utils
 
+import android.view.View
+import android.view.ViewParent
+import android.view.Window
+import androidx.annotation.ColorRes
 import androidx.compose.animation.BoundsTransform
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -15,17 +17,16 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.IntSize
-import com.byagowi.persiancalendar.entities.Jdn
+import androidx.compose.ui.window.DialogWindowProvider
 
 /**
  * Determines if a color should be considered light or dark.
@@ -37,9 +38,12 @@ import com.byagowi.persiancalendar.entities.Jdn
 @Stable
 val Color.isLight: Boolean get() = this.luminance() > .5
 
+@Composable
+fun getResourcesColor(@ColorRes id: Int) = Color(LocalResources.current.getColor(id, null))
+
 /**
- * As Material's [androidx.compose.material3.tokens.ShapeTokens.CornerExtraLargeTop] isn't exposed and we need it frequently
- * let's build our own based on Material's
+ * As Material's [androidx.compose.material3.tokens.ShapeTokens.CornerExtraLargeTop] isn't exposed
+ * while we need it frequently let's build our own based on Material's
  */
 @Composable
 @Stable
@@ -57,15 +61,26 @@ fun materialCornerExtraLargeNoBottomEnd(): CornerBasedShape {
 }
 
 @Composable
-fun Modifier.highlightItem(enabled: Boolean): Modifier {
+fun Modifier.highlightItem(enabled: Boolean, isOnBackground: Boolean = false): Modifier {
     if (!enabled) return this
-    val alpha = rememberSaveable(saver = AnimatableFloatSaver) { Animatable(.1f) }
-    LaunchedEffect(Unit) { alpha.animateTo(0f, tween(4000)) }
-    return background(LocalContentColor.current.copy(alpha = alpha.value))
+    val alpha = rememberSaveable { mutableFloatStateOf(.1f) }
+    if (isOnBackground) return this
+    LaunchedEffect(Unit) {
+        animate(
+            initialValue = alpha.floatValue,
+            targetValue = 0f,
+            animationSpec = tween(4000),
+        ) { value, _ -> alpha.floatValue = value }
+    }
+    return this.background(LocalContentColor.current.copy(alpha = alpha.floatValue))
 }
 
+fun View.findDialogWindow(): Window? =
+    (this as? DialogWindowProvider ?: parent?.findDialogWindowProvider())?.window
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+private tailrec fun ViewParent.findDialogWindowProvider(): DialogWindowProvider? =
+    this as? DialogWindowProvider ?: parent?.findDialogWindowProvider()
+
 val appBoundsTransform = BoundsTransform { _, _ ->
     spring(
         stiffness = Spring.StiffnessMediumLow,
@@ -80,16 +95,6 @@ val appContentSizeAnimationSpec = spring(
     visibilityThreshold = IntSize.VisibilityThreshold,
 )
 
-val JdnSaver = Saver<MutableState<Jdn>, Long>(
-    save = { it.value.value },
-    restore = { mutableStateOf(Jdn(it)) }
-)
-
-val AnimatableFloatSaver = Saver<Animatable<Float, AnimationVector1D>, Float>(
-    save = { it.value },
-    restore = { Animatable(it) }
-)
-
 // When something needs to match with Material default theme corner sizes
 const val ExtraLargeShapeCornerSize = 28f
 const val LargeShapeCornerSize = 16f
@@ -101,7 +106,7 @@ const val SettingsHorizontalPaddingItem = 24
 // Clickable items in settings should have this height
 const val SettingsItemHeight = SettingsHorizontalPaddingItem * 2
 
-// Common alpha value to blend a component with it's background
+// Common alpha value to blend a component with its background
 const val AppBlendAlpha = .75f
 
 // analogous to compat's listPreferredItemPaddingLeft/Right, it's in .dp

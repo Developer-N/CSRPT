@@ -31,10 +31,10 @@ import ir.namoo.quran.db.FileDownloadRepository
 import ir.namoo.quran.db.LastVisitedDB
 import ir.namoo.quran.db.LastVisitedPageDB
 import ir.namoo.quran.db.LastVisitedRepository
-import ir.namoo.quran.db.QCFDatabase
-import ir.namoo.quran.db.QPCDatabase
-import ir.namoo.quran.db.QuranDB
+import ir.namoo.quran.db.QCFV2Database
+import ir.namoo.quran.db.QuranDatabaseProvider
 import ir.namoo.quran.download.DownloadQuranAudioViewModel
+import ir.namoo.quran.download.QuranAudioDownloadCoordinator
 import ir.namoo.quran.download.QuranDownloader
 import ir.namoo.quran.home.QuranDownloadViewModel
 import ir.namoo.quran.mushaf.MushafFileDownloaderViewModel
@@ -74,16 +74,16 @@ import org.koin.dsl.module
 val koinModule = module {
     // Quran
     single { ChapterRepository(get(), get()) }
-    single { QuranDB.getInstance(get()) }
-    single { QCFDatabase.getInstance(get()) }
-    single { QPCDatabase.getInstance(get()) }
-    single { QuranRepository(get(), get(), get()) }
+    single { QuranDatabaseProvider(get()) }
+    single { QCFV2Database.getInstance(get()) }
+    single { QuranRepository(get(), get()) }
     single { QuranSettingDB.getInstance(get()) }
     single { QuranSettingRepository(get()) }
     single { QariDB.getInstance(get()) }
     single { RemoteQariRepository(get()) }
     single { QariRepository(get(), get(), get()) }
     single { QuranDownloader(get()) }
+    single { QuranAudioDownloadCoordinator(get(), get(), get()) }
     single { FileDownloadDB.getInstance(get()) }
     single { LastVisitedDB.getInstance(get()) }
     single { LastVisitedPageDB.getInstance(get()) }
@@ -126,9 +126,11 @@ val koinModule = module {
                 socketTimeoutMillis = 30 * 1000
             }
             install(ContentNegotiation) {
-                json(Json {
-                    ignoreUnknownKeys = true
-                })
+                json(
+                    Json {
+                        ignoreUnknownKeys = true
+                    },
+                )
             }
         }
     }
@@ -139,17 +141,17 @@ val koinModule = module {
 
     // viewModels
     //quran
-    viewModel { QuranActivityViewModel(get(), get()) }
-    viewModel { QuranDownloadViewModel(get()) }
+    viewModel { QuranActivityViewModel(get(), get(), get()) }
+    viewModel { QuranDownloadViewModel(get(), get(), get()) }
     viewModel { ChapterViewModel(get(), get(), get()) }
-    viewModel { SuraViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { SuraViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { SettingViewModel(get(), get(), get()) }
     viewModel { BookmarkViewModel(get(), get()) }
     viewModel { NotesViewModel(get(), get()) }
     viewModel { SearchViewModel(get(), get(), get()) }
-    viewModel { DownloadQuranAudioViewModel(get(), get(), get(), get()) }
+    viewModel { DownloadQuranAudioViewModel(get(), get(), get(), get(), get()) }
     viewModel { ReorderTranslatesViewModel(get()) }
-    viewModel { MushafViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { MushafViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { MushafPageViewModel(get(), get()) }
     viewModel { MushafFileDownloaderViewModel() }
     factory { FileDownloadRepository(get<FileDownloadDB>().getFileDownloadDao()) }

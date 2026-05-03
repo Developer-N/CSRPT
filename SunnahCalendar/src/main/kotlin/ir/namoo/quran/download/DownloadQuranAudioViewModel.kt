@@ -1,48 +1,39 @@
 package ir.namoo.quran.download
 
 import android.app.DownloadManager
-import android.content.Context
-import android.util.Log
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.byagowi.persiancalendar.utils.logException
 import ir.namoo.quran.chapters.data.ChapterEntity
 import ir.namoo.quran.chapters.data.ChapterRepository
 import ir.namoo.quran.db.FileDownloadEntity
 import ir.namoo.quran.db.FileDownloadRepository
 import ir.namoo.quran.qari.QariEntity
 import ir.namoo.quran.qari.QariRepository
-import ir.namoo.quran.utils.getAyaFileName
-import ir.namoo.quran.utils.getQuranDirectoryInInternal
-import ir.namoo.quran.utils.getQuranDirectoryInSD
-import ir.namoo.quran.utils.getSelectedQuranDirectoryPath
-import ir.namoo.quran.utils.getSuraFileName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import net.lingala.zip4j.ZipFile
-import java.io.File
 
 class DownloadQuranAudioViewModel(
     private val qariRepository: QariRepository,
     private val chapterRepository: ChapterRepository,
     private val quranDownloader: QuranDownloader,
-    private val downloadRepository: FileDownloadRepository
+    private val downloadRepository: FileDownloadRepository,
+    private val downloadCoordinator: QuranAudioDownloadCoordinator,
 ) : ViewModel() {
 
     private val _qariList = mutableStateListOf<QariEntity>()
     val qariList = _qariList
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading = _isLoading.asStateFlow()
+    private val _isLoading = mutableStateOf(false)
+    val isLoading by _isLoading
 
-    private val _selectedQari = MutableStateFlow("")
-    val selectedQari = _selectedQari.asStateFlow()
+    private val _selectedQari = mutableStateOf("")
+    val selectedQari by _selectedQari
 
     private val _chapters = mutableStateListOf<ChapterEntity>()
     val chapters = _chapters
@@ -50,9 +41,11 @@ class DownloadQuranAudioViewModel(
     private val _selectedStateList = mutableStateListOf<QuranDownloadItemState>()
     val selectedStateList = _selectedStateList
 
-    private val _inProgressDownload = mutableStateListOf<FileDownloadEntity>()
+    private val _batchProgress = mutableStateOf(QuranBatchProgressState())
+    val batchProgress by _batchProgress
 
     private var progressUpdateJob: Job? = null
+    private var stateScanJob: Job? = null
 
     init {
         startProgressMonitoring()
@@ -63,23 +56,25 @@ class DownloadQuranAudioViewModel(
         progressUpdateJob = viewModelScope.launch(Dispatchers.Default) {
             while (true) {
                 delay(1000)
-                if (_inProgressDownload.isNotEmpty()) {
-                    val selectedQariId =
-                        _qariList.find { it.folderName == _selectedQari.value }?.id ?: -1
-
-                    _inProgressDownload.toList().forEach { inProgress ->
-                        if (inProgress.qariId == selectedQariId) {
-                            withContext(Dispatchers.Main) {
-                                updateProgress(inProgress)
-                            }
-                        }
+                val selectedQariId = _qariList.find { it.folderName == _selectedQari.value }?.id ?: continue
+                downloadCoordinator.ensureQueueProgress(selectedQariId)
+                val downloads = downloadRepository.getDownloadsByQari(selectedQariId)
+                withContext(Dispatchers.Main) {
+                    applyRepositoryStates(downloads)
+                }
+                downloads.filter {
+                    it.status == QuranDownloadStatus.DOWNLOADING && it.downloadRequest > 0L
+                }.forEach { inProgress ->
+                    val snapshot = quranDownloader.getDownloadSnapshot(inProgress.downloadRequest)
+                    withContext(Dispatchers.Main) {
+                        updateProgress(inProgress, snapshot)
                     }
                 }
             }
         }
     }
 
-    fun loadData(context: Context) {
+    fun loadData() {
         viewModelScope.launch {
             _isLoading.value = true
             val dbChapters = chapterRepository.getAllChapters()
@@ -88,226 +83,325 @@ class DownloadQuranAudioViewModel(
             _chapters.addAll(dbChapters)
             _qariList.clear()
             _qariList.addAll(dbQaries)
-            val firstQari = dbQaries.first().folderName
-            _selectedQari.value = firstQari
-            _selectedStateList.clear()
-            dbChapters.forEach { chapter ->
-                _selectedStateList.add(
-                    QuranDownloadItemState(
-                        sura = chapter.sura, isChecking = true
-                    )
-                )
-            }
-            _inProgressDownload.clear()
-            _inProgressDownload.addAll(downloadRepository.getAllDownloads())
-            for (sura in 1..114) checkFiles(context, firstQari, sura)
+            val firstQari = dbQaries.firstOrNull()
+            if (firstQari != null) loadQariStates(firstQari)
+            else _batchProgress.value = QuranBatchProgressState()
             _isLoading.value = false
         }
     }
 
-    fun updateSelectedQari(context: Context, qari: String) {
+    fun updateSelectedQari(qari: String) {
         viewModelScope.launch {
+            val selectedQari = _qariList.find { it.folderName == qari } ?: return@launch
             _isLoading.value = true
-            _selectedQari.value = qari
-            _selectedStateList.clear()
-            _chapters.forEach { chapter ->
-                _selectedStateList.add(
-                    QuranDownloadItemState(sura = chapter.sura, isChecking = true)
-                )
-            }
-            for (sura in 1..114) checkFiles(context, qari, sura)
+            loadQariStates(selectedQari)
             _isLoading.value = false
         }
     }
 
-    fun downloadFiles(context: Context, sura: Int) {
+    fun downloadFiles(sura: Int) {
         viewModelScope.launch {
             val qari = _qariList.find { it.folderName == _selectedQari.value } ?: return@launch
-            _inProgressDownload.filter { it.qariId == qari.id && it.sura == sura }.forEach { item ->
-                _inProgressDownload.remove(item)
+            val chapter = _chapters.find { it.sura == sura } ?: return@launch
+            val isAlreadyDownloaded = withContext(Dispatchers.IO) {
+                downloadCoordinator.syncStoredDownload(qari, chapter)
             }
+            if (isAlreadyDownloaded) {
+                updateState(sura) {
+                    it.copy(
+                        isDownloaded = true,
+                        isDownloading = false,
+                        isChecking = false,
+                        isQueued = false,
+                        isFailed = false,
+                        progress = 0f,
+                        totalSize = 0L,
+                    )
+                }
+                return@launch
+            }
+            val downloadEntity = withContext(Dispatchers.IO) {
+                downloadCoordinator.queueDownload(qari, chapter)
+            }
+            applyRepositoryState(downloadEntity)
+        }
+    }
 
+    fun downloadAllFiles() {
+        viewModelScope.launch {
+            val qari = _qariList.find { it.folderName == _selectedQari.value } ?: return@launch
             withContext(Dispatchers.IO) {
-                downloadRepository.getAllDownloads()
-                    .filter { it.sura == sura && it.qariId == qari.id }.forEach {
-                        downloadRepository.delete(it.id)
-                        quranDownloader.cancelDownload(it.downloadRequest)
-                    }
+                downloadCoordinator.queueAll(qari, _chapters.toList())
             }
-
-            val destFile =
-                getSelectedQuranDirectoryPath(context) + File.separator + qari.folderName + File.separator + getSuraFileName(
-                    sura
-                )
-
-            runCatching { if (File(destFile).exists()) File(destFile).delete() }
-            val url = qari.suraZipsBaseLink + getSuraFileName(sura)
-            val id = quranDownloader.downloadFile(
-                url = url,
-                destination = File(destFile),
-                chapterName = _chapters.find { it.sura == sura }?.nameArabic ?: "-",
-                qari = _qariList.find { it.folderName == _selectedQari.value }?.name ?: "-"
-            )
-            val selectedQariId = _qariList.find { it.folderName == _selectedQari.value }?.id ?: -1
-            val downloadEntity = FileDownloadEntity(
-                downloadRequest = id,
-                downloadFile = url,
-                folderPath = destFile,
-                sura = sura,
-                qariId = selectedQariId
-            )
-            downloadRepository.insert(downloadEntity)
-            downloadRepository.getAllDownloads().lastOrNull()?.let {
-                _inProgressDownload.add(it)
+            val downloads = withContext(Dispatchers.IO) {
+                downloadRepository.getDownloadsByQari(qari.id)
             }
+            applyRepositoryStates(downloads)
+            startBackgroundStateScan(qari)
         }
     }
 
     fun cancelDownload(sura: Int) {
         viewModelScope.launch {
             val selectedQariId = _qariList.find { it.folderName == _selectedQari.value }?.id ?: -1
-            val downloadInfo = downloadRepository.getAllDownloads()
-                .find { it.sura == sura && it.qariId == selectedQariId } ?: return@launch
-            quranDownloader.cancelDownload(downloadInfo.downloadRequest)
             withContext(Dispatchers.IO) {
-                downloadRepository.delete(downloadInfo.id)
+                downloadCoordinator.cancelDownload(selectedQariId, sura)
             }
-            _inProgressDownload.removeAt(_inProgressDownload.indexOfFirst { it.downloadRequest == downloadInfo.downloadRequest })
-            val index = _selectedStateList.indexOfFirst { it.sura == sura }
-            _selectedStateList[index] = _selectedStateList[index].copy(
-                isDownloading = false, progress = 0f, totalSize = 0
-            )
+            val downloads = withContext(Dispatchers.IO) {
+                downloadRepository.getDownloadsByQari(selectedQariId)
+            }
+            applyRepositoryStates(downloads)
         }
     }
 
-    fun deleteFiles(context: Context, sura: Int) {
+    fun cancelAllDownloads() {
+        viewModelScope.launch {
+            val selectedQariId = _qariList.find { it.folderName == _selectedQari.value }?.id ?: return@launch
+            withContext(Dispatchers.IO) {
+                downloadCoordinator.cancelAllDownloads(selectedQariId)
+            }
+            val downloads = withContext(Dispatchers.IO) {
+                downloadRepository.getDownloadsByQari(selectedQariId)
+            }
+            applyRepositoryStates(downloads)
+        }
+    }
+
+    fun deleteFiles(sura: Int) {
         viewModelScope.launch {
             val ayaCount = _chapters.find { it.sura == sura }?.ayaCount ?: return@launch
             val folderName = _selectedQari.value
-            for (aya in 1..ayaCount) {
-                val internalFile = File(
-                    getQuranDirectoryInInternal(context) + File.separator + folderName + File.separator + getAyaFileName(
-                        sura, aya
-                    )
-                )
-                val externalFile = File(
-                    getQuranDirectoryInSD(context) + File.separator + folderName + File.separator + getAyaFileName(
-                        sura, aya
-                    )
-                )
-                if (internalFile.exists()) internalFile.delete()
-                if (externalFile.exists()) externalFile.delete()
+            withContext(Dispatchers.IO) {
+                downloadCoordinator.deleteDownloadedFiles(folderName, sura, ayaCount)
+                downloadRepository.getDownloadByQariAndSura(
+                    qariId = _qariList.find { it.folderName == folderName }?.id ?: -1,
+                    sura = sura,
+                )?.let { downloadRepository.delete(it.id) }
             }
-            val index = _selectedStateList.indexOfFirst { it.sura == sura }
-            _selectedStateList[index] = _selectedStateList[index].copy(isDownloaded = false)
+            updateState(sura) {
+                it.copy(
+                    isDownloaded = false,
+                    isDownloading = false,
+                    isChecking = false,
+                    isQueued = false,
+                    isFailed = false,
+                    progress = 0f,
+                    totalSize = 0L,
+                )
+            }
         }
     }
 
-    private fun updateProgress(inProgress: FileDownloadEntity) {
-        Log.e("updateProgress", "updateProgress: $inProgress")
-        val selectedQariId = _qariList.find { it.folderName == _selectedQari.value }?.id ?: -1
-        val downloadInfo =
-            _inProgressDownload.find { it.sura == inProgress.sura && it.qariId == selectedQariId }
-                ?: return
-        val query = DownloadManager.Query().setFilterById(downloadInfo.downloadRequest)
-        val cursor = quranDownloader.getDownloadManager()?.query(query)
-        if (cursor == null) {
-            val index = _selectedStateList.indexOfFirst { it.sura == inProgress.sura }
-            _selectedStateList[index] = _selectedStateList[index].copy(
+    private suspend fun loadQariStates(qari: QariEntity) {
+        _selectedQari.value = qari.folderName
+        val downloads = withContext(Dispatchers.IO) {
+            downloadCoordinator.ensureQueueProgress(qari.id)
+            downloadRepository.getDownloadsByQari(qari.id)
+        }
+        _selectedStateList.clear()
+        _chapters.forEach { chapter ->
+            _selectedStateList.add(initialState(chapter.sura, downloads.find { it.sura == chapter.sura }))
+        }
+        recalculateBatchProgress()
+        startBackgroundStateScan(qari)
+    }
+
+    private fun startBackgroundStateScan(qari: QariEntity) {
+        stateScanJob?.cancel()
+        stateScanJob = viewModelScope.launch(Dispatchers.IO) {
+            val existingDownloads = downloadRepository.getDownloadsByQari(qari.id).associateBy { it.sura }
+            _chapters.forEach { chapter ->
+                if (_selectedQari.value != qari.folderName) return@launch
+                if (existingDownloads.containsKey(chapter.sura)) return@forEach
+                val isDownloaded = downloadCoordinator.syncStoredDownload(qari, chapter)
+                withContext(Dispatchers.Main) {
+                    updateState(chapter.sura) {
+                        it.copy(
+                            isDownloaded = isDownloaded,
+                            isDownloading = false,
+                            isChecking = false,
+                            isQueued = false,
+                            isFailed = false,
+                            progress = 0f,
+                            totalSize = 0L,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun applyRepositoryStates(downloads: List<FileDownloadEntity>) {
+        val downloadsBySura = downloads.associateBy { it.sura }
+        _chapters.forEach { chapter ->
+            val currentState = _selectedStateList.find { it.sura == chapter.sura }
+            val newState = initialState(chapter.sura, downloadsBySura[chapter.sura], currentState)
+            updateState(chapter.sura, updateBatchProgress = false) { newState }
+        }
+        recalculateBatchProgress()
+    }
+
+    private fun applyRepositoryState(download: FileDownloadEntity) {
+        updateState(download.sura) {
+            initialState(download.sura, download, it)
+        }
+    }
+
+    private fun initialState(
+        sura: Int,
+        download: FileDownloadEntity?,
+        currentState: QuranDownloadItemState? = null,
+    ): QuranDownloadItemState {
+        val base = currentState ?: QuranDownloadItemState(sura = sura)
+        return when (download?.status) {
+            QuranDownloadStatus.COMPLETED -> base.copy(
                 isDownloaded = true,
                 isDownloading = false,
                 isChecking = false,
-                totalSize = 0,
-                progress = 0f
+                isQueued = false,
+                isFailed = false,
+                progress = 0f,
+                totalSize = 0L,
             )
-            _inProgressDownload.remove(downloadInfo)
-        } else cursor.use { cursor ->
-            if (cursor.moveToNext()) {
-                val totalSizeIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
-                val bytesDownloadedIndex =
-                    cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
-                val totalBytes = cursor.getLong(totalSizeIndex)
-                val downloadedBytes = cursor.getLong(bytesDownloadedIndex)
-                val isFinished = downloadedBytes == totalBytes && totalBytes > 0
-                if (isFinished) _inProgressDownload.remove(downloadInfo)
-                val index = _selectedStateList.indexOfFirst { it.sura == inProgress.sura }
-                _selectedStateList[index] = if (isFinished) _selectedStateList[index].copy(
-                    isDownloaded = true,
+
+            QuranDownloadStatus.DOWNLOADING -> base.copy(
+                isDownloaded = false,
+                isDownloading = true,
+                isChecking = false,
+                isQueued = false,
+                isFailed = false,
+            )
+
+            QuranDownloadStatus.UNZIPPING -> base.copy(
+                isDownloaded = false,
+                isDownloading = false,
+                isChecking = true,
+                isQueued = false,
+                isFailed = false,
+                progress = 0f,
+                totalSize = 0L,
+            )
+
+            QuranDownloadStatus.QUEUED -> base.copy(
+                isDownloaded = false,
+                isDownloading = false,
+                isChecking = false,
+                isQueued = true,
+                isFailed = false,
+                progress = 0f,
+                totalSize = 0L,
+            )
+
+            QuranDownloadStatus.FAILED -> base.copy(
+                isDownloaded = false,
+                isDownloading = false,
+                isChecking = false,
+                isQueued = false,
+                isFailed = true,
+                progress = 0f,
+                totalSize = 0L,
+            )
+
+            else -> if (currentState == null) base.copy(
+                isDownloaded = false,
+                isDownloading = false,
+                isChecking = true,
+                isQueued = false,
+                isFailed = false,
+                progress = 0f,
+                totalSize = 0L,
+            ) else base.copy(
+                isDownloaded = false,
+                isDownloading = false,
+                isChecking = currentState.isChecking,
+                isQueued = false,
+                isFailed = false,
+                progress = 0f,
+                totalSize = 0L,
+            )
+        }
+    }
+
+    private fun updateProgress(
+        inProgress: FileDownloadEntity,
+        snapshot: QuranDownloadSnapshot?,
+    ) {
+        when (snapshot?.status) {
+            DownloadManager.STATUS_PENDING,
+            DownloadManager.STATUS_PAUSED,
+            DownloadManager.STATUS_RUNNING,
+            -> {
+                val totalBytes = snapshot.totalBytes.coerceAtLeast(0L)
+                val progress =
+                    if (totalBytes > 0) snapshot.downloadedBytes.toFloat() / totalBytes.toFloat() else 0f
+                updateState(inProgress.sura) {
+                    it.copy(
+                        isDownloaded = false,
+                        isDownloading = true,
+                        isChecking = false,
+                        isQueued = false,
+                        isFailed = false,
+                        totalSize = totalBytes,
+                        progress = progress,
+                    )
+                }
+            }
+
+            DownloadManager.STATUS_SUCCESSFUL -> updateState(inProgress.sura) {
+                it.copy(
+                    isDownloaded = false,
+                    isDownloading = false,
+                    isChecking = true,
+                    isQueued = false,
+                    isFailed = false,
+                    progress = 1f,
+                )
+            }
+
+            DownloadManager.STATUS_FAILED -> updateState(inProgress.sura) {
+                it.copy(
+                    isDownloaded = false,
                     isDownloading = false,
                     isChecking = false,
-                    totalSize = 0,
-                    progress = 0f
-                )
-                else _selectedStateList[index].copy(
-                    isDownloading = true,
-                    isChecking = false,
-                    totalSize = totalBytes,
-                    progress = downloadedBytes.toFloat() / totalBytes
+                    isQueued = false,
+                    isFailed = true,
+                    progress = 0f,
+                    totalSize = 0L,
                 )
             }
         }
     }
 
-    private fun checkFiles(context: Context, folderName: String, sura: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
+    private fun updateState(
+        sura: Int,
+        updateBatchProgress: Boolean = true,
+        transformer: (QuranDownloadItemState) -> QuranDownloadItemState,
+    ) {
+        val index = _selectedStateList.indexOfFirst { it.sura == sura }
+        if (index == -1) return
+        _selectedStateList[index] = transformer(_selectedStateList[index])
+        if (updateBatchProgress) recalculateBatchProgress()
+    }
 
-            val chapter = _chapters.find { it.sura == sura } ?: return@launch
-            val internalZip =
-                getQuranDirectoryInInternal(context) + File.separator + folderName + File.separator +
-                        getSuraFileName(sura)
-            val externalZip =
-                getQuranDirectoryInSD(context) + File.separator + folderName + File.separator +
-                        getSuraFileName(sura)
-
-            runCatching {
-                File(internalZip).let {
-                    if (it.exists()) {
-                        ZipFile(it).extractAll(it.parent)
-                        it.delete()
-                    }
-                }
-                File(externalZip).let {
-                    if (it.exists()) {
-                        ZipFile(it).extractAll(it.parent)
-                        it.delete()
-                    }
-                }
-                var allFilesExist = true
-
-                for (aya in 1..chapter.ayaCount) {
-                    val internalFile = File(
-                        getQuranDirectoryInInternal(context) + File.separator + folderName +
-                                File.separator + getAyaFileName(sura, aya)
-                    )
-                    val externalFile = File(
-                        getQuranDirectoryInSD(context) + File.separator + folderName +
-                                File.separator + getAyaFileName(sura, aya)
-                    )
-                    if (!internalFile.exists() && !externalFile.exists()) {
-                        allFilesExist = false
-                        break
-                    }
-                }
-                val index = _selectedStateList.indexOfFirst { it.sura == sura }
-                _selectedStateList[index] =
-                    _selectedStateList[index].copy(isChecking = false, isDownloaded = allFilesExist)
-            }.onFailure {
-                val index = _selectedStateList.indexOfFirst { it.sura == sura }
-                _selectedStateList[index] =
-                    _selectedStateList[index].copy(isChecking = false, isDownloaded = false)
-                File(internalZip).let { file ->
-                    if (file.exists()) file.delete()
-                }
-                File(externalZip).let { file ->
-                    if (file.exists()) file.delete()
-                }
-                logException(it)
-            }
-        }
-    }//end of checkFiles
+    private fun recalculateBatchProgress() {
+        val currentDownload = _selectedStateList.firstOrNull { it.isDownloading }
+        _batchProgress.value = QuranBatchProgressState(
+            qariId = _qariList.find { it.folderName == _selectedQari.value }?.id ?: -1,
+            qariName = _qariList.find { it.folderName == _selectedQari.value }?.name.orEmpty(),
+            totalSuras = _chapters.size,
+            readyCount = _selectedStateList.count { it.isDownloaded },
+            failedCount = _selectedStateList.count { it.isFailed },
+            queuedCount = _selectedStateList.count { it.isQueued },
+            downloadingCount = _selectedStateList.count { it.isDownloading },
+            activeCount = _selectedStateList.count { it.isDownloading || it.isChecking },
+            currentSura = currentDownload?.sura,
+            currentProgress = currentDownload?.progress ?: 0f,
+        )
+    }
 
     override fun onCleared() {
         super.onCleared()
         progressUpdateJob?.cancel()
+        stateScanJob?.cancel()
     }
 }

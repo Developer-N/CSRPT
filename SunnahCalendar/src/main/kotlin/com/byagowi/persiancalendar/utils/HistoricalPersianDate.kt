@@ -21,7 +21,7 @@ private val fasliDaysNames = listOf(
     "اورمزد", "وهمن", "اردیبهشت", "شهریور", "سپندارمزد", "خورداد", "امرداد", "دی‌بآذر",
     "آذر", "آبان", "خور (خیر)", "ماه", "تیر", "گوش", "دی‌بمهر", "مهر",
     "سروش", "رشن", "فروردین", "ورهرام", "رام", "باد", "دی‌بدین",
-    "دین", "ارد", "اشتاد", "آسمان", "زامیاد", "مانتره‌سپند", "انارام"
+    "دین", "ارد", "اشتاد", "آسمان", "زامیاد", "مانتره‌سپند", "انارام",
 )
 
 private const val leapYearDayName = "اورداد"
@@ -33,12 +33,16 @@ private val fasliMonthNames = listOf(
     "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
 )
 
+private val fasliAlternativeMonthNames = listOf(
+    "فَرَوَشی", "اشاوهیشتا", "هه‌اورتات", "تِشترَیا", "اَمرتات", "خشتره‌ویریه",
+    "میترا", "آبان", "آترا", "دتوشو", "وهومن", "سپنتاآرمیتی",
+)
+
 @VisibleForTesting
 fun fasliDayName(dayOfYear: Int): String {
     val dayOfMonth = (dayOfYear - 1) % 30
     val month = (dayOfYear - 1) / 30
-    return ((if (month == 12) lastDayOfYearNames else fasliDaysNames)[dayOfMonth]) +
-            if (month == 12) "" else " و ${fasliMonthNames[month]} ماه"
+    return ((if (month == 12) lastDayOfYearNames else fasliDaysNames)[dayOfMonth]) + if (month == 12) "" else " و ${fasliMonthNames[month]} ماه"
 }
 // endregion
 
@@ -52,18 +56,20 @@ private val jalaliMonthNames = listOf(
 fun jalaliName(persianYear: Int?, dayOfYear: Int): String {
     val dayOfMonth = (dayOfYear - 1) % 30
     return when (val month = (dayOfYear - 1) / 30) {
-        12 -> "روز " + numeral.value.format(dayOfMonth + 1) + " خمسهٔ جلالی"
-        else -> numeral.value.format(dayOfMonth + 1) + " " + jalaliMonthNames[month] + " جلالی"
-    } + (if (persianYear != null) " " + numeral.value.format(persianYear - 457) else "")
+        12 -> "روز " + numeral.format(dayOfMonth + 1) + " خمسهٔ"
+        else -> numeral.format(dayOfMonth + 1) + " " + jalaliMonthNames[month]
+    } + (if (persianYear != null) " " + numeral.format(persianYear + jalaliOffset) else "") + " جلالی"
 }
 // endregion
 
 // Looks better with Persian as Roozbeh
-val persianDelimiter = " ــــ "
+const val persianDelimiter = " ــــ "
 
 fun jalaliAndHistoricalName(persianDate: PersianDate, jdn: Jdn): String {
     val dayOfYear = persianDayOfYear(persianDate, jdn)
-    return jalaliName(persianDate.year, dayOfYear) + persianDelimiter + fasliDayName(dayOfYear)
+    val persianYear = persianDate.year
+    val jalali = jalaliName(persianYear, dayOfYear)
+    return jalali + persianDelimiter + fasliDayName(dayOfYear) + " " + numeral.format(persianYear + zoroastrianismYearOffset) + " زرتشتیان"
 }
 
 fun jalaliDayOfYear(date: PersianDate): String {

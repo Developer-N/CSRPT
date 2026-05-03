@@ -25,24 +25,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.byagowi.persiancalendar.ui.utils.SettingsHorizontalPaddingItem
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BaseAppDialog(
-    title: (@Composable () -> Unit)?,
+fun BaseAppDialog(
     onDismissRequest: () -> Unit,
-    neutralButton: (@Composable () -> Unit)?,
-    confirmButton: (@Composable () -> Unit)?,
-    dismissButton: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+    title: (@Composable () -> Unit)? = null,
+    neutralButton: (@Composable () -> Unit)? = null,
+    confirmButton: (@Composable () -> Unit)? = null,
+    dismissButton: (@Composable () -> Unit)? = null,
+    properties: DialogProperties = DialogProperties(),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    BasicAlertDialog(onDismissRequest = onDismissRequest) {
+    @OptIn(ExperimentalMaterial3Api::class) BasicAlertDialog(
+        modifier = modifier,
+        onDismissRequest = onDismissRequest,
+        properties = properties,
+    ) {
         DialogSurface {
             Column {
                 title?.also { title ->
                     CompositionLocalProvider(
-                        LocalTextStyle provides MaterialTheme.typography.headlineSmall
+                        LocalTextStyle provides MaterialTheme.typography.headlineSmall,
                     ) {
                         Box(
                             Modifier.padding(
@@ -56,7 +62,7 @@ private fun BaseAppDialog(
                 }
 
                 CompositionLocalProvider(
-                    LocalTextStyle provides MaterialTheme.typography.bodyMedium
+                    LocalTextStyle provides MaterialTheme.typography.bodyMedium,
                 ) {
                     Box(
                         Modifier
@@ -84,8 +90,9 @@ private fun BaseAppDialog(
 
 @Composable
 fun AppDialog(
-    title: (@Composable () -> Unit)? = null,
     onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: (@Composable () -> Unit)? = null,
     neutralButton: (@Composable () -> Unit)? = null,
     confirmButton: (@Composable () -> Unit)? = null,
     dismissButton: (@Composable () -> Unit)? = null,
@@ -98,6 +105,7 @@ fun AppDialog(
         neutralButton = neutralButton,
         confirmButton = confirmButton,
         dismissButton = dismissButton,
+        modifier = modifier,
     ) {
         Column(
             modifier = Modifier
@@ -111,8 +119,9 @@ fun AppDialog(
 
 @Composable
 fun AppDialogWithLazyColumn(
-    title: (@Composable () -> Unit)? = null,
     onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: (@Composable () -> Unit)? = null,
     neutralButton: (@Composable () -> Unit)? = null,
     confirmButton: (@Composable () -> Unit)? = null,
     dismissButton: (@Composable () -> Unit)? = null,
@@ -120,6 +129,7 @@ fun AppDialogWithLazyColumn(
     content: LazyListScope.() -> Unit,
 ) {
     BaseAppDialog(
+        modifier = modifier,
         title = title,
         onDismissRequest = onDismissRequest,
         neutralButton = neutralButton,

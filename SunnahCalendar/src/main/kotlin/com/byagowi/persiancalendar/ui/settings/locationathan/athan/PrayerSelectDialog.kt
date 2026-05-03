@@ -13,7 +13,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -34,22 +33,31 @@ import com.byagowi.persiancalendar.utils.splitFilterNotEmpty
 import com.byagowi.persiancalendar.utils.startAthan
 
 @Composable
-fun PrayerSelectDialog(onDismissRequest: () -> Unit) {
+fun PrayerSelectDialog(
+    modifier: Modifier = Modifier,
+    onDismissRequest: () -> Unit,
+) {
     val context = LocalContext.current
-    val alarms = rememberSaveable(
-        saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() })
-    ) {
+    val alarms = rememberSaveable {
         context.preferences.getString(PREF_ATHAN_ALARM, null).orEmpty()
             .splitFilterNotEmpty(",").mapNotNull(PrayTime::fromName).toMutableStateList()
     }
     AppDialog(
+        modifier = modifier,
         onDismissRequest = onDismissRequest,
         title = { Text(stringResource(R.string.athan_alarm)) },
         confirmButton = {
-            TextButton(onClick = {
-                onDismissRequest()
-                context.preferences.edit { putString(PREF_ATHAN_ALARM, alarms.joinToString(",")) }
-            }) { Text(stringResource(R.string.accept)) }
+            TextButton(
+                onClick = {
+                    onDismissRequest()
+                    context.preferences.edit {
+                        putString(
+                            PREF_ATHAN_ALARM,
+                            alarms.joinToString(","),
+                        )
+                    }
+                },
+            ) { Text(stringResource(R.string.accept)) }
         },
         dismissButton = {
             TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.cancel)) }
@@ -60,7 +68,7 @@ fun PrayerSelectDialog(onDismissRequest: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .toggleable(value = alarm in alarms, role = Role.Checkbox) {
-                        if (it) alarms.add(alarm) else alarms.remove(alarm)
+                        if (it) alarms += alarm else alarms -= alarm
                     }
                     .padding(horizontal = SettingsHorizontalPaddingItem.dp)
                     .height(SettingsItemHeight.dp),
@@ -75,8 +83,12 @@ fun PrayerSelectDialog(onDismissRequest: () -> Unit) {
 }
 
 @Composable
-fun PrayerSelectPreviewDialog(onDismissRequest: () -> Unit) {
+fun PrayerSelectPreviewDialog(
+    modifier: Modifier = Modifier,
+    onDismissRequest: () -> Unit,
+) {
     AppDialog(
+        modifier = modifier,
         onDismissRequest = onDismissRequest,
         title = { Text(stringResource(R.string.preview)) },
         dismissButton = {
@@ -94,7 +106,7 @@ fun PrayerSelectPreviewDialog(onDismissRequest: () -> Unit) {
                         startAthan(context, it.name, null)
                     }
                     .height(SettingsItemHeight.dp)
-                    .padding(horizontal = SettingsHorizontalPaddingItem.dp)
+                    .padding(horizontal = SettingsHorizontalPaddingItem.dp),
             ) { Text(stringResource(it.stringRes)) }
         }
     }

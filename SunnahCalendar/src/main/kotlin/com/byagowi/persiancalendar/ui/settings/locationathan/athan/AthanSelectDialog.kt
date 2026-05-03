@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.core.content.edit
-import androidx.core.os.bundleOf
 import com.byagowi.persiancalendar.PREF_ATHAN_NAME
 import com.byagowi.persiancalendar.PREF_ATHAN_URI
 import com.byagowi.persiancalendar.R
@@ -49,9 +46,11 @@ import com.byagowi.persiancalendar.utils.showUnsupportedActionToast
 import java.io.File
 
 @Composable
-fun AthanSelectDialog(onDismissRequest: () -> Unit) {
+fun AthanSelectDialog(
+    modifier: Modifier = Modifier,
+    onDismissRequest: () -> Unit,
+) {
     val context = LocalContext.current
-    val language by language.collectAsState()
 
     fun commonDialogCallback(uri: Uri?, action: (Uri) -> (Pair<String, Uri>?)) {
         onDismissRequest()
@@ -75,7 +74,7 @@ fun AthanSelectDialog(onDismissRequest: () -> Unit) {
         Toast.makeText(context, R.string.custom_notification_is_set, Toast.LENGTH_SHORT).show()
     }
     val soundFilePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
+        ActivityResultContracts.OpenDocument(),
     ) {
         commonDialogCallback(it) callback@{ uri ->
             context.contentResolver.openInputStream(uri)?.use { inputStream ->
@@ -98,6 +97,7 @@ fun AthanSelectDialog(onDismissRequest: () -> Unit) {
             TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.cancel)) }
         },
         title = { Text(stringResource(R.string.custom_athan)) },
+        modifier = modifier,
     ) {
         val resources = LocalResources.current
         remember<List<Pair<Int, () -> Unit>>> {
@@ -105,13 +105,13 @@ fun AthanSelectDialog(onDismissRequest: () -> Unit) {
                 R.string.default_athan to R.raw.special,
                 R.string.abdulbasit to R.raw.abdulbasit,
                 R.string.moazzenzadeh to R.raw.moazzenzadeh,
-                R.string.entezar to R.raw.entezar
+                R.string.entezar to R.raw.entezar,
             ).map { (stringId, rawId) ->
                 stringId to {
                     AthanNotification.invalidateChannel(context)
                     context.preferences.edit {
                         putString(PREF_ATHAN_URI, resources.getRawUri(rawId))
-                        putString(PREF_ATHAN_NAME, context.getString(stringId))
+                        putString(PREF_ATHAN_NAME, resources.getString(stringId))
                     }
                     onDismissRequest()
                 }
@@ -135,12 +135,12 @@ fun AthanSelectDialog(onDismissRequest: () -> Unit) {
                                 "audio/ogg", // oga ogg opus spx
                                 "audio/mp4", // m4a
                                 "audio/x-wav", // wav
-                            )
+                            ),
                         )
                         if (language.isPersianOrDari) Toast.makeText(
                             context,
                             "پرونده‌ای صوتی، برای نمونه «mp3»، انتخاب کنید",
-                            Toast.LENGTH_LONG
+                            Toast.LENGTH_LONG,
                         ).show()
                     }.onFailure(logException).onFailure {
                         showUnsupportedActionToast(context)
@@ -161,15 +161,17 @@ fun AthanSelectDialog(onDismissRequest: () -> Unit) {
 }
 
 private class PickRingtoneContract : ActivityResultContract<Unit, Uri?>() {
-    override fun createIntent(context: Context, input: Unit): Intent =
-        Intent(RingtoneManager.ACTION_RINGTONE_PICKER).putExtras(
-            bundleOf(
-                RingtoneManager.EXTRA_RINGTONE_TYPE to RingtoneManager.TYPE_ALL,
-                RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT to true,
-                RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT to true,
-                RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI to Settings.System.DEFAULT_NOTIFICATION_URI,
+    override fun createIntent(context: Context, input: Unit): Intent {
+        return Intent(RingtoneManager.ACTION_RINGTONE_PICKER).also {
+            it.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
+            it.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            it.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+            it.putExtra(
+                RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,
+                Settings.System.DEFAULT_NOTIFICATION_URI,
             )
-        )
+        }
+    }
 
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
         return if (resultCode == Activity.RESULT_OK) IntentCompat.getParcelableExtra(

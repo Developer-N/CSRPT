@@ -8,6 +8,7 @@ import androidx.media3.common.MediaMetadata
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.global.numeral
 import ir.namoo.commons.utils.appPrefsLite
+import ir.namoo.commons.utils.digitsOf
 import ir.namoo.quran.chapters.data.ChapterEntity
 import ir.namoo.quran.qari.QariEntity
 import ir.namoo.quran.qari.getQariLocalPhotoFile
@@ -24,6 +25,65 @@ import ir.namoo.quran.utils.getSuraFileName
 import net.lingala.zip4j.ZipFile
 import java.io.File
 
+data class QuranPlaybackLocation(
+    val sura: Int,
+    val aya: Int,
+)
+
+data class QuranAudioFolders(
+    val quranFolder: String,
+    val translateFolder: String,
+)
+
+fun MediaItem?.toQuranPlaybackLocationOrNull(): QuranPlaybackLocation? {
+    val parts = this?.mediaMetadata?.title?.toString().orEmpty().split("|")
+    if (parts.size < 2) return null
+    val sura = parts[0].digitsOf().toIntOrNull() ?: return null
+    val aya = parts[1].digitsOf().toIntOrNull() ?: return null
+    return QuranPlaybackLocation(sura = sura, aya = aya)
+}
+
+fun resolveQuranAudioFolders(context: Context, fileName: String): QuranAudioFolders {
+    val selectedQari = context.appPrefsLite.getString(PREF_SELECTED_QARI, DEFAULT_SELECTED_QARI)
+        ?: DEFAULT_SELECTED_QARI
+    val selectedTranslate =
+        context.appPrefsLite.getString(PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY)
+            ?: DEFAULT_TRANSLATE_TO_PLAY
+
+    val quranFolder = if (
+        File(
+            getQuranDirectoryInInternal(context) + File.separator + selectedQari +
+                if (fileName.isNotEmpty()) File.separator + fileName else ""
+        ).exists()
+    ) {
+        getQuranDirectoryInInternal(context) + File.separator + selectedQari
+    } else {
+        getQuranDirectoryInSD(context) + File.separator + selectedQari
+    }
+
+    val translateFolder = if (
+        File(
+            getQuranDirectoryInInternal(context) + File.separator + selectedTranslate +
+                if (fileName.isNotEmpty()) File.separator + fileName else ""
+        ).exists()
+    ) {
+        getQuranDirectoryInInternal(context) + File.separator + selectedTranslate
+    } else {
+        getQuranDirectoryInSD(context) + File.separator + selectedTranslate
+    }
+
+    return QuranAudioFolders(quranFolder = quranFolder, translateFolder = translateFolder)
+}
+
+private fun extractZipIfExists(zipPath: String) {
+    File(zipPath).let { file ->
+        if (!file.exists()) return
+        runCatching { ZipFile(file).extractAll(file.parent) }
+            .onFailure { file.delete() }
+            .onSuccess { file.delete() }
+    }
+}
+
 fun getPlayList(
     context: Context,
     sura: Int,
@@ -34,7 +94,6 @@ fun getPlayList(
     chapter: ChapterEntity?
 ): List<MediaItem> {
     val result = mutableListOf<MediaItem>()
-    val numeral = numeral.value
     val playType = context.appPrefsLite.getInt(PREF_PLAY_TYPE, DEFAULT_PLAY_TYPE)
     val q = qariList.find { folderName.contains(it.folderName) }
     val t = qariList.find { translateFolderName.contains(it.folderName) }
@@ -126,6 +185,8 @@ fun getPlayList(
 
 fun isQuranDownloaded(context: Context, sura: Int): Boolean {
     if (context.appPrefsLite.getInt(PREF_PLAY_TYPE, DEFAULT_PLAY_TYPE) == 3) return true
+    val selectedQari = context.appPrefsLite.getString(PREF_SELECTED_QARI, DEFAULT_SELECTED_QARI)
+        ?: DEFAULT_SELECTED_QARI
     if (File(
             getQuranDirectoryInInternal(context) + File.separator + context.appPrefsLite.getString(
                 PREF_SELECTED_QARI, DEFAULT_SELECTED_QARI
@@ -140,17 +201,9 @@ fun isQuranDownloaded(context: Context, sura: Int): Boolean {
     ) return true
     //if zip file is exist extract it and then recheck
     val internalZip =
-        getQuranDirectoryInInternal(context) + File.separator + context.appPrefsLite.getString(
-            PREF_SELECTED_QARI, DEFAULT_SELECTED_QARI
-        ) + File.separator + getSuraFileName(
-            sura
-        )
-    File(internalZip).let { file ->
-        if (file.exists()) {
-            runCatching { ZipFile(file).extractAll(file.parent) }.onFailure { _ -> file.delete() }
-                .onSuccess { _ -> file.delete() }
-        }
-    }
+        getQuranDirectoryInInternal(context) + File.separator + selectedQari + File.separator +
+            getSuraFileName(sura)
+    extractZipIfExists(internalZip)
 
     if (File(
             getQuranDirectoryInInternal(context) + File.separator + context.appPrefsLite.getString(
@@ -160,17 +213,9 @@ fun isQuranDownloaded(context: Context, sura: Int): Boolean {
     ) return true
 
     val externalZip =
-        getQuranDirectoryInSD(context) + File.separator + context.appPrefsLite.getString(
-            PREF_SELECTED_QARI, DEFAULT_SELECTED_QARI
-        ) + File.separator + getSuraFileName(
-            sura
-        )
-    File(externalZip).let {
-        if (it.exists()) {
-            ZipFile(it).extractAll(it.parent)
-            it.delete()
-        }
-    }
+        getQuranDirectoryInSD(context) + File.separator + selectedQari + File.separator +
+            getSuraFileName(sura)
+    extractZipIfExists(externalZip)
 
     return File(
         getQuranDirectoryInSD(context) + File.separator + context.appPrefsLite.getString(
@@ -181,6 +226,9 @@ fun isQuranDownloaded(context: Context, sura: Int): Boolean {
 
 fun isTranslateDownloaded(context: Context, sura: Int): Boolean {
     if (context.appPrefsLite.getInt(PREF_PLAY_TYPE, DEFAULT_PLAY_TYPE) == 2) return true
+    val selectedTranslate =
+        context.appPrefsLite.getString(PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY)
+            ?: DEFAULT_TRANSLATE_TO_PLAY
     if (File(
             getQuranDirectoryInInternal(context) + "/" + context.appPrefsLite.getString(
                 PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY
@@ -196,17 +244,9 @@ fun isTranslateDownloaded(context: Context, sura: Int): Boolean {
     ) return true
     //if zip file is exist extract it and then recheck
     val internalZip =
-        getQuranDirectoryInInternal(context) + File.separator + context.appPrefsLite.getString(
-            PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY
-        ) + File.separator + getSuraFileName(
-            sura
-        )
-    File(internalZip).let {
-        if (it.exists()) {
-            ZipFile(it).extractAll(it.parent)
-            it.delete()
-        }
-    }
+        getQuranDirectoryInInternal(context) + File.separator + selectedTranslate +
+            File.separator + getSuraFileName(sura)
+    extractZipIfExists(internalZip)
     if (File(
             getQuranDirectoryInInternal(context) + "/" + context.appPrefsLite.getString(
                 PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY
@@ -215,17 +255,9 @@ fun isTranslateDownloaded(context: Context, sura: Int): Boolean {
     ) return true
 
     val externalZip =
-        getQuranDirectoryInSD(context) + File.separator + context.appPrefsLite.getString(
-            PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY
-        ) + File.separator + getSuraFileName(
-            sura
-        )
-    File(externalZip).let {
-        if (it.exists()) {
-            ZipFile(it).extractAll(it.parent)
-            it.delete()
-        }
-    }
+        getQuranDirectoryInSD(context) + File.separator + selectedTranslate + File.separator +
+            getSuraFileName(sura)
+    extractZipIfExists(externalZip)
     return File(
         getQuranDirectoryInSD(context) + "/" + context.appPrefsLite.getString(
             PREF_TRANSLATE_TO_PLAY, DEFAULT_TRANSLATE_TO_PLAY

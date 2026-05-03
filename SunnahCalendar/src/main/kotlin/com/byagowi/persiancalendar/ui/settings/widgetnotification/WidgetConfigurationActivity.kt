@@ -1,19 +1,19 @@
 package com.byagowi.persiancalendar.ui.settings.widgetnotification
 
+import android.annotation.SuppressLint
+import android.widget.RemoteViews
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpSize
 import com.byagowi.persiancalendar.OTHER_CALENDARS_KEY
 import com.byagowi.persiancalendar.entities.Clock
 import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.global.coordinates
 import com.byagowi.persiancalendar.global.mainCalendar
-import com.byagowi.persiancalendar.global.prefersWidgetsDynamicColorsFlow
+import com.byagowi.persiancalendar.global.prefersWidgetsDynamicColors
 import com.byagowi.persiancalendar.global.spacedComma
 import com.byagowi.persiancalendar.global.whatToShowOnWidgets
+import com.byagowi.persiancalendar.ui.settings.interfacecalendar.WeekOfYearSetting
 import com.byagowi.persiancalendar.utils.calculatePrayTimes
 import com.byagowi.persiancalendar.utils.create1x1RemoteViews
 import com.byagowi.persiancalendar.utils.create2x2RemoteViews
@@ -29,207 +29,167 @@ import com.byagowi.persiancalendar.utils.dayTitleSummary
 import com.byagowi.persiancalendar.utils.preferences
 import java.util.GregorianCalendar
 
+@SuppressLint("ComposeUnstableReceiver")
 class Widget1x1ConfigurationActivity : BaseWidgetConfigurationActivity() {
-    @Composable
-    override fun Preview(appWidgetId: Int) {
-        WidgetPreview { context, width, height ->
-            create1x1RemoteViews(
-                context, width, height, Jdn.today() on mainCalendar, preferences, appWidgetId
-            )
-        }
+    override fun preview(size: DpSize): RemoteViews {
+        return create1x1RemoteViews(
+            this, size, Jdn.today() on mainCalendar, preferences, appWidgetId,
+        )
     }
 
     @Composable
-    override fun ColumnScope.Settings(appWidgetId: Int) {
-        WidgetTextScale(appWidgetId)
+    override fun ColumnScope.Settings() {
+        TextScaleSettings()
         WidgetColoringSettings()
     }
 }
 
+@SuppressLint("ComposeUnstableReceiver")
 class Widget4x1ConfigurationActivity : BaseWidgetConfigurationActivity() {
-    @Composable
-    override fun Preview(appWidgetId: Int) {
+    override fun preview(size: DpSize): RemoteViews {
         val jdn = Jdn.today()
         val today = jdn on mainCalendar
         val clock = Clock(GregorianCalendar())
-        WidgetPreview { context, width, height ->
-            val subtitle = dateStringOfOtherCalendars(jdn, spacedComma)
-            val widgetTitle = dayTitleSummary(
-                jdn,
-                today,
-                calendarNameInLinear = OTHER_CALENDARS_KEY in whatToShowOnWidgets.value,
-            )
-            create4x1RemoteViews(
-                context, width, height, jdn, today, widgetTitle, subtitle, clock,
-                preferences, appWidgetId,
-            )
-        }
+        val subtitle = dateStringOfOtherCalendars(jdn, spacedComma)
+        val widgetTitle = dayTitleSummary(
+            jdn,
+            today,
+            calendarNameInLinear = OTHER_CALENDARS_KEY in whatToShowOnWidgets,
+        )
+        return create4x1RemoteViews(
+            this, size, jdn, today, widgetTitle, subtitle, clock,
+            preferences, appWidgetId,
+        )
     }
 
     @Composable
-    override fun ColumnScope.Settings(appWidgetId: Int) {
-        WidgetTextScale(appWidgetId)
+    override fun ColumnScope.Settings() {
+        TextScaleSettings()
         WidgetSettings()
     }
 }
 
+@SuppressLint("ComposeUnstableReceiver")
 class Widget2x2ConfigurationActivity : BaseWidgetConfigurationActivity() {
-    @Composable
-    override fun Preview(appWidgetId: Int) {
+    override fun preview(size: DpSize): RemoteViews {
         val jdn = Jdn.today()
         val today = jdn on mainCalendar
         val clock = Clock(GregorianCalendar())
-        val coordinates by coordinates.collectAsState()
         val prayTimes = coordinates?.calculatePrayTimes()
-        key(prayTimes) {
-            WidgetPreview(200.dp) { context, width, height ->
-                val subtitle = dateStringOfOtherCalendars(jdn, spacedComma)
-                val widgetTitle = dayTitleSummary(
-                    jdn,
-                    today,
-                    calendarNameInLinear = OTHER_CALENDARS_KEY in whatToShowOnWidgets.value,
-                )
-                create2x2RemoteViews(
-                    context, width, height, jdn, today, widgetTitle, subtitle, prayTimes,
-                    clock, preferences, appWidgetId,
-                )
-            }
-        }
+        val subtitle = dateStringOfOtherCalendars(jdn, spacedComma)
+        val widgetTitle = dayTitleSummary(
+            jdn,
+            today,
+            calendarNameInLinear = OTHER_CALENDARS_KEY in whatToShowOnWidgets,
+        )
+        return create2x2RemoteViews(
+            this, size, jdn, today, widgetTitle, subtitle, prayTimes,
+            clock, preferences, appWidgetId,
+        )
     }
 
     @Composable
-    override fun ColumnScope.Settings(appWidgetId: Int) {
-        WidgetTextScale(appWidgetId)
+    override fun ColumnScope.Settings() {
+        TextScaleSettings()
         WidgetSettings()
     }
 }
 
+@SuppressLint("ComposeUnstableReceiver")
 class Widget4x2ConfigurationActivity : BaseWidgetConfigurationActivity() {
-    @Composable
-    override fun Preview(appWidgetId: Int) {
-        val coordinates by coordinates.collectAsState()
-        val prayTimes = coordinates?.calculatePrayTimes()
-        key(prayTimes) {
-            WidgetPreview(180.dp) { context, width, height ->
-                val jdn = Jdn.today()
-                val date = jdn on mainCalendar
-                val clock = Clock(GregorianCalendar())
-                create4x2RemoteViews(
-                    context,
-                    width,
-                    height,
-                    Jdn.today(),
-                    date,
-                    clock,
-                    prayTimes,
-                    preferences,
-                    appWidgetId,
-                )
-            }
-        }
+    override fun preview(size: DpSize): RemoteViews {
+        val jdn = Jdn.today()
+        val date = jdn on mainCalendar
+        val clock = Clock(GregorianCalendar())
+        return create4x2RemoteViews(
+            this,
+            size,
+            Jdn.today(),
+            date,
+            clock,
+            coordinates?.calculatePrayTimes(),
+            preferences,
+            appWidgetId,
+        )
     }
 
     @Composable
-    override fun ColumnScope.Settings(appWidgetId: Int) {
-        WidgetTextScale(appWidgetId)
+    override fun ColumnScope.Settings() {
+        TextScaleSettings()
         WidgetSettings()
 //        SettingsSectionLayout(R.string.location)
 //        LocationSettings()
     }
 }
 
+@SuppressLint("ComposeUnstableReceiver")
 class WidgetWeekViewConfigurationActivity : BaseWidgetConfigurationActivity() {
-    @Composable
-    override fun Preview(appWidgetId: Int) {
-        WidgetPreview(112.dp) { context, width, height ->
-            val today = Jdn.today()
-            val date = today on mainCalendar
-            createWeekViewRemoteViews(context, width, height, date, today, preferences, appWidgetId)
-        }
+    override fun preview(size: DpSize): RemoteViews {
+        val today = Jdn.today()
+        val date = today on mainCalendar
+        return createWeekViewRemoteViews(this, size, date, today, preferences, appWidgetId)
     }
 
     @Composable
-    override fun ColumnScope.Settings(appWidgetId: Int) {
-        WidgetTextScale(appWidgetId)
+    override fun ColumnScope.Settings() {
+        TextScaleSettings()
         WidgetColoringSettings()
     }
 }
 
+@SuppressLint("ComposeUnstableReceiver")
 class WidgetSunViewConfigurationActivity : BaseWidgetConfigurationActivity() {
-    @Composable
-    override fun Preview(appWidgetId: Int) {
-        val coordinates by coordinates.collectAsState()
-        val prayTimes = coordinates?.calculatePrayTimes()
-        key(prayTimes) {
-            WidgetPreview { context, width, height ->
-                createSunViewRemoteViews(context, width, height, prayTimes)
-            }
-        }
-    }
+    override fun preview(size: DpSize): RemoteViews =
+        createSunViewRemoteViews(this, size, System.currentTimeMillis())
 
     @Composable
-    override fun ColumnScope.Settings(appWidgetId: Int) {
+    override fun ColumnScope.Settings() {
         WidgetColoringSettings()
 //        SettingsSectionLayout(R.string.location)
 //        LocationSettings()
     }
 }
 
+@SuppressLint("ComposeUnstableReceiver")
 class WidgetMapConfigurationActivity : BaseWidgetConfigurationActivity() {
-    @Composable
-    override fun Preview(appWidgetId: Int) {
-        WidgetPreview { context, width, height ->
-            createMapRemoteViews(context, width, height, System.currentTimeMillis())
-        }
-    }
+    override fun preview(size: DpSize): RemoteViews =
+        createMapRemoteViews(this, size, System.currentTimeMillis())
 
     @Composable
-    override fun ColumnScope.Settings(appWidgetId: Int) {
-        val prefersWidgetsDynamicColors by prefersWidgetsDynamicColorsFlow.collectAsState()
+    override fun ColumnScope.Settings() {
         WidgetDynamicColorsGlobalSettings(prefersWidgetsDynamicColors)
     }
 }
 
+@SuppressLint("ComposeUnstableReceiver")
 class WidgetMonthViewConfigurationActivity : BaseWidgetConfigurationActivity() {
-    @Composable
-    override fun Preview(appWidgetId: Int) {
-        WidgetPreview(360.dp) { context, width, height ->
-            val today = Jdn.today()
-            createMonthViewRemoteViews(context, width, height, true, today)
-        }
-    }
+    override fun preview(size: DpSize): RemoteViews =
+        createMonthViewRemoteViews(this, size, Jdn.today())
 
     @Composable
-    override fun ColumnScope.Settings(appWidgetId: Int) {
+    override fun ColumnScope.Settings() {
+        WeekOfYearSetting()
         WidgetColoringSettings()
     }
 }
 
 class NWidgetConfigurationActivity : BaseWidgetConfigurationActivity() {
-    @Composable
-    override fun Preview(appWidgetId: Int) {
-        val coordinates by coordinates.collectAsState()
-        val prayTimes = coordinates?.calculatePrayTimes()
-        key(prayTimes) {
-            WidgetPreview(100.dp) { context, width, height ->
-                val clock = Clock(GregorianCalendar())
-                createNRemoteViews(
-                    context,
-                    width,
-                    height,
-                    clock,
-                    prayTimes,
-                    preferences,
-                    appWidgetId,
-                )
-            }
-        }
+
+    override fun preview(size: DpSize): RemoteViews {
+        val clock = Clock(GregorianCalendar())
+        return createNRemoteViews(
+            this,
+            size,
+            clock,
+            coordinates?.calculatePrayTimes(),
+            preferences,
+            appWidgetId,
+        )
     }
 
     @Composable
-    override fun ColumnScope.Settings(appWidgetId: Int) {
-        WidgetTextScale(appWidgetId)
+    override fun ColumnScope.Settings() {
+        TextScaleSettings()
         WidgetColoringSettings()
     }
-
 }

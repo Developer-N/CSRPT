@@ -1,27 +1,29 @@
 package com.byagowi.persiancalendar.ui.compass
 
-import android.animation.ValueAnimator
+import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.widget.Toast
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
@@ -33,13 +35,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,35 +52,41 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.byagowi.persiancalendar.BuildConfig
-import com.byagowi.persiancalendar.PREF_COMPASS_SET_LOCATION_IGNORED
 import com.byagowi.persiancalendar.PREF_SHOW_QIBLA_IN_COMPASS
 import com.byagowi.persiancalendar.PREF_TRUE_NORTH_IN_COMPASS
+import com.byagowi.persiancalendar.QIBLA_LATITUDE
+import com.byagowi.persiancalendar.QIBLA_LONGITUDE
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_COMPASS
 import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_LEVEL
 import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_MAP
 import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_STOP
 import com.byagowi.persiancalendar.entities.Clock
+import com.byagowi.persiancalendar.entities.EarthPosition
 import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.global.cityName
 import com.byagowi.persiancalendar.global.coordinates
 import com.byagowi.persiancalendar.global.isAstronomicalExtraFeaturesEnabled
 import com.byagowi.persiancalendar.global.language
+import com.byagowi.persiancalendar.global.showQibla
+import com.byagowi.persiancalendar.global.showTrueNorth
+import com.byagowi.persiancalendar.ui.common.AngleDisplay
 import com.byagowi.persiancalendar.ui.common.AppBottomAppBar
 import com.byagowi.persiancalendar.ui.common.AppDropdownMenuCheckableItem
 import com.byagowi.persiancalendar.ui.common.AppDropdownMenuItem
@@ -92,32 +99,32 @@ import com.byagowi.persiancalendar.ui.common.ThreeDotsDropdownMenu
 import com.byagowi.persiancalendar.ui.icons.In24HoursIcon
 import com.byagowi.persiancalendar.ui.theme.appSliderColor
 import com.byagowi.persiancalendar.ui.theme.appTopAppBarColors
-import com.byagowi.persiancalendar.ui.theme.resolveAndroidCustomTypeface
+import com.byagowi.persiancalendar.ui.utils.ChangesHapticFeedback
 import com.byagowi.persiancalendar.ui.utils.SensorEventAnnouncer
 import com.byagowi.persiancalendar.ui.utils.appBoundsTransform
 import com.byagowi.persiancalendar.ui.utils.appContentSizeAnimationSpec
 import com.byagowi.persiancalendar.utils.debugLog
 import com.byagowi.persiancalendar.utils.formatCoordinateISO6709
+import com.byagowi.persiancalendar.utils.handleAngleWrappingDegrees
 import com.byagowi.persiancalendar.utils.preferences
-import kotlinx.coroutines.delay
+import com.byagowi.persiancalendar.utils.toEarthPosition
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.VisibleForTesting
-import java.util.Date
 import java.util.GregorianCalendar
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.CompassScreen(
     openNavigationRail: () -> Unit,
     navigateToLevel: () -> Unit,
     navigateToMap: () -> Unit,
     navigateToSettingsLocationTab: () -> Unit,
-    animatedContentScope: AnimatedContentScope,
     noBackStackAction: (() -> Unit)?,
+    today: Jdn,
+    now: Long,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val orientation = remember(LocalConfiguration.current) {
@@ -133,31 +140,22 @@ fun SharedTransitionScope.CompassScreen(
     var timeShift by remember { mutableFloatStateOf(0f) }
     var isTimeShiftAnimate by remember { mutableStateOf(false) }
     val timeShiftAnimate by animateFloatAsState(
-        if (isTimeShiftAnimate) 24f else 0f,
+        targetValue = if (isTimeShiftAnimate) 24f else 0f,
         animationSpec = tween(durationMillis = if (isTimeShiftAnimate) 10.seconds.inWholeMilliseconds.toInt() else 0),
-        label = "time shift",
     ) {
         if (isTimeShiftAnimate) {
             timeShift = 0f
             isTimeShiftAnimate = false
         }
     }
-    val coordinates by coordinates.collectAsState()
+    val coordinates = coordinates
     val sliderValue = if (isTimeShiftAnimate) timeShiftAnimate else timeShift
     val isSliderShown = sliderValue != 0f
-    var baseTime by remember { mutableStateOf(Date()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30.seconds)
-            baseTime = Date()
-        }
-    }
     val time = GregorianCalendar().also {
-        it.time = baseTime
+        it.timeInMillis = now
         it.add(GregorianCalendar.MINUTE, (sliderValue * 60f).roundToInt())
     }
     var isStopped by rememberSaveable { mutableStateOf(false) }
-    var compassView by remember { mutableStateOf<CompassView?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -165,38 +163,36 @@ fun SharedTransitionScope.CompassScreen(
         coroutineScope.launch { snackbarHostState.showSnackbar(message, duration = duration) }
     }
 
-    fun showSetLocationMessage() {
-        coroutineScope.launch {
-            when (snackbarHostState.showSnackbar(
-                context.getString(R.string.set_location),
-                duration = SnackbarDuration.Long,
-                actionLabel = context.getString(R.string.settings),
-                withDismissAction = true,
-            )) {
-                SnackbarResult.ActionPerformed -> navigateToSettingsLocationTab()
-                SnackbarResult.Dismissed -> context.preferences.edit {
-                    putBoolean(PREF_COMPASS_SET_LOCATION_IGNORED, true)
-                }
-            }
-        }
-    }
+    val resources = LocalResources.current
 
-    var showQibla by rememberSaveable {
-        mutableStateOf(context.preferences.getBoolean(PREF_SHOW_QIBLA_IN_COMPASS, true))
+    val angle = rememberSaveable { mutableFloatStateOf(0f) }
+    val qiblaHeading = coordinates?.toEarthPosition()
+        ?.toEarthHeading(EarthPosition(QIBLA_LATITUDE, QIBLA_LONGITUDE))
+
+    val declination = remember(coordinates, now) {
+        derivedStateOf {
+            coordinates?.let {
+                GeomagneticField(
+                    it.latitude.toFloat(),
+                    it.longitude.toFloat(),
+                    it.elevation.toFloat(),
+                    now,
+                ).declination
+            } ?: 0f
+        }
     }
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
+            @OptIn(ExperimentalMaterial3Api::class) TopAppBar(
                 title = {
                     Column {
                         Text(
                             if (isSliderShown) Clock(time).toBasicFormatString() else stringResource(
-                                R.string.compass
-                            )
+                                R.string.compass,
+                            ),
                         )
-                        val cityName by cityName.collectAsState()
                         val subtitle = cityName ?: coordinates?.run {
                             formatCoordinateISO6709(
                                 latitude,
@@ -215,7 +211,7 @@ fun SharedTransitionScope.CompassScreen(
                 colors = appTopAppBarColors(),
                 navigationIcon = {
                     if (noBackStackAction != null) NavigationNavigateUpIcon(noBackStackAction)
-                    else NavigationOpenNavigationRailIcon(animatedContentScope, openNavigationRail)
+                    else NavigationOpenNavigationRailIcon(openNavigationRail)
                 },
                 actions = {
                     if (coordinates != null) AppIconButton(
@@ -228,38 +224,32 @@ fun SharedTransitionScope.CompassScreen(
                             timeShift = 0f
                         } else isTimeShiftAnimate = true
                     }
-                    var showTrueNorth by rememberSaveable {
-                        mutableStateOf(
-                            context.preferences.getBoolean(PREF_TRUE_NORTH_IN_COMPASS, false)
-                        )
-                    }
-                    if (coordinates != null || BuildConfig.DEVELOPMENT) ThreeDotsDropdownMenu(
-                        animatedContentScope
-                    ) { closeMenu ->
+                    if (coordinates != null) ThreeDotsDropdownMenu { closeMenu ->
                         AppDropdownMenuCheckableItem(
-                            stringResource(R.string.true_north), showTrueNorth
+                            text = { Text(stringResource(R.string.true_north)) },
+                            isChecked = showTrueNorth,
                         ) {
-                            showTrueNorth = it
+                            context.preferences.edit { putBoolean(PREF_TRUE_NORTH_IN_COMPASS, it) }
                             closeMenu()
-                            compassView?.isTrueNorth = it
                         }
-                        AppDropdownMenuCheckableItem(stringResource(R.string.qibla), showQibla) {
-                            showQibla = it
+                        AppDropdownMenuCheckableItem(
+                            text = { Text(stringResource(R.string.qibla)) },
+                            isChecked = showQibla,
+                        ) {
                             closeMenu()
-                            compassView?.isShowQibla = it
                             context.preferences.edit { putBoolean(PREF_SHOW_QIBLA_IN_COMPASS, it) }
                         }
-                        val language by language.collectAsState()
-                        val isAstronomicalExtraFeaturesEnabled by isAstronomicalExtraFeaturesEnabled.collectAsState()
                         if (isAstronomicalExtraFeaturesEnabled && language.isPersianOrDari) {
                             var value by remember { mutableStateOf<String?>(null) }
-                            AppDropdownMenuItem({
-                                Crossfade(
-                                    value ?: "مزبوره/مذکوره",
-                                    Modifier.animateContentSize(appContentSizeAnimationSpec),
-                                ) { Text(it) }
-                            }) {
-                                val dayOfMonth = Jdn.today().toIslamicDate().dayOfMonth
+                            AppDropdownMenuItem(
+                                {
+                                    Crossfade(
+                                        targetState = value ?: "مزبوره/مذکوره",
+                                        Modifier.animateContentSize(appContentSizeAnimationSpec),
+                                    ) { Text(it) }
+                                },
+                            ) {
+                                val dayOfMonth = today.toIslamicDate().dayOfMonth
                                 value = if (value == null) "مزبوره: " + when (dayOfMonth) {
                                     1, 9, 17, 25 -> "شرق"
                                     2, 10, 18, 26 -> "شمال شرق"
@@ -285,111 +275,110 @@ fun SharedTransitionScope.CompassScreen(
                                 } else null
                             }
                         }
-                        if (BuildConfig.DEVELOPMENT) {
-                            AppDropdownMenuItem({ Text("Do a rotation") }) {
-                                closeMenu()
-                                // Ugly, but is test only
-                                val animator = ValueAnimator.ofFloat(0f, 1f)
-                                animator.duration = 10.seconds.inWholeMilliseconds
-                                animator.addUpdateListener {
-                                    compassView?.angle = it.animatedFraction * 360
-                                }
-                                if (Random.nextBoolean()) animator.start() else animator.reverse()
+                        if (BuildConfig.DEVELOPMENT) AppDropdownMenuItem({ Text("Do a rotation") }) {
+                            closeMenu()
+                            coroutineScope.launch {
+                                val (from, to) = listOf(0f to 360f, 360f to 0f).random()
+                                animate(
+                                    initialValue = from,
+                                    targetValue = to,
+                                    animationSpec = tween(10_000),
+                                ) { value, _ -> angle.floatValue = value }
                             }
                         }
                     }
                 },
             )
         },
+        modifier = modifier,
     ) { paddingValues ->
-        Box(Modifier.padding(top = paddingValues.calculateTopPadding())) {
-            ScreenSurface(animatedContentScope) {
-                Column {
-                    Box(Modifier.weight(1f, fill = false)) {
-                        val surfaceColor = MaterialTheme.colorScheme.surface
-                        val typeface = resolveAndroidCustomTypeface()
-                        AndroidView(
-                            modifier = Modifier.sharedBounds(
-                                rememberSharedContentState(key = SHARED_CONTENT_KEY_COMPASS),
-                                animatedVisibilityScope = animatedContentScope,
-                                boundsTransform = appBoundsTransform,
+        ScreenSurface(Modifier.padding(top = paddingValues.calculateTopPadding())) {
+            Column {
+                Box(Modifier.weight(1f, fill = false)) {
+                    Box(
+                        Modifier.sharedBounds(
+                            sharedContentState = rememberSharedContentState(
+                                key = SHARED_CONTENT_KEY_COMPASS,
                             ),
-                            factory = {
-                                CompassView(it).also { view ->
-                                    view.isShowQibla = showQibla
-                                    compassView = view
-                                }
-                            },
-                            update = {
-                                it.setFont(typeface)
-                                it.setSurfaceColor(surfaceColor.toArgb())
-                                it.setTime(time)
-                            },
+                            animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                            boundsTransform = appBoundsTransform,
+                        ),
+                    ) {
+                        Compass(
+                            declination = declination.value,
+                            qiblaHeading = qiblaHeading,
+                            time = time,
+                            angle = angle,
                         )
-                        Column {
-                            this.AnimatedVisibility(
-                                visible = isSliderShown,
-                                enter = fadeIn() + expandVertically(),
-                                exit = fadeOut() + shrinkVertically(),
-                            ) {
-                                Slider(
-                                    valueRange = 0f..24f,
-                                    value = sliderValue,
-                                    onValueChange = {
-                                        isTimeShiftAnimate = false
-                                        timeShift = if (it == 24f) 0f else it
-                                    },
-                                    colors = appSliderColor(),
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                )
-                            }
-                        }
-                        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
                     }
-                    AppBottomAppBar {
-                        AppIconButton(
-                            icon = ImageVector.vectorResource(R.drawable.ic_level),
-                            title = stringResource(R.string.level),
-                            modifier = Modifier.sharedBounds(
-                                rememberSharedContentState(key = SHARED_CONTENT_KEY_LEVEL),
-                                animatedVisibilityScope = animatedContentScope,
-                                boundsTransform = appBoundsTransform,
-                            ),
-                            onClick = navigateToLevel,
-                        )
-                        AppIconButton(
-                            icon = Icons.Default.Map,
-                            title = stringResource(R.string.map),
-                            modifier = Modifier.sharedBounds(
-                                rememberSharedContentState(key = SHARED_CONTENT_KEY_MAP),
-                                animatedVisibilityScope = animatedContentScope,
-                                boundsTransform = appBoundsTransform,
-                            ),
-                            onClick = navigateToMap,
-                        )
-                        AppIconButton(
-                            icon = Icons.Default.Info,
-                            title = stringResource(R.string.help),
+                    Column {
+                        AnimatedVisibility(
+                            visible = isSliderShown,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically(),
                         ) {
-                            if (coordinates == null) {
-                                showSetLocationMessage()
-                            } else showSnackbarMessage(
-                                context.getString(
-                                    if (sensorNotFound) R.string.compass_not_found
-                                    else R.string.calibrate_compass_summary
-                                ),
-                                SnackbarDuration.Long,
+                            Slider(
+                                valueRange = 0f..24f,
+                                value = sliderValue,
+                                onValueChange = {
+                                    isTimeShiftAnimate = false
+                                    timeShift = if (it == 24f) 0f else it
+                                },
+                                colors = appSliderColor(),
+                                modifier = Modifier.padding(horizontal = 16.dp),
                             )
                         }
-                        Spacer(Modifier.weight(1f))
-                        Box(
-                            Modifier.sharedElement(
-                                rememberSharedContentState(SHARED_CONTENT_KEY_STOP),
-                                animatedVisibilityScope = animatedContentScope,
-                                boundsTransform = appBoundsTransform,
-                            )
-                        ) { StopButton(isStopped) { isStopped = it } }
                     }
+                    SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
+                }
+                AppBottomAppBar(overlay = { Angle(angle, declination.value) }) {
+                    AppIconButton(
+                        icon = ImageVector.vectorResource(R.drawable.ic_level),
+                        title = stringResource(R.string.level),
+                        modifier = Modifier.sharedBounds(
+                            sharedContentState = rememberSharedContentState(
+                                key = SHARED_CONTENT_KEY_LEVEL,
+                            ),
+                            animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                            boundsTransform = appBoundsTransform,
+                        ),
+                        onClick = navigateToLevel,
+                    )
+                    AppIconButton(
+                        icon = Icons.Default.Map,
+                        title = stringResource(R.string.map),
+                        modifier = Modifier.sharedBounds(
+                            sharedContentState = rememberSharedContentState(
+                                key = SHARED_CONTENT_KEY_MAP,
+                            ),
+                            animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                            boundsTransform = appBoundsTransform,
+                        ),
+                        onClick = navigateToMap,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    AppIconButton(
+                        icon = Icons.Default.Info,
+                        title = stringResource(R.string.help),
+                    ) {
+                        showSnackbarMessage(
+                            resources.getString(
+                                if (sensorNotFound) R.string.compass_not_found
+                                else R.string.calibrate_compass_summary,
+                            ),
+                            SnackbarDuration.Long,
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Box(
+                        Modifier.sharedElement(
+                            sharedContentState = rememberSharedContentState(
+                                key = SHARED_CONTENT_KEY_STOP,
+                            ),
+                            animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                            boundsTransform = appBoundsTransform,
+                        ),
+                    ) { StopButton(isStopped) { isStopped = it } }
                 }
             }
         }
@@ -417,76 +406,105 @@ fun SharedTransitionScope.CompassScreen(
                 eastAnnouncer.check(context, isNearToDegree(90f, angle))
                 southAnnouncer.check(context, isNearToDegree(180f, angle))
                 westAnnouncer.check(context, isNearToDegree(270f, angle))
-                compassView?.qiblaHeading?.heading?.also {
-                    qiblaAnnouncer.check(context, isNearToDegree(it, angle))
+                qiblaHeading?.also {
+                    qiblaAnnouncer.check(context, isNearToDegree(it.heading, angle))
                 }
                 Unit
             }
         }
         val orientationSensorListener = object : OrientationSensorListener() {
-            override val compassView: CompassView? get() = compassView
+            override fun setAngle(value: Float) {
+                angle.floatValue = value
+            }
+
+            override val getDeclination: Float get() = declination.value
             override val isStopped: Boolean get() = isStopped
             override val orientation: Float get() = orientation
             override fun checkIfA11yAnnounceIsNeeded(angle: Float) =
                 checkIfA11yAnnounceIsNeeded(angle)
         }
         val accelerometerMagneticSensorListener = object : AccelerometerMagneticSensorListener() {
-            override val compassView: CompassView? get() = compassView
+            override fun setAngle(value: Float) {
+                angle.floatValue = value
+            }
+
+            override val getDeclination: Float get() = declination.value
             override val isStopped: Boolean get() = isStopped
             override val orientation: Float get() = orientation
             override fun checkIfA11yAnnounceIsNeeded(angle: Float) =
                 checkIfA11yAnnounceIsNeeded(angle)
         }
 
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                debugLog("compass: ON_RESUME")
-                if (coordinates == null) {
-                    if (!context.preferences.getBoolean(PREF_COMPASS_SET_LOCATION_IGNORED, false)) {
-                        showSetLocationMessage()
-                    }
-                }
-                if (orientationSensor != null) {
-                    sensorManager.registerListener(
-                        orientationSensorListener,
-                        orientationSensor,
-                        SensorManager.SENSOR_DELAY_FASTEST
-                    )
-                    if (BuildConfig.DEVELOPMENT) Toast.makeText(
-                        context, "dev: orientation", Toast.LENGTH_SHORT
-                    ).show()
-                } else if (accelerometerSensor != null && magnetometerSensor != null) {
-                    sensorManager.registerListener(
-                        accelerometerMagneticSensorListener,
-                        accelerometerSensor,
-                        SensorManager.SENSOR_DELAY_GAME
-                    )
-                    sensorManager.registerListener(
-                        accelerometerMagneticSensorListener,
-                        magnetometerSensor,
-                        SensorManager.SENSOR_DELAY_GAME
-                    )
-                    if (BuildConfig.DEVELOPMENT) Toast.makeText(
-                        context, "dev: acc+magnet", Toast.LENGTH_SHORT
-                    ).show()
-                } else if (coordinates != null) {
-                    showSnackbarMessage(
-                        context.getString(R.string.compass_not_found),
-                        SnackbarDuration.Short,
-                    )
-                    sensorNotFound = true
-                }
-            } else if (event == Lifecycle.Event.ON_PAUSE) {
-                debugLog("compass: ON_PAUSE")
+        var isListening = true
+        fun unregisterListeners() {
+            if (isListening) {
                 if (orientationSensor != null) {
                     sensorManager.unregisterListener(orientationSensorListener)
                 } else if (accelerometerSensor != null && magnetometerSensor != null) {
                     sensorManager.unregisterListener(accelerometerMagneticSensorListener)
                 }
+                isListening = false
             }
         }
+
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                debugLog("compass: ON_RESUME")
+                if (orientationSensor != null) {
+                    sensorManager.registerListener(
+                        orientationSensorListener,
+                        orientationSensor,
+                        SensorManager.SENSOR_DELAY_FASTEST,
+                    )
+                    if (BuildConfig.DEVELOPMENT) Toast.makeText(
+                        context, "dev: orientation", Toast.LENGTH_SHORT,
+                    ).show()
+                    isListening = true
+                } else if (accelerometerSensor != null && magnetometerSensor != null) {
+                    sensorManager.registerListener(
+                        accelerometerMagneticSensorListener,
+                        accelerometerSensor,
+                        SensorManager.SENSOR_DELAY_GAME,
+                    )
+                    sensorManager.registerListener(
+                        accelerometerMagneticSensorListener,
+                        magnetometerSensor,
+                        SensorManager.SENSOR_DELAY_GAME,
+                    )
+                    if (BuildConfig.DEVELOPMENT) Toast.makeText(
+                        context, "dev: acc+magnet", Toast.LENGTH_SHORT,
+                    ).show()
+                    isListening = true
+                } else if (coordinates != null) {
+                    showSnackbarMessage(
+                        resources.getString(R.string.compass_not_found),
+                        SnackbarDuration.Short,
+                    )
+                    sensorNotFound = true
+                }
+            } else if (event == Lifecycle.Event.ON_PAUSE) unregisterListeners()
+        }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            unregisterListeners()
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+}
+
+@Composable
+private fun Angle(angle: MutableFloatState, declination: Float) {
+    val angleToDisplay by remember {
+        derivedStateOf {
+            (angle.floatValue + if (showTrueNorth) declination else 0f).roundToInt().mod(360)
+        }
+    }
+    ChangesHapticFeedback { angleToDisplay }
+    val context = LocalContext.current
+    val angleDisplay = remember { AngleDisplay(context, "0", "888") }
+    Canvas(Modifier.fillMaxSize()) {
+        angleDisplay.updatePlacement(center.x.roundToInt(), center.y.roundToInt())
+        angleDisplay.draw(drawContext.canvas.nativeCanvas, angleToDisplay.toFloat())
     }
 }
 
@@ -501,28 +519,28 @@ private abstract class BaseSensorListener : SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
-    abstract val compassView: CompassView?
+    abstract fun setAngle(value: Float)
     abstract val isStopped: Boolean
+    abstract val getDeclination: Float
     abstract val orientation: Float
     abstract fun checkIfA11yAnnounceIsNeeded(angle: Float)
 
     protected fun update(value: Float) {
+        if (!value.isFinite()) return
         // angle between the magnetic north direction
         // 0=North, 90=East, 180=South, 270=West
-        val angle = if (isStopped) 0f else value + orientation
+        val angle = if (isStopped) -getDeclination else value + orientation
         if (!isStopped) checkIfA11yAnnounceIsNeeded(angle)
         azimuth = lowPass(angle, azimuth)
-        compassView?.angle = azimuth
+        setAngle(azimuth)
     }
 
     /**
      * https://en.wikipedia.org/wiki/Low-pass_filter#Algorithmic_implementation
      * https://developer.android.com/reference/android/hardware/SensorEvent.html#values
      */
-    private fun lowPass(input: Float, output: Float): Float = when {
-        abs(180 - input) > 170 -> input
-        else -> output + alpha * (input - output)
-    }
+    private fun lowPass(input: Float, output: Float): Float =
+        output + alpha * handleAngleWrappingDegrees(input - output)
 }
 
 private abstract class OrientationSensorListener : BaseSensorListener() {
@@ -556,7 +574,7 @@ private abstract class AccelerometerMagneticSensorListener : BaseSensorListener(
         }
 
         if (isAccelerationsAvailable && isMagneticFieldAvailable && SensorManager.getRotationMatrix(
-                rotationMatrix, null, acceleration, magneticField
+                rotationMatrix, null, acceleration, magneticField,
             )
         ) {
             SensorManager.getOrientation(rotationMatrix, orientationMatrix)

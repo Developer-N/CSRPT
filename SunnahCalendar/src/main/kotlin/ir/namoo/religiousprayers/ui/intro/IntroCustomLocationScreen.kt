@@ -1,6 +1,8 @@
+@file:Suppress("ModifierParameter")
+
 package ir.namoo.religiousprayers.ui.intro
 
-import android.content.Context
+import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -29,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,18 +54,22 @@ import org.koin.androidx.compose.koinViewModel
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun IntroCustomLocationScreen(
-    startMainActivity: () -> Unit, viewModel: IntroCustomLocationViewModel = koinViewModel()
+    startMainActivity: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: IntroCustomLocationViewModel = koinViewModel(),
 ) {
     val locationPermissions = rememberMultiplePermissionsState(
         permissions = listOf(
             android.Manifest.permission.ACCESS_COARSE_LOCATION,
-            android.Manifest.permission.ACCESS_FINE_LOCATION
-        )
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+        ),
     )
     val context = LocalContext.current
-    val isLoading by viewModel.isLoading.collectAsState()
-    val message by viewModel.message.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
 
+    LaunchedEffect(Unit) {
+        viewModel.loadData()
+    }
 
     LaunchedEffect(key1 = locationPermissions.allPermissionsGranted) {
         if (locationPermissions.allPermissionsGranted) {
@@ -70,27 +77,29 @@ fun IntroCustomLocationScreen(
         }
     }
     ElevatedCard(
-        modifier = Modifier
+        modifier = modifier
             .padding(8.dp)
             .fillMaxWidth()
-            .animateContentSize(animationSpec = spring())
+            .animateContentSize(animationSpec = spring()),
     ) {
         AnimatedContent(
-            targetState = locationPermissions.allPermissionsGranted, label = "location"
+            targetState = locationPermissions.allPermissionsGranted, label = "location",
         ) { areGranted ->
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 AnimatedVisibility(
-                    visible = isLoading, enter = slideInVertically(), exit = shrinkVertically()
+                    visible = uiState.isLoading,
+                    enter = slideInVertically(),
+                    exit = shrinkVertically(),
                 ) {
                     LoadingUIElement()
                 }
                 AnimatedVisibility(
-                    visible = message.isNotEmpty(),
+                    visible = uiState.message.isNotEmpty(),
                     enter = slideInVertically(),
-                    exit = shrinkVertically()
+                    exit = shrinkVertically(),
                 ) {
                     Text(
                         modifier = Modifier
@@ -99,31 +108,31 @@ fun IntroCustomLocationScreen(
                             .fillMaxWidth()
                             .background(MaterialTheme.colorScheme.errorContainer)
                             .padding(8.dp),
-                        text = message,
+                        text = uiState.message,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         textAlign = TextAlign.Center,
                         fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
 
                 AnimatedVisibility(
-                    visible = areGranted && !isLoading,
+                    visible = areGranted && !uiState.isLoading,
                     enter = slideInVertically(),
-                    exit = shrinkVertically()
+                    exit = shrinkVertically(),
                 ) {
                     ShowLocationSection(
                         viewModel = viewModel,
-                        context = context,
-                        isLoading = isLoading,
-                        startMainActivity = startMainActivity
+                        uiState = uiState,
+                        startMainActivity = startMainActivity,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
                 AnimatedVisibility(
-                    visible = !areGranted && !isLoading,
+                    visible = !areGranted && !uiState.isLoading,
                     enter = slideInVertically(),
-                    exit = shrinkVertically()
+                    exit = shrinkVertically(),
                 ) {
                     GetPermissionSection(locationPermissions = locationPermissions)
                 }
@@ -135,107 +144,111 @@ fun IntroCustomLocationScreen(
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-fun GetPermissionSection(locationPermissions: MultiplePermissionsState) {
+@SuppressLint("ModifierParameter")
+fun GetPermissionSection(
+    locationPermissions: MultiplePermissionsState,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             modifier = Modifier.padding(8.dp),
             text = stringResource(id = R.string.first_setup_location_message),
             fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
         )
         Button(
             modifier = Modifier.padding(8.dp),
-            onClick = { locationPermissions.launchMultiplePermissionRequest() }) {
+            onClick = { locationPermissions.launchMultiplePermissionRequest() },
+        ) {
             Text(
                 text = stringResource(id = R.string.ok),
                 fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }
 }
 
 @Composable
+@SuppressLint("ModifierParameter")
 fun ShowLocationSection(
     viewModel: IntroCustomLocationViewModel,
-    context: Context,
-    isLoading: Boolean,
-    startMainActivity: () -> Unit
+    uiState: IntroCustomLocationUiState,
+    startMainActivity: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val focus = LocalFocusManager.current
-    val city by viewModel.city.collectAsState()
-    val latitude by viewModel.latitude.collectAsState()
-    val longitude by viewModel.longitude.collectAsState()
-    val provinceList by viewModel.provinceList.collectAsState()
-    val selectedProvince by viewModel.selectedProvince.collectAsState()
-    val cityList by viewModel.cityList.collectAsState()
-    val selectedCity by viewModel.selectedCity.collectAsState()
-    val message by viewModel.message.collectAsState()
-    val numeral by numeral.collectAsState()
+    val provinceNames = remember(uiState.provinceList) { uiState.provinceList.map { it.name } }
+    val cityNames = remember(uiState.cityList) { uiState.cityList.map { it.name } }
+
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         TextField(
-            modifier = Modifier.padding(4.dp),
-            value = city,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            value = uiState.city,
             onValueChange = { viewModel.updateCity(it) },
             label = {
                 Text(
-                    stringResource(id = R.string.city)
+                    stringResource(id = R.string.city),
                 )
             },
-            isError = city.isEmpty(),
+            isError = uiState.city.isEmpty(),
             maxLines = 1,
+            enabled = !uiState.isLoading,
             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             supportingText = {
                 AnimatedVisibility(
-                    visible = city.isEmpty(),
+                    visible = uiState.city.isEmpty(),
                     enter = slideInVertically(),
-                    exit = shrinkVertically()
+                    exit = shrinkVertically(),
                 ) {
                     Text(
                         text = stringResource(id = R.string.enter_city_name),
-                        fontSize = MaterialTheme.typography.bodySmall.fontSize
+                        fontSize = MaterialTheme.typography.bodySmall.fontSize,
                     )
                 }
-            }
+            },
         )
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(8.dp),
-            horizontalArrangement = Arrangement.SpaceAround
+            horizontalArrangement = Arrangement.SpaceAround,
         ) {
             Text(
                 modifier = Modifier.padding(4.dp),
-                text = numeral.format("${stringResource(id = R.string.latitude)} = $latitude"),
+                text = numeral.format("${stringResource(id = R.string.latitude)} = ${uiState.latitude}"),
                 fontSize = MaterialTheme.typography.bodySmall.fontSize,
                 fontWeight = FontWeight.SemiBold,
-                color = if (latitude.isEmpty()) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.primary
+                color = if (uiState.latitude.isEmpty()) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.primary,
             )
 
             Text(
                 modifier = Modifier.padding(4.dp),
-                text = numeral.format(" ${stringResource(id = R.string.longitude)} = $longitude "),
+                text = numeral.format(" ${stringResource(id = R.string.longitude)} = ${uiState.longitude} "),
                 fontSize = MaterialTheme.typography.bodySmall.fontSize,
                 fontWeight = FontWeight.SemiBold,
-                color = if (latitude.isEmpty()) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.primary
+                color = if (uiState.longitude.isEmpty()) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.primary,
             )
 
         }
-        AnimatedVisibility(visible = !isLoading && provinceList.isNotEmpty() && cityList.isNotEmpty()) {
+        AnimatedVisibility(visible = !uiState.isLoading && uiState.provinceList.isNotEmpty() && uiState.cityList.isNotEmpty()) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(modifier = Modifier.padding(8.dp))
 
@@ -246,36 +259,29 @@ fun ShowLocationSection(
                     text = stringResource(id = R.string.select_location_if_not_detect),
                     fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
                 )
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceAround
+                    horizontalArrangement = Arrangement.SpaceAround,
                 ) {
-                    val pList = mutableListOf<String>()
-                    pList.clear()
-                    provinceList.forEach { pList.add(it.name) }
+                    MyLocationSelector(
+                        locationList = provinceNames,
+                        selectedLocation = uiState.selectedProvince?.name ?: "",
+                        onSelectedLocationChange = { name ->
+                            viewModel.updateSelectedProvince(uiState.provinceList.find { it.name == name })
+                        },
+                    )
 
                     MyLocationSelector(
-                        locationList = pList,
-                        selectedLocation = selectedProvince?.name ?: "",
+                        locationList = cityNames,
+                        selectedLocation = uiState.selectedCity?.name ?: "",
                         onSelectedLocationChange = { name ->
-                            viewModel.updateSelectedProvince(provinceList.find { it.name == name })
-                        })
-
-                    val cList = mutableListOf<String>()
-                    cList.clear()
-                    cityList.forEach { cList.add(it.name) }
-
-                    MyLocationSelector(
-                        locationList = cList,
-                        selectedLocation = selectedCity?.name ?: "",
-                        onSelectedLocationChange = { name ->
-                            viewModel.updateSelectedCity(cityList.find { it.name == name })
-                        }
+                            viewModel.updateSelectedCity(uiState.cityList.find { it.name == name })
+                        },
                     )
                 }
                 HorizontalDivider(modifier = Modifier.padding(8.dp))
@@ -286,28 +292,29 @@ fun ShowLocationSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(8.dp),
-            horizontalArrangement = Arrangement.SpaceAround
+            horizontalArrangement = Arrangement.SpaceAround,
         ) {
-            Button(enabled = !isLoading, onClick = { viewModel.getCurrentLocation(context) }) {
+            Button(enabled = !uiState.isLoading, onClick = { viewModel.getCurrentLocation(context) }) {
                 Text(text = stringResource(id = R.string.renew_location))
                 Icon(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     imageVector = Icons.Filled.Autorenew,
-                    contentDescription = stringResource(id = R.string.location)
+                    contentDescription = stringResource(id = R.string.location),
                 )
             }
             Button(
-                enabled = !isLoading && city.isNotEmpty() && latitude.isNotEmpty() && longitude.isNotEmpty(),
+                enabled = !uiState.isLoading && uiState.city.isNotEmpty() && uiState.latitude.isNotEmpty() && uiState.longitude.isNotEmpty(),
                 onClick = {
                     viewModel.saveAndContinue(
-                        context, startMainActivity
+                        context, startMainActivity,
                     )
-                }) {
+                },
+            ) {
                 Text(text = stringResource(id = R.string.save_location))
                 Icon(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     imageVector = Icons.Filled.Save,
-                    contentDescription = stringResource(id = R.string.location)
+                    contentDescription = stringResource(id = R.string.location),
                 )
             }
         }

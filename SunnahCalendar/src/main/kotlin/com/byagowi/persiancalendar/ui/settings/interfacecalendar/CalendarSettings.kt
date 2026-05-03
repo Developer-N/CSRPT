@@ -6,7 +6,7 @@ import android.provider.CalendarContract
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -32,7 +32,6 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,32 +57,38 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.edit
 import androidx.core.database.getIntOrNull
-import com.byagowi.persiancalendar.DEFAULT_ISLAMIC_OFFSET
+import com.byagowi.persiancalendar.DEFAULT_HIJRI_OFFSET
 import com.byagowi.persiancalendar.DEFAULT_SHOW_MOON_IN_SCORPIO
 import com.byagowi.persiancalendar.PREF_ASTRONOMICAL_FEATURES
 import com.byagowi.persiancalendar.PREF_CALENDARS_IDS_AS_HOLIDAY
 import com.byagowi.persiancalendar.PREF_CALENDARS_IDS_TO_EXCLUDE
+import com.byagowi.persiancalendar.PREF_HIJRI_OFFSET
 import com.byagowi.persiancalendar.PREF_HOLIDAY_TYPES
-import com.byagowi.persiancalendar.PREF_ISLAMIC_OFFSET
+import com.byagowi.persiancalendar.PREF_MAIN_CALENDAR_KEY
 import com.byagowi.persiancalendar.PREF_SHOW_DEVICE_CALENDAR_EVENTS
 import com.byagowi.persiancalendar.PREF_SHOW_MOON_IN_SCORPIO
 import com.byagowi.persiancalendar.PREF_SHOW_WEEK_OF_YEAR_NUMBER
 import com.byagowi.persiancalendar.PREF_WEEK_ENDS
 import com.byagowi.persiancalendar.PREF_WEEK_START
 import com.byagowi.persiancalendar.R
+import com.byagowi.persiancalendar.entities.Calendar
+import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.entities.WeekDay
+import com.byagowi.persiancalendar.global.enabledCalendars
 import com.byagowi.persiancalendar.global.eventCalendarsIdsAsHoliday
 import com.byagowi.persiancalendar.global.eventCalendarsIdsToExclude
+import com.byagowi.persiancalendar.global.eventsRepository
+import com.byagowi.persiancalendar.global.hijriCalendarOffset
 import com.byagowi.persiancalendar.global.holidayString
 import com.byagowi.persiancalendar.global.isAstronomicalExtraFeaturesEnabled
 import com.byagowi.persiancalendar.global.isShowDeviceCalendarEvents
 import com.byagowi.persiancalendar.global.isShowWeekOfYearEnabled
-import com.byagowi.persiancalendar.global.islamicCalendarOffset
 import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.global.showMoonInScorpio
 import com.byagowi.persiancalendar.global.weekEnds
 import com.byagowi.persiancalendar.global.weekStart
+import com.byagowi.persiancalendar.ui.about.EnableInDeviceCalendar
 import com.byagowi.persiancalendar.ui.astronomy.Zodiac
 import com.byagowi.persiancalendar.ui.common.AppDialog
 import com.byagowi.persiancalendar.ui.common.AskForCalendarPermissionDialog
@@ -98,163 +103,186 @@ import com.byagowi.persiancalendar.utils.isIslamicOffsetExpired
 import com.byagowi.persiancalendar.utils.logException
 import com.byagowi.persiancalendar.utils.preferences
 import com.byagowi.persiancalendar.utils.showUnsupportedActionToast
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.launch
 
 @Composable
-fun ColumnScope.CalendarSettings(destination: String?, destinationItem: String?) {
-    val context = LocalContext.current
-    val language by language.collectAsState()
-    run {
-        var shownOnce by rememberSaveable { mutableStateOf(false) }
-        SettingsClickable(
-            stringResource(R.string.events), stringResource(R.string.events_summary),
-            defaultOpen = destination == PREF_HOLIDAY_TYPES && destinationItem != PREF_SHOW_DEVICE_CALENDAR_EVENTS,
-        ) { onDismissRequest ->
-            HolidaysTypesDialog(destinationItem.takeIf { !shownOnce }) {
-                shownOnce = true
-                onDismissRequest()
+fun CalendarSettings(
+    destination: String?,
+    destinationItem: String?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        val context = LocalContext.current
+        val userNeedsAppointments =
+            language.isIranExclusive || language.isAfghanistanExclusive || language.isUserAbleToReadPersian || !eventsRepository.isEmpty || Calendar.SHAMSI in enabledCalendars
+        if (userNeedsAppointments && remember { !Jdn.today().isYearSupportedOnApp }) {
+            EnableInDeviceCalendar(Modifier.align(Alignment.CenterHorizontally))
+        }
+        AnimatedVisibility(userNeedsAppointments) {
+            var shownOnce by rememberSaveable { mutableStateOf(false) }
+            SettingsClickable(
+                title = stringResource(R.string.events),
+                summary = stringResource(R.string.events_summary),
+                defaultOpen = destination == PREF_HOLIDAY_TYPES && destinationItem != PREF_SHOW_DEVICE_CALENDAR_EVENTS,
+            ) { onDismissRequest ->
+                HolidaysTypesDialog(destinationItem = destinationItem.takeIf { !shownOnce }) {
+                    shownOnce = true
+                    onDismissRequest()
+                }
             }
         }
-    }
-    Box(Modifier.highlightItem(destinationItem == PREF_SHOW_DEVICE_CALENDAR_EVENTS)) {
-        var showPermissionDialog by rememberSaveable { mutableStateOf(false) }
-        val isShowDeviceCalendarEvents by isShowDeviceCalendarEvents.collectAsState()
-        SettingsSwitch(
-            key = PREF_SHOW_DEVICE_CALENDAR_EVENTS, value = isShowDeviceCalendarEvents,
-            title = stringResource(R.string.show_device_calendar_events),
-            summary = stringResource(R.string.show_device_calendar_events_summary),
-            onBeforeToggle = {
-                if (it && ActivityCompat.checkSelfPermission(
-                        context, Manifest.permission.READ_CALENDAR
-                    ) != PackageManager.PERMISSION_GRANTED
-                ) {
-                    showPermissionDialog = true
-                    false
-                } else it
-            },
-            extraWidget = {
-                var showEventsSettingsDialog by rememberSaveable { mutableStateOf(false) }
-                Row {
-                    this.AnimatedVisibility(
-                        isShowDeviceCalendarEvents && resolveDeviceCalendars {}.isNotEmpty()
-                    ) { FilledSettingsButton { showEventsSettingsDialog = true } }
-                }
-                if (showEventsSettingsDialog) EventsSettingsDialog {
-                    showEventsSettingsDialog = false
-                }
-            },
-        )
-        if (showPermissionDialog) AskForCalendarPermissionDialog { showPermissionDialog = false }
-    }
-    SettingsClickable(
-        stringResource(R.string.calendars_priority),
-        stringResource(R.string.calendars_priority_summary)
-    ) { onDismissRequest -> CalendarPreferenceDialog(onDismissRequest) }
-    run {
-        val isShowWeekOfYearEnabled by isShowWeekOfYearEnabled.collectAsState()
-        SettingsSwitch(
-            key = PREF_SHOW_WEEK_OF_YEAR_NUMBER,
-            value = isShowWeekOfYearEnabled,
-            title = stringResource(R.string.week_number),
-            summary = stringResource(R.string.week_number_summary)
-        )
-    }
-    run {
-        val isAstronomicalExtraFeaturesEnabled by isAstronomicalExtraFeaturesEnabled.collectAsState()
-        SettingsSwitch(
-            key = PREF_ASTRONOMICAL_FEATURES,
-            value = isAstronomicalExtraFeaturesEnabled,
-            title = stringResource(R.string.astronomy),
-            summary = stringResource(R.string.astronomical_info_summary),
-            onBeforeToggle = {
-                val preferences = context.preferences
-                if (PREF_SHOW_MOON_IN_SCORPIO !in preferences) preferences.edit {
-                    putBoolean(PREF_SHOW_MOON_IN_SCORPIO, DEFAULT_SHOW_MOON_IN_SCORPIO)
-                }
-                it
-            },
-        )
-        val showMoonInScorpio by showMoonInScorpio.collectAsState()
-        AnimatedVisibility(isAstronomicalExtraFeaturesEnabled) {
+        Box(Modifier.highlightItem(destinationItem == PREF_SHOW_DEVICE_CALENDAR_EVENTS)) {
+            var showPermissionDialog by rememberSaveable { mutableStateOf(false) }
             SettingsSwitch(
-                key = PREF_SHOW_MOON_IN_SCORPIO,
-                value = showMoonInScorpio,
-                title = stringResource(R.string.moon_in_scorpio),
-                extraWidget = {
-                    Row(
-                        Modifier
-                            .semantics(mergeDescendants = true) { this.hideFromAccessibility() }
-                            .clearAndSetSemantics {},
+                key = PREF_SHOW_DEVICE_CALENDAR_EVENTS,
+                value = isShowDeviceCalendarEvents,
+                title = stringResource(R.string.show_device_calendar_events),
+                summary = stringResource(R.string.show_device_calendar_events_summary),
+                onBeforeToggle = {
+                    if (it && ActivityCompat.checkSelfPermission(
+                            context, Manifest.permission.READ_CALENDAR,
+                        ) != PackageManager.PERMISSION_GRANTED
                     ) {
-                        @OptIn(ExperimentalMaterial3Api::class) AnimatedVisibility(showMoonInScorpio) {
-                            val coroutine = rememberCoroutineScope()
-                            val tooltipState = rememberTooltipState()
-                            TooltipBox(
-                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                                    TooltipAnchorPosition.Above
-                                ),
-                                tooltip = { PlainTooltip { Text("نشان عقرب در ستاره‌شناسی") } },
-                                state = tooltipState,
-                                enableUserInput = false,
-                                modifier = if (language.isPersianOrDari) Modifier.clickable(
-                                    indication = null,
-                                    interactionSource = null,
-                                ) { coroutine.launch { tooltipState.show() } } else Modifier,
-                            ) {
-                                Text(
-                                    Zodiac.SCORPIO.symbol,
-                                    fontFamily = FontFamily(
-                                        Font(R.font.notosanssymbolsregularzodiacsubset)
-                                    ),
-                                    fontSize = 20.sp,
-                                    modifier = Modifier.padding(horizontal = 8.dp),
-                                )
-                            }
-                        }
+                        showPermissionDialog = true
+                        false
+                    } else it
+                },
+                extraWidget = {
+                    var showEventsSettingsDialog by rememberSaveable { mutableStateOf(false) }
+                    Row {
+                        AnimatedVisibility(
+                            isShowDeviceCalendarEvents && resolveDeviceCalendars {}.isNotEmpty(),
+                        ) { FilledSettingsButton { showEventsSettingsDialog = true } }
+                    }
+                    if (showEventsSettingsDialog) EventsSettingsDialog {
+                        showEventsSettingsDialog = false
                     }
                 },
-                summary = if (language.isPersianOrDari) "نمایش قمر در عقرب در تقویم" else null,
             )
-        }
-    }
-    run {
-        LaunchedEffect(Unit) {
-            val preferences = context.preferences
-            if (PREF_ISLAMIC_OFFSET in preferences && preferences.isIslamicOffsetExpired) preferences.edit {
-                putString(PREF_ISLAMIC_OFFSET, DEFAULT_ISLAMIC_OFFSET.toString())
+            if (showPermissionDialog) AskForCalendarPermissionDialog {
+                showPermissionDialog = false
             }
         }
-        val numeral by numeral.collectAsState()
+        Box(Modifier.highlightItem(destination == PREF_MAIN_CALENDAR_KEY)) {
+            SettingsClickable(
+                title = stringResource(R.string.calendars_priority),
+                summary = stringResource(R.string.calendars_priority_summary),
+                defaultOpen = destination == PREF_MAIN_CALENDAR_KEY,
+            ) { onDismissRequest -> CalendarPreferenceDialog(onDismissRequest = onDismissRequest) }
+        }
+        WeekOfYearSetting()
+        run {
+            val isAstronomicalExtraFeaturesEnabled = isAstronomicalExtraFeaturesEnabled
+            SettingsSwitch(
+                key = PREF_ASTRONOMICAL_FEATURES,
+                value = isAstronomicalExtraFeaturesEnabled,
+                title = stringResource(R.string.astronomy),
+                summary = stringResource(R.string.astronomical_info_summary),
+                onBeforeToggle = {
+                    val preferences = context.preferences
+                    if (PREF_SHOW_MOON_IN_SCORPIO !in preferences) preferences.edit {
+                        putBoolean(PREF_SHOW_MOON_IN_SCORPIO, DEFAULT_SHOW_MOON_IN_SCORPIO)
+                    }
+                    it
+                },
+            )
+            val showMoonInScorpio = showMoonInScorpio
+            AnimatedVisibility(isAstronomicalExtraFeaturesEnabled) {
+                SettingsSwitch(
+                    key = PREF_SHOW_MOON_IN_SCORPIO,
+                    value = showMoonInScorpio,
+                    title = stringResource(R.string.moon_in_scorpio),
+                    extraWidget = {
+                        Row(
+                            Modifier
+                                .semantics(mergeDescendants = true) { this.hideFromAccessibility() }
+                                .clearAndSetSemantics {},
+                        ) {
+                            @OptIn(ExperimentalMaterial3Api::class) AnimatedVisibility(
+                                showMoonInScorpio,
+                            ) {
+                                val coroutine = rememberCoroutineScope()
+                                val tooltipState = rememberTooltipState()
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                        TooltipAnchorPosition.Above,
+                                    ),
+                                    tooltip = { PlainTooltip { Text("نشان عقرب در ستاره‌شناسی") } },
+                                    state = tooltipState,
+                                    enableUserInput = false,
+                                    modifier = if (language.isPersianOrDari) Modifier.clickable(
+                                        indication = null,
+                                        interactionSource = null,
+                                    ) { coroutine.launch { tooltipState.show() } } else Modifier,
+                                ) {
+                                    Text(
+                                        Zodiac.SCORPIO.symbol,
+                                        fontFamily = FontFamily(
+                                            Font(R.font.notosanssymbolsregularzodiacsubset),
+                                        ),
+                                        fontSize = 20.sp,
+                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    summary = if (language.isPersianOrDari) "نمایش قمر در عقرب در تقویم" else null,
+                )
+            }
+        }
+        AnimatedVisibility(Calendar.ISLAMIC in enabledCalendars) {
+            LaunchedEffect(Unit) {
+                val preferences = context.preferences
+                if (PREF_HIJRI_OFFSET in preferences && preferences.isIslamicOffsetExpired) preferences.edit {
+                    putString(PREF_HIJRI_OFFSET, DEFAULT_HIJRI_OFFSET.toString())
+                }
+            }
+            SettingsSingleSelect(
+                key = PREF_HIJRI_OFFSET,
+                // One is formatted with locale's numerals and the other used for keys isn't
+                entries = remember(numeral) {
+                    (-2..2).map { numeral.format(it) }.toImmutableList()
+                },
+                entryValues = remember { (-2..2).map { it.toString() }.toImmutableList() },
+                persistedValue = hijriCalendarOffset.toString(),
+                dialogTitleResId = R.string.hijri_offset,
+                title = stringResource(R.string.hijri_offset),
+                summaryResId = R.string.hijri_offset_summary,
+            )
+        }
+        val weekDays = remember(weekStart) { WeekDay.entries.map { it + weekStart.ordinal } }
+        val weekDaysTitles = remember(weekDays) { weekDays.map { it.title }.toImmutableList() }
+        val weekDaysValues =
+            remember(weekDays) { weekDays.map { it.ordinal.toString() }.toImmutableList() }
         SettingsSingleSelect(
-            key = PREF_ISLAMIC_OFFSET,
-            // One is formatted with locale's numerals and the other used for keys isn't
-            entries = (-2..2).map { numeral.format(it) },
-            entryValues = (-2..2).map { it.toString() },
-            persistedValue = islamicCalendarOffset.collectAsState().value.toString(),
-            dialogTitleResId = R.string.islamic_offset,
-            title = stringResource(R.string.islamic_offset),
-            summaryResId = R.string.islamic_offset_summary,
+            key = PREF_WEEK_START,
+            entries = weekDaysTitles,
+            entryValues = weekDaysValues,
+            persistedValue = weekStart.ordinal.toString(),
+            dialogTitleResId = R.string.week_start_summary,
+            title = stringResource(R.string.week_start),
+        )
+        SettingsMultiSelect(
+            key = PREF_WEEK_ENDS,
+            entries = weekDaysTitles,
+            entryValues = weekDaysValues,
+            persistedSet = weekEnds.map { it.ordinal.toString() }.toImmutableSet(),
+            dialogTitleResId = R.string.week_ends_summary,
+            title = stringResource(R.string.week_ends),
         )
     }
-    val weekStart by weekStart.collectAsState()
-    val weekDays = WeekDay.entries.map { it + weekStart.ordinal }
-    val weekDaysTitles = weekDays.map { it.title }
-    val weekDaysValues = weekDays.map { it.ordinal.toString() }
-    SettingsSingleSelect(
-        key = PREF_WEEK_START,
-        entries = weekDaysTitles,
-        entryValues = weekDaysValues,
-        persistedValue = weekStart.ordinal.toString(),
-        dialogTitleResId = R.string.week_start_summary,
-        title = stringResource(R.string.week_start),
-    )
-    SettingsMultiSelect(
-        key = PREF_WEEK_ENDS,
-        entries = weekDaysTitles,
-        entryValues = weekDaysValues,
-        persistedSet = weekEnds.collectAsState().value.map { it.ordinal.toString() }.toSet(),
-        dialogTitleResId = R.string.week_ends_summary,
-        title = stringResource(R.string.week_ends),
+}
+
+@Composable
+fun WeekOfYearSetting() {
+    SettingsSwitch(
+        key = PREF_SHOW_WEEK_OF_YEAR_NUMBER,
+        value = isShowWeekOfYearEnabled,
+        title = stringResource(R.string.week_number),
+        summary = stringResource(R.string.week_number_summary),
     )
 }
 
@@ -284,10 +312,10 @@ private data class CalendarsEntry(
 private fun EventsSettingsDialog(onDismissRequest: () -> Unit) {
     val context = LocalContext.current
     val idsToExclude = remember {
-        buildList { eventCalendarsIdsToExclude.value.forEach { add(it) } }.toMutableStateList()
+        buildList { eventCalendarsIdsToExclude.forEach { add(it) } }.toMutableStateList()
     }
     val holidaysIds = remember {
-        buildList { eventCalendarsIdsAsHoliday.value.forEach { add(it) } }.toMutableStateList()
+        buildList { eventCalendarsIdsAsHoliday.forEach { add(it) } }.toMutableStateList()
     }
     var showHolidaysToggles by rememberSaveable { mutableStateOf(holidaysIds.isNotEmpty()) }
     val calendars = resolveDeviceCalendars {
@@ -309,7 +337,6 @@ private fun EventsSettingsDialog(onDismissRequest: () -> Unit) {
             }
         }
     }
-    val language by language.collectAsState()
     val holidayLabel = if (language.isArabicScript) holidayString
     else holidayString.replaceFirstChar { it.uppercaseChar() }
     AppDialog(
@@ -319,7 +346,7 @@ private fun EventsSettingsDialog(onDismissRequest: () -> Unit) {
         },
         neutralButton = {
             Row {
-                this.AnimatedVisibility(!showHolidaysToggles) {
+                AnimatedVisibility(!showHolidaysToggles) {
                     TextButton(onClick = { showHolidaysToggles = true }) { Text(holidayLabel) }
                 }
             }
@@ -337,7 +364,7 @@ private fun EventsSettingsDialog(onDismissRequest: () -> Unit) {
                         .weight(1f),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                this.AnimatedVisibility(i == 0 && showHolidaysToggles, Modifier.alignByBaseline()) {
+                AnimatedVisibility(i == 0 && showHolidaysToggles, Modifier.alignByBaseline()) {
                     val density = LocalDensity.current
                     Text(
                         holidayLabel,
@@ -356,9 +383,9 @@ private fun EventsSettingsDialog(onDismissRequest: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .toggleable(visibility, role = Role.Checkbox) {
-                            if (!it) idsToExclude.add(entry.id) else {
-                                idsToExclude.remove(entry.id)
-                                if (isHoliday) holidaysIds.remove(entry.id)
+                            if (!it) idsToExclude += entry.id else {
+                                idsToExclude -= entry.id
+                                if (isHoliday) holidaysIds -= entry.id
                             }
                         }
                         .height(42.dp),
@@ -378,11 +405,11 @@ private fun EventsSettingsDialog(onDismissRequest: () -> Unit) {
                         )
                         Text(entry.displayName)
                     }
-                    this.AnimatedVisibility(showHolidaysToggles && visibility) {
+                    AnimatedVisibility(showHolidaysToggles && visibility) {
                         Checkbox(
                             checked = isHoliday,
                             onCheckedChange = { value ->
-                                if (value) holidaysIds.add(entry.id) else holidaysIds.remove(entry.id)
+                                if (value) holidaysIds += entry.id else holidaysIds -= entry.id
                             },
                             modifier = Modifier
                                 .width(holidayTextWidth)
@@ -401,15 +428,17 @@ private fun resolveDeviceCalendars(onFailure: (Throwable) -> Unit): Map<String, 
     val calendars = remember {
         runCatching {
             context.contentResolver.query(
-                CalendarContract.Calendars.CONTENT_URI.buildUpon().build(), arrayOf(
+                CalendarContract.Calendars.CONTENT_URI.buildUpon().build(),
+                arrayOf(
                     CalendarContract.Calendars._ID, // 0
                     CalendarContract.Calendars.ACCOUNT_NAME, // 1
                     CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, // 2
                     CalendarContract.Calendars.CALENDAR_COLOR, // 3
                     CalendarContract.Calendars.VISIBLE, // 4
-                ), null, null, null
-            )?.use {
-                generateSequence { if (it.moveToNext()) it else null }.filter {
+                ),
+                null, null, null,
+            )?.use { cursor ->
+                generateSequence { if (cursor.moveToNext()) cursor else null }.filter {
                     it.getString(4) == "1"
                 }.map {
                     CalendarsEntry(
@@ -418,7 +447,7 @@ private fun resolveDeviceCalendars(onFailure: (Throwable) -> Unit): Map<String, 
                         it.getString(2),
                         it.getIntOrNull(3)?.let(::Color),
                     )
-                }.toList().groupBy { it.accountName }
+                }.groupBy { it.accountName }
             }
         }.onFailure(logException).onFailure(onFailure).getOrNull() ?: emptyMap()
     }

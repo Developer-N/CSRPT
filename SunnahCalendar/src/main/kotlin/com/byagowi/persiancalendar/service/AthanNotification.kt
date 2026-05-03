@@ -22,6 +22,7 @@ import androidx.core.os.postDelayed
 import com.byagowi.persiancalendar.DEFAULT_ATHAN_CHANNEL_ID
 import com.byagowi.persiancalendar.KEY_EXTRA_PRAYER
 import com.byagowi.persiancalendar.PREF_ATHAN_CHANNEL_ID
+import com.byagowi.persiancalendar.PREF_ATHAN_GAP
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.entities.PrayTime
 import com.byagowi.persiancalendar.entities.PrayTime.Companion.get
@@ -29,7 +30,9 @@ import com.byagowi.persiancalendar.global.athanVibration
 import com.byagowi.persiancalendar.global.calculationMethod
 import com.byagowi.persiancalendar.global.cityName
 import com.byagowi.persiancalendar.global.coordinates
+import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.notificationAthan
+import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.global.spacedComma
 import com.byagowi.persiancalendar.ui.athan.AthanActivity
 import com.byagowi.persiancalendar.ui.athan.AthanActivity.Companion.CANCEL_ATHAN_NOTIFICATION
@@ -41,6 +44,8 @@ import com.byagowi.persiancalendar.utils.logException
 import com.byagowi.persiancalendar.utils.preferences
 import com.byagowi.persiancalendar.utils.setDirection
 import com.byagowi.persiancalendar.utils.startAthanActivity
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
 
 class AthanNotification : Service() {
@@ -51,15 +56,13 @@ class AthanNotification : Service() {
         intent ?: return START_STICKY
         applyAppLanguage(this)
 
-        val athanVibration = athanVibration.value
-        val notificationAthan = notificationAthan.value
         val notificationId = currentChannelId(this)
         val notificationChannelId = "$notificationId"
 
         val notificationManager = getSystemService<NotificationManager>()
 
         val prayTime = PrayTime.fromName(
-            intent.getStringExtra(KEY_EXTRA_PRAYER)
+            intent.getStringExtra(KEY_EXTRA_PRAYER),
         ).debugAssertNotNull ?: PrayTime.FAJR
         if (!notificationAthan) startAthanActivity(this, prayTime.name)
 
@@ -67,7 +70,7 @@ class AthanNotification : Service() {
         if (soundUri != null) runCatching {
             // ensure custom reminder sounds play well
             grantUriPermission(
-                "com.android.systemui", soundUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                "com.android.systemui", soundUri, Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
         }.onFailure(logException)
 
@@ -75,7 +78,7 @@ class AthanNotification : Service() {
             val notificationChannel = NotificationChannel(
                 notificationChannelId, getString(R.string.athan),
                 if (notificationAthan) NotificationManager.IMPORTANCE_HIGH
-                else NotificationManager.IMPORTANCE_DEFAULT
+                else NotificationManager.IMPORTANCE_DEFAULT,
             ).also {
                 it.description = getString(R.string.athan)
                 it.enableLights(true)
@@ -84,25 +87,35 @@ class AthanNotification : Service() {
                 it.enableVibration(athanVibration)
                 it.setBypassDnd(prayTime.isBypassDnd)
                 if (soundUri == null) it.setSound(null, null) else it.setSound(
-                    soundUri, AudioAttributes.Builder()
+                    soundUri,
+                    AudioAttributes.Builder()
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                         .setLegacyStreamType(AudioManager.STREAM_NOTIFICATION)
                         .setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED)
-                        .build()
+                        .build(),
                 )
             }
             notificationManager?.createNotificationChannel(notificationChannel)
         }
 
-        val cityName = cityName.value
-        val prayTimeName = getString(prayTime.stringRes)
+        val prayTimeName = getString(prayTime.stringRes).let {
+            if (!language.isPersianOrDari) return@let it
+            val athanGap =
+                (preferences.getString(PREF_ATHAN_GAP, null)?.toDoubleOrNull() ?: .0).roundToInt()
+            if (athanGap <= 0) return@let "اذان $it"
+            resources.getQuantityString(
+                R.plurals.minutes,
+                abs(athanGap),
+                numeral.format(abs(athanGap)),
+            ) + " پیش از اذان " + it
+        }
         val title =
             if (cityName == null) prayTimeName
             else "$prayTimeName$spacedComma${getString(R.string.in_city_time, cityName)}"
 
-        val prayTimes = coordinates.value?.calculatePrayTimes()
-        val isJafari = calculationMethod.value.isJafari
+        val prayTimes = coordinates?.calculatePrayTimes()
+        val isJafari = calculationMethod.isJafari
         val subtitle = prayTime.upcomingTimes(isJafari).joinToString(" - ") {
             "${getString(it.stringRes)}: ${prayTimes?.get(it)?.toFormattedString().orEmpty()}"
         }
@@ -121,8 +134,8 @@ class AthanNotification : Service() {
                         .setAction(CANCEL_ATHAN_NOTIFICATION)
                         .putExtra(KEY_EXTRA_PRAYER, prayTime)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
             )
 
         if (notificationAthan) {

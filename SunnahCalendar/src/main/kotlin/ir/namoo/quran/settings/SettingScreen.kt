@@ -1,8 +1,6 @@
 package ir.namoo.quran.settings
 
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,12 +28,11 @@ import com.byagowi.persiancalendar.ui.theme.appTopAppBarColors
 import com.byagowi.persiancalendar.ui.utils.materialCornerExtraLargeTop
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedTransitionScope.SettingsScreen(
-    animatedContentScope: AnimatedContentScope,
     reload: () -> Unit,
-    openDrawer: () -> Unit,
+    openNavigationRail: () -> Unit,
     viewModel: SettingViewModel = koinViewModel()
 ) {
     val isLoading by viewModel.isLoading.collectAsState()
@@ -49,7 +46,7 @@ fun SharedTransitionScope.SettingsScreen(
             title = {
                 Text(text = stringResource(id = R.string.settings))
             }, navigationIcon = {
-                NavigationOpenNavigationRailIcon(animatedContentScope, openDrawer)
+                NavigationOpenNavigationRailIcon(openNavigationRail)
             }, colors = appTopAppBarColors()
         )
     }) { paddingValues ->
@@ -74,7 +71,7 @@ fun SharedTransitionScope.SettingsScreen(
                         strokeCap = StrokeCap.Round
                     )
                 }
-                PageTypeComponent(viewModel=viewModel, reload=reload)
+                PageTypeComponent(viewModel = viewModel, reload = reload)
                 TranslateItems(viewModel)
                 QaraatItems(viewModel)
                 VolumeBalanceSettings()

@@ -26,6 +26,7 @@ import com.byagowi.persiancalendar.global.nothingScheduledString
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.global.prayTimesTitles
 import com.byagowi.persiancalendar.global.secondaryCalendar
+import com.byagowi.persiancalendar.global.shiftWorkSettings
 import com.byagowi.persiancalendar.global.spacedColon
 import com.byagowi.persiancalendar.global.spacedComma
 import com.byagowi.persiancalendar.ui.calendar.eventTextColor
@@ -35,7 +36,6 @@ import com.byagowi.persiancalendar.utils.calendar
 import com.byagowi.persiancalendar.utils.debugAssertNotNull
 import com.byagowi.persiancalendar.utils.eventKey
 import com.byagowi.persiancalendar.utils.getEnabledAlarms
-import com.byagowi.persiancalendar.utils.getShiftWorkTitle
 import com.byagowi.persiancalendar.utils.jdnActionKey
 import com.byagowi.persiancalendar.utils.monthName
 import com.byagowi.persiancalendar.utils.readTwoWeekDeviceEvents
@@ -59,7 +59,7 @@ private class EventsViewFactory(
         val day: Jdn,
         val date: AbstractDate,
         val secondaryDate: AbstractDate?,
-        val withMonth: Boolean
+        val withMonth: Boolean,
     )
 
     private data class Item(
@@ -68,13 +68,13 @@ private class EventsViewFactory(
         val date: AbstractDate,
         val secondaryDate: AbstractDate?,
         val today: Boolean,
-        val first: Boolean
+        val first: Boolean,
     )
 
     private val enabledAlarms = getEnabledAlarms(context)
     private val items = run {
         val today = Jdn.today()
-        val deviceEvents = if (isShowDeviceCalendarEvents.value) {
+        val deviceEvents = if (isShowDeviceCalendarEvents) {
             context.readTwoWeekDeviceEvents(today)
         } else EventsStore.empty()
         val days = (today..<today + 14).toList()
@@ -82,12 +82,12 @@ private class EventsViewFactory(
         val secondaryDates = secondaryCalendar?.let { calendar -> days.map { it on calendar } }
         var monthChange = false
         var secondaryMonthChange = false
-        val eventsRepository = eventsRepository.value
+        val eventsRepository = eventsRepository
         days.map {
-            it to sortEvents(eventsRepository.getEvents(it, deviceEvents), language.value)
+            it to sortEvents(eventsRepository.getEvents(it, deviceEvents), language)
         }.flatMapIndexed { i, (day, events) ->
             val items = buildList {
-                val shiftWorkTitle = getShiftWorkTitle(day)
+                val shiftWorkTitle = shiftWorkSettings.workTitle(day)
                 if (shiftWorkTitle != null) add(shiftWorkTitle)
                 if (events.isEmpty() && shiftWorkTitle == null && i == 0) {
                     add(nothingScheduledString)
@@ -97,7 +97,7 @@ private class EventsViewFactory(
             val date = dates[i]
             val secondaryDate = secondaryDates?.let { it[i] }
             when {
-                i != 0 && items.isEmpty() -> listOf()
+                i != 0 && items.isEmpty() -> emptyList()
                 dates[0].month != date.month && !monthChange -> {
                     monthChange = true
                     if (secondaryDates?.get(0)?.month != secondaryDate?.month) {
@@ -139,16 +139,16 @@ private class EventsViewFactory(
         (entry as? Header)?.let { header ->
             val headerContent = run {
                 val headerFirstPart = if (widthCells < 3) {
-                    header.day.weekDay.shortTitle + spacedComma + language.value.dm.format(
-                        numeral.value.format(header.date.dayOfMonth),
-                        header.date.monthName
+                    header.day.weekDay.shortTitle + spacedComma + language.dm.format(
+                        numeral.format(header.date.dayOfMonth),
+                        header.date.monthName,
                     )
                 } else header.date.monthName
                 header.secondaryDate?.let {
-                    language.value.inParentheses.format(
+                    language.inParentheses.format(
                         headerFirstPart,
                         if (widthCells < 3) it.calendar.preferredNumeral.format(it.dayOfMonth)
-                        else it.monthName
+                        else it.monthName,
                     )
                 } ?: headerFirstPart
             }
@@ -200,7 +200,7 @@ private class EventsViewFactory(
                     ContextCompat.getColor(
                         context,
                         if (event.isHoliday) android.R.color.system_accent1_200
-                        else android.R.color.system_accent1_100
+                        else android.R.color.system_accent1_100,
                     )
                 } else if (event.isHoliday) 0xFFB0C6FF.toInt() else 0xFFD9E2FF.toInt()
             } else null.debugAssertNotNull ?: Color.TRANSPARENT
@@ -224,7 +224,7 @@ private class EventsViewFactory(
                         row.setViewVisibility(R.id.day_second_line, View.GONE)
                         row.setInt(
                             R.id.day_wrapper, "setBackgroundResource",
-                            R.drawable.widget_schedule_day_today
+                            R.drawable.widget_schedule_day_today,
                         )
                     } else {
                         row.setViewVisibility(R.id.today_first_line, View.GONE)
@@ -259,7 +259,7 @@ private class EventsViewFactory(
                         if (item.secondaryDate == null) R.id.today_second_line
                         else R.id.today_with_secondary_second_line
                     } else R.id.day_second_line,
-                    numeral.value.format(item.date.dayOfMonth)
+                    numeral.format(item.date.dayOfMonth),
                 )
             } else row.setViewVisibility(R.id.day_wrapper, View.INVISIBLE)
         } else row.setViewVisibility(R.id.day_wrapper, View.GONE)
@@ -274,7 +274,7 @@ private class EventsViewFactory(
         if (enabledAlarms.isEmpty()) return "" to 0
         val time = GregorianCalendar()
         val now = Clock(time)
-        return coordinates.value?.calculatePrayTimes(time)?.let { times ->
+        return coordinates?.calculatePrayTimes(time)?.let { times ->
             val next = enabledAlarms.firstOrNull { times[it] > now } ?: enabledAlarms.first()
             prayTimesTitles[next].orEmpty() + spacedColon + times[next].toFormattedString() to next.tint.toArgb()
         } ?: ("" to 0)

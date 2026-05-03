@@ -12,7 +12,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -38,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,24 +71,28 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import java.io.File
 
+const val EXTRA_AZKAR_CHAPTER_ID = "chapterID"
+
 class AzkarActivity : ComponentActivity() {
 
     private val viewModel: AzkarActivityViewModel by viewModel()
 
-    @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         applyEdgeToEdge(isBackgroundColorLight = false, isSurfaceColorLight = true)
 
         applyAppLanguage(this)
         super.onCreate(savedInstanceState)
 
-        val chapterID = intent.extras?.getInt("chapterID") ?: -1
-        if (chapterID == -1) finish()
+        val chapterID = intent.getIntExtra(EXTRA_AZKAR_CHAPTER_ID, -1)
+        if (chapterID == -1) {
+            finish()
+            return
+        }
         val arabicFont = Typeface.createFromAsset(assets, "fonts/Quran_Bahij_Bold.ttf")
-        val fileLocation = getExternalFilesDir("azkar")?.absolutePath + File.separator
-        val dir = File(fileLocation)
-        viewModel.loadItems(chapterID, fileLocation)
+        val dir = getExternalFilesDir("azkar") ?: File(filesDir, "azkar")
         if (!dir.exists()) dir.mkdirs()
+        viewModel.loadItems(chapterID, dir.absolutePath)
         setContent {
             AppTheme {
                 val isBackgroundColorLight = MaterialTheme.colorScheme.background.isLight
@@ -100,90 +101,87 @@ class AzkarActivity : ComponentActivity() {
                     applyEdgeToEdge(isBackgroundColorLight, isSurfaceColorLight)
                 }
                 val state = rememberLazyListState()
-                val isLoading by viewModel.isLoading.collectAsState()
-                val azkarLang by viewModel.azkarLang.collectAsState()
-                val chapter by viewModel.chapter.collectAsState()
                 val azkarItems = viewModel.azkarItems
                 val azkarReferences = viewModel.azkarReferences
                 val itemsState = viewModel.itemsState
-                val currentPlayingItem by viewModel.currentPlayingItem.collectAsState()
-                val isPlaying by viewModel.isPlaying.collectAsState()
-                val duration by viewModel.totalDuration.collectAsState()
-                val currentPosition by viewModel.currentPosition.collectAsState()
-                val playAll by viewModel.playAll.collectAsState()
                 val clipboard = LocalClipboard.current
-                LaunchedEffect(key1 = playAll, key2 = currentPlayingItem) {
+                LaunchedEffect(key1 = viewModel.playAll, key2 = viewModel.currentPlayingItem) {
                     runCatching {
-                        val index =
-                            azkarItems.indexOf(azkarItems.find { it.id == currentPlayingItem })
-                        if (isPlaying && index != -1)
+                        val index = azkarItems.indexOfFirst { it.id == viewModel.currentPlayingItem }
+                        if (viewModel.isPlaying && index != -1)
                             state.animateScrollToItem(index)
 
                     }
                 }
-                Scaffold(topBar = {
-                    AzkarToolbar(
-                        chapter = chapter,
-                        azkarLang = azkarLang,
-                        playAll = playAll,
-                        finish = ::finish,
-                        share = {
-                            val intent = Intent(Intent.ACTION_SEND)
-                            intent.type = "text/plain"
-                            intent.putExtra(Intent.EXTRA_TEXT, viewModel.description)
-                            startActivity(
-                                Intent.createChooser(
-                                    intent, resources.getString(R.string.share)
+                Scaffold(
+                    topBar = {
+                        AzkarToolbar(
+                            chapter = viewModel.chapter,
+                            azkarLang = viewModel.azkarLang,
+                            playAll = viewModel.playAll,
+                            finish = ::finish,
+                            share = {
+                                val intent = Intent(Intent.ACTION_SEND)
+                                intent.type = "text/plain"
+                                intent.putExtra(Intent.EXTRA_TEXT, viewModel.description)
+                                startActivity(
+                                    Intent.createChooser(
+                                        intent, resources.getString(R.string.share),
+                                    ),
                                 )
-                            )
 
-                        },
-                        copy = {
-                            lifecycleScope.launch {
-                                clipboard.setClipEntry(
-                                    ClipEntry(
-                                        ClipData.newPlainText(
-                                            getString(R.string.azkar), viewModel.description
-                                        )
+                            },
+                            copy = {
+                                lifecycleScope.launch {
+                                    clipboard.setClipEntry(
+                                        ClipEntry(
+                                            ClipData.newPlainText(
+                                                getString(R.string.azkar), viewModel.description,
+                                            ),
+                                        ),
                                     )
-                                )
-                                toastMessage(getString(R.string.copied))
-                            }
-                        },
-                        updatePlayAll = { viewModel.updatePlayAll(it) },
-                    )
-                }) { paddingValues ->
+                                    toastMessage(getString(R.string.copied))
+                                }
+                            },
+                            updatePlayAll = { viewModel.updatePlayAll(it) },
+                        )
+                    },
+                ) { paddingValues ->
                     Surface(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(top = paddingValues.calculateTopPadding()),
-                        shape = materialCornerExtraLargeTop()
+                        shape = materialCornerExtraLargeTop(),
                     ) {
                         KeepScreenOn()
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(4.dp)
-                                .padding(bottom = paddingValues.calculateBottomPadding())
+                                .padding(bottom = paddingValues.calculateBottomPadding()),
                         ) {
-                            AnimatedVisibility(visible = isLoading) {
+                            AnimatedVisibility(visible = viewModel.isLoading) {
                                 LoadingUIElement()
                             }
-                            if (azkarItems.isNotEmpty() && azkarReferences.isNotEmpty() && itemsState.isNotEmpty())
+                            val itemCount = minOf(
+                                azkarItems.size,
+                                azkarReferences.size,
+                                itemsState.size,
+                            )
+                            if (itemCount > 0)
                                 LazyColumn(state = state) {
-                                    items(items = azkarItems, key = { zkr -> zkr.id }) { item ->
+                                    items(count = itemCount, key = { index -> azkarItems[index].id }) { index ->
+                                        val item = azkarItems[index]
                                         AzkarItemUIElement(
                                             item = item,
-                                            reference = azkarReferences[azkarItems.indexOf(
-                                                item
-                                            )],
-                                            lang = azkarLang,
+                                            reference = azkarReferences[index],
+                                            lang = viewModel.azkarLang,
                                             arabicTypeface = arabicFont,
-                                            itemState = itemsState[azkarItems.indexOf(item)],
-                                            isPlaying = isPlaying,
-                                            isPlayingCurrentItem = currentPlayingItem == item.id,
-                                            duration = duration,
-                                            currentPosition = currentPosition,
+                                            itemState = itemsState[index],
+                                            isPlaying = viewModel.isPlaying,
+                                            isPlayingCurrentItem = viewModel.currentPlayingItem == item.id,
+                                            duration = viewModel.totalDuration,
+                                            currentPosition = viewModel.currentPosition,
                                             play = {
                                                 viewModel.play(this@AzkarActivity, item)
                                             },
@@ -198,11 +196,13 @@ class AzkarActivity : ComponentActivity() {
                                                     Toast.makeText(
                                                         this@AzkarActivity,
                                                         getString(R.string.network_error_message),
-                                                        Toast.LENGTH_SHORT
+                                                        Toast.LENGTH_SHORT,
                                                     ).show()
-                                            }, delete = { viewModel.delete(item) },
+                                            },
+                                            delete = { viewModel.delete(item) },
                                             addReadCount = { viewModel.addReadCount(item) },
-                                            resetReadCount = { viewModel.resetReadCount(item) })
+                                            resetReadCount = { viewModel.resetReadCount(item) },
+                                        )
                                     }
                                 }
                         }
@@ -210,12 +210,14 @@ class AzkarActivity : ComponentActivity() {
                 }
             }
         }
-        lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onPause(owner: LifecycleOwner) {
-                super.onPause(owner)
-                viewModel.stop()
-            }
-        })
+        lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onPause(owner: LifecycleOwner) {
+                    super.onPause(owner)
+                    viewModel.stop()
+                }
+            },
+        )
     }//end of onCreate
 
     private fun applyEdgeToEdge(isBackgroundColorLight: Boolean, isSurfaceColorLight: Boolean) {
@@ -243,7 +245,7 @@ private fun AzkarToolbar(
     finish: () -> Unit,
     share: () -> Unit,
     copy: () -> Unit,
-    updatePlayAll: (Boolean) -> Unit
+    updatePlayAll: (Boolean) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val rotation by animateFloatAsState(
@@ -255,67 +257,75 @@ private fun AzkarToolbar(
         ),
         label = "rotation",
     )
-    TopAppBar(title = {
-        Text(
-            modifier = Modifier.basicMarquee(), text = when (azkarLang) {
-                Language.FA.code -> chapter?.persian
-                Language.CKB.code -> chapter?.kurdish
-                else -> chapter?.arabic
-            } ?: "-"
-        )
-    }, colors = appTopAppBarColors(), navigationIcon = {
-        AppIconButton(
-            icon = Icons.AutoMirrored.Default.ArrowBack, title = stringResource(
-                id = R.string.close
+    TopAppBar(
+        title = {
+            Text(
+                modifier = Modifier.basicMarquee(),
+                text = when (azkarLang) {
+                    Language.FA.code -> chapter?.persian
+                    Language.CKB.code -> chapter?.kurdish
+                    else -> chapter?.arabic
+                } ?: "-",
             )
-        ) {
-            finish()
-        }
-    }, actions = {
-        Box {
+        },
+        colors = appTopAppBarColors(),
+        navigationIcon = {
             AppIconButton(
-                icon = Icons.Default.MoreVert,
-                title = stringResource(id = R.string.more),
-                onClick = { expanded = !expanded },
-                modifier = Modifier.rotate(rotation),
-            )
-            AppDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                AppDropdownMenuItem(
-                    text = { Text(text = stringResource(id = R.string.share)) },
-                    onClick = {
-                        share()
-                        expanded = false
-                    },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = stringResource(id = R.string.share),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                )
-                AppDropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.copy)) },
-                    onClick = {
-                        copy()
-                        expanded = false
-                    },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.CopyAll,
-                            contentDescription = stringResource(id = R.string.copy),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                )
-                AppDropdownMenuCheckableItem(
-                    text = stringResource(id = R.string.continue_play_azkar),
-                    isChecked = playAll,
-                    onValueChange = {
-                        updatePlayAll(it)
-                        expanded = false
-                    })
+                icon = Icons.AutoMirrored.Default.ArrowBack,
+                title = stringResource(
+                    id = R.string.close,
+                ),
+            ) {
+                finish()
             }
-        }
-    })
+        },
+        actions = {
+            Box {
+                AppIconButton(
+                    icon = Icons.Default.MoreVert,
+                    title = stringResource(id = R.string.more),
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.rotate(rotation),
+                )
+                AppDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    AppDropdownMenuItem(
+                        text = { Text(text = stringResource(id = R.string.share)) },
+                        onClick = {
+                            share()
+                            expanded = false
+                        },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = stringResource(id = R.string.share),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                    )
+                    AppDropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.copy)) },
+                        onClick = {
+                            copy()
+                            expanded = false
+                        },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.CopyAll,
+                                contentDescription = stringResource(id = R.string.copy),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                    )
+                    AppDropdownMenuCheckableItem(
+                        text = { Text(stringResource(id = R.string.continue_play_azkar)) },
+                        isChecked = playAll,
+                        onValueChange = {
+                            updatePlayAll(it)
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        },
+    )
 }

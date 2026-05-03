@@ -49,7 +49,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 fun scheduleAzkars(context: Context, prayTimeProvider: PrayTimeProvider) {
-    var prayTimes: PrayTimes = coordinates.value?.calculatePrayTimes() ?: return
+    var prayTimes: PrayTimes = coordinates?.calculatePrayTimes() ?: return
     prayTimes = prayTimeProvider.replace(prayTimes, Jdn.today())
     val morningAzkarTime = Calendar.getInstance().also {
         val alarmTime = Clock(prayTimes.fajr).plus(Clock(0.5)).toHoursAndMinutesPair()
@@ -135,93 +135,97 @@ fun startAzkar(context: Context, name: String, intendedTime: Long?) {
 
 private var lastAzkarKey = ""
 private var lastAzkarJdn: Jdn? = null
-fun startAzkarBody(context: Context, name: String) = runCatching {
-    applyAppLanguage(context)
-    val today = Jdn.today()
-    if (lastAzkarJdn == today && lastAzkarKey == name) return
-    lastAzkarJdn = today; lastAzkarKey = name
-    debugLog("Azkar: startAzkarBody for $name")
+fun startAzkarBody(context: Context, name: String) {
     runCatching {
-        @Suppress("Deprecation")
-        context.getSystemService<PowerManager>()?.newWakeLock(
-            PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.SCREEN_DIM_WAKE_LOCK,
-            "SunnahCalendar:azkar"
-        )?.acquire(30.seconds.inWholeMilliseconds)
-    }.onFailure(logException)
-    val notificationId = when (name) {
-        "morning" -> 2023
-        "evening" -> 2024
-        else -> 2025
-    }
-    val notificationChannelId = notificationId.toString()
-
-    val notificationManager = context.getSystemService<NotificationManager>()
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        val notificationChannel = NotificationChannel(
-            notificationChannelId,
-            context.getString(
-                when (name) {
-                    "morning" -> R.string.morning_azkar
-                    "evening" -> R.string.evening_azkar
-                    else -> R.string.sleep_azkar
-                }
-            ),
-            NotificationManager.IMPORTANCE_HIGH
-        ).also {
-            it.description = context.getString(R.string.azkar_reminder)
-            it.enableLights(true)
-            it.lightColor = Color.GREEN
-            it.vibrationPattern = LongArray(2) { 500 }
-            it.enableVibration(true)
+        applyAppLanguage(context)
+        val today = Jdn.today()
+        if (lastAzkarJdn == today && lastAzkarKey == name) return
+        lastAzkarJdn = today; lastAzkarKey = name
+        debugLog("Azkar: startAzkarBody for $name")
+        runCatching {
+            @Suppress("Deprecation")
+            context.getSystemService<PowerManager>()?.newWakeLock(
+                PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.SCREEN_DIM_WAKE_LOCK,
+                "SunnahCalendar:azkar"
+            )?.acquire(30.seconds.inWholeMilliseconds)
+        }.onFailure(logException)
+        val notificationId = when (name) {
+            "morning" -> 2023
+            "evening" -> 2024
+            else -> 2025
         }
-        notificationManager?.createNotificationChannel(notificationChannel)
-    }
-    val title = context.getString(R.string.azkar_notification_title)
-    val zikrTitle =
-        when (name) {
-            "morning" -> context.getString(R.string.morning_azkar)
-            "evening" -> context.getString(R.string.evening_azkar)
-            else -> context.getString(R.string.sleep_azkar)
+        val notificationChannelId = notificationId.toString()
+
+        val notificationManager = context.getSystemService<NotificationManager>()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val notificationChannel = NotificationChannel(
+                notificationChannelId,
+                context.getString(
+                    when (name) {
+                        "morning" -> R.string.morning_azkar
+                        "evening" -> R.string.evening_azkar
+                        else -> R.string.sleep_azkar
+                    }
+                ),
+                NotificationManager.IMPORTANCE_HIGH
+            ).also {
+                it.description = context.getString(R.string.azkar_reminder)
+                it.enableLights(true)
+                it.lightColor = Color.GREEN
+                it.vibrationPattern = LongArray(2) { 500 }
+                it.enableVibration(true)
+            }
+            notificationManager?.createNotificationChannel(notificationChannel)
         }
-    val subtitle = String.format(context.getString(R.string.azkar_notification_message), zikrTitle)
-    val notificationBuilder = NotificationCompat.Builder(context, notificationChannelId)
+        val title = context.getString(R.string.azkar_notification_title)
+        val zikrTitle =
+            when (name) {
+                "morning" -> context.getString(R.string.morning_azkar)
+                "evening" -> context.getString(R.string.evening_azkar)
+                else -> context.getString(R.string.sleep_azkar)
+            }
+        val subtitle =
+            String.format(context.getString(R.string.azkar_notification_message), zikrTitle)
+        val notificationBuilder = NotificationCompat.Builder(context, notificationChannelId)
 
-    val id = when (name) {
-        "morning" -> 27
-        "evening" -> 28
-        else -> 29
-    }
-    val azkarIntent = Intent(context.applicationContext, AzkarActivity::class.java).also { intent ->
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        intent.putExtra("chapterID", id)
-    }
-    val pendingIntent: PendingIntent = PendingIntent.getActivity(
-        context,
-        0,
-        azkarIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
-
-    notificationBuilder.setAutoCancel(true).setWhen(System.currentTimeMillis())
-        .setSmallIcon(R.drawable.ic_azkar).setContentTitle(title).setContentText(subtitle)
-        .setPriority(NotificationCompat.PRIORITY_MAX)
-        .setCategory(NotificationCompat.CATEGORY_ALARM)
-        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-        .setContentIntent(pendingIntent)
-        .addAction(
-            NotificationCompat.Action.Builder(
-                R.drawable.ic_azkar,
-                context.getString(R.string.read_azkar),
-                pendingIntent
-            ).build()
+        val id = when (name) {
+            "morning" -> 27
+            "evening" -> 28
+            else -> 29
+        }
+        val azkarIntent =
+            Intent(context.applicationContext, AzkarActivity::class.java).also { intent ->
+                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                intent.putExtra(EXTRA_AZKAR_CHAPTER_ID, id)
+            }
+        val pendingIntent: PendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            azkarIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-    with(NotificationManagerCompat.from(context)) {
-        if (ActivityCompat.checkSelfPermission(
-                context, Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        )
-            notify(notificationId, notificationBuilder.build())
-    }
 
-}.onFailure(logException).let { }
+        notificationBuilder.setAutoCancel(true).setWhen(System.currentTimeMillis())
+            .setSmallIcon(R.drawable.ic_azkar).setContentTitle(title).setContentText(subtitle)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(pendingIntent)
+            .addAction(
+                NotificationCompat.Action.Builder(
+                    R.drawable.ic_azkar,
+                    context.getString(R.string.read_azkar),
+                    pendingIntent
+                ).build()
+            )
+        with(NotificationManagerCompat.from(context)) {
+            if (ActivityCompat.checkSelfPermission(
+                    context, Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            )
+                notify(notificationId, notificationBuilder.build())
+        }
+
+    }.onFailure(logException).let { }
+}

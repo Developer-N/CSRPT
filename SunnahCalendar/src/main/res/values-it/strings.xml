@@ -2,10 +2,8 @@
 <resources>
     <string name="close">Chiusura</string>
     <string name="converter">convertitore</string>
-    <string name="outdated_app">A causa dell’obsolescenza, le cose possono essere imprecise</string>
     <string name="date_converter">Convertitore di data</string>
     <string name="compass">Bussola</string>
-    <string name="update">aggiornamento</string>
     <string name="help">aiuto</string>
     <string name="more">più</string>
     <string name="widget_name">Calendario Persiano</string>
@@ -55,14 +53,13 @@
     <string name="sagittarius">Sagittario</string>
     <string name="events">Eventi</string>
     <string name="no_event">Nessun evento o appuntamento per questo giorno</string>
-    <string name="warn_if_events_not_set">Per selezionare e vedere le festività e gli eventi preferiti, controllate le Impostazioni</string>
     <string name="length_of_day">Dì</string>
     <string name="remaining_daylight">Rimanente</string>
     <string name="times">Orari</string>
     <string name="sunrise">Alba</string>
     <string name="sunset">Tramonto</string>
     <string name="midnight">Mezzanotte</string>
-    <string name="spring_equinox">Orario dell’equinozio di primavera di quest’anno %1$s: %2$s</string>
+    <string name="spring_equinox">Orario dell’equinozio di primavera di quest’anno %1$s</string>
     <string name="select_type_date">Impostate il tipo di data</string>
     <string name="year">Anno</string>
     <string name="day">Giorno</string>
@@ -71,7 +68,6 @@
     <string name="compass_not_found">Bussola non trovata</string>
     <string name="level">Livello</string>
     <string name="resume">Riprendi</string>
-    <string name="set_location">Per ottenere la posizione del Sole e della Luna e ladirezione della Qibla, impostate la vostra posizione.</string>
     <string name="north">Nord</string>
     <string name="stop">Ferma</string>
     <string name="east">Est</string>
@@ -95,7 +91,6 @@
     <string name="end_of_year_diff">%1$s giorni (~%2$s settimane o %3$s mesi) alla fine dell’anno</string>
     <string name="calibrate_compass_summary">Per migliorare la sensibilità della bussola allontanate il telefono da ogni oggetto magnetico, ruotate ed inclinatelo avanti ed indietro su ogni asse.</string>
     <string name="moon">Luna</string>
-    <string name="chinese_calendar">Calendario Cinese</string>
     <string name="chinese">Cinese</string>
     <string name="live_wallpaper_settings">Impostazioni dello sfondo animato</string>
     <string name="screensaver_settings">Impostazioni salvaschermo</string>
@@ -179,8 +174,8 @@
     <string name="astronomical_info_summary">Mostra informazioni aggiuntive come la costellazione, i nomi antichi degli anni e la luna in Scorpione</string>
     <string name="week_ends">Weekends</string>
     <string name="week_ends_summary">Seleziona i giorni del weekends</string>
-    <string name="islamic_offset">Offset islamico</string>
-    <string name="islamic_offset_summary">Regola il calendario islamico aggiungendo un numero</string>
+    <string name="hijri_offset">Offset islamico</string>
+    <string name="hijri_offset_summary">Regola il calendario islamico aggiungendo un numero</string>
     <string name="clock_in_24">Orologio in 24 ore</string>
     <string name="showing_clock_in_24">Mostra l’orologio in 24 ore</string>
     <string name="widget_text_color">Colore del testo del widget</string>
@@ -210,7 +205,6 @@
     <string name="abdulbasit">Abdul-Basit Abdel-Samad</string>
     <string name="custom_notification_is_set">La notifica personalizzata è appena stata impostata</string>
     <string name="default_athan">Athan predefinito</string>
-    <string name="default_athan_summary">Torna all’Athan predefinito</string>
     <string name="athan_volume">Volume di Athan</string>
     <string name="athan_volume_summary">Imposta il volume del’allarme</string>
     <string name="athan_disabled_summary">Per impostare l’allarme Athan, scegli una località o inserisci le coordinate</string>
@@ -265,11 +259,11 @@
     <string name="theme_modern">Moderno</string>
     <string name="theme_aqua">Acqua</string>
     <string name="theme_black">Nero</string>
-    <string name="shamsi_calendar">Calendario Persiano</string>
-    <string name="islamic_calendar">Calendario Islamico</string>
+    <string name="persian_calendar">Calendario Persiano</string>
+    <string name="hijri_calendar">Calendario Islamico</string>
     <string name="gregorian_calendar">Calendario Gregoriano</string>
-    <string name="shamsi_calendar_short">Persiano</string>
-    <string name="islamic_calendar_short">Islamico</string>
+    <string name="persian_calendar_short">Persiano</string>
+    <string name="hijri_calendar_short">Islamico</string>
     <string name="gregorian_calendar_short">Gregoriano</string>
     <string name="shift_work_morning">Mattina</string>
     <string name="shift_work_off">Fuori</string>
@@ -282,20 +276,12 @@
     <string name="method_makkah">Umm Al-Qura Università, Makkah</string>
     <string name="method_karachi">Università di Scienze Islamiche, Karachi</string>
     <string name="method_tehran">Istituto di Geofisica, Università di Teheran</string>
-    <string name="iran_holidays">Vacanze in Iran</string>
-    <string name="iran_ancient">L’Iran antico (in persiano)</string>
-    <string name="iran_others">Altri eventi in Iran</string>
-    <string name="international">Eventi internazionali (in persiano)</string>
-    <string name="afghanistan_holidays">Vacanze in Afghanistan</string>
-    <string name="afghanistan_others">Altri eventi in Afghanistan</string>
-    <string name="iran_official_events">Iran, ufficiale (in persiano)</string>
-    <string name="afghanistan_events">Afghanistan (in persiano)</string>
     <string name="other_holidays">Altri</string>
     <string name="view_source">Vista fonte</string>
     <string name="widget_customization_other_calendars">Altri calendari sui widget 1x4 e 2x2</string>
     <string name="widget_customization_non_holiday_events">Non festività su 2x2 widget e notifica</string>
-    <string name="widget_customization_owghat">Orari di preghiera sui widget e notifiche (se impostate)</string>
-    <string name="widget_customization_owghat_location">Posizione degli orari di preghiera su 2x2 e notifica (se impostata)</string>
+    <string name="widget_customization_times">Orari di preghiera sui widget e notifiche (se impostate)</string>
+    <string name="widget_customization_times_location">Posizione degli orari di preghiera su 2x2 e notifica (se impostata)</string>
     <string name="farvardin">Farvardin</string>
     <string name="ordibehesht">Ordibehesht</string>
     <string name="khordad">Khordad</string>
@@ -333,7 +319,6 @@
     <string name="nepali_calendar">Calendario nepalese</string>
     <string name="nepali_calendar_short">Nepali</string>
     <string name="show_secondary_calendar">Mostra calendario secondario</string>
-    <string name="nepal">Nepal</string>
     <string name="solar_eclipse">Eclissi Solare</string>
     <string name="lunar_eclipse">Eclissi Lunare</string>
     <string name="add_quick_settings_tile">Aggiungi riquadro Impostazioni rapide</string>
@@ -349,8 +334,6 @@
     <string name="sample_inputs">Esempi di input</string>
     <string name="year_view">Vista annuale</string>
     <string name="month_view">Vista mensile</string>
-    <string name="daily_schedule">Routine quotidiana</string>
-    <string name="exempt_app_battery_optimization">Desideri aggiungere l’app all’eccezione di ottimizzazione della batteria per una corretta funzionalità delle notifiche?</string>
     <string name="widget_background_transparency">Trasparenza dello sfondo del widget</string>
     <string name="save">Salva</string>
     <string name="holidays_in_red">Vacanze in colore rosso</string>
@@ -374,11 +357,6 @@
         <item quantity="many">%1$s giorni lavorativi</item>
         <item quantity="other">%1$s giorni lavorativi</item>
     </plurals>
-    <plurals name="seconds">
-        <item quantity="one">%1$s secondo</item>
-        <item quantity="many">%1$s secondi</item>
-        <item quantity="other">%1$s secondi</item>
-    </plurals>
     <plurals name="minutes">
         <item quantity="one">%1$s minuto</item>
         <item quantity="many">%1$s minuti</item>
@@ -394,4 +372,9 @@
         <item quantity="many">%1$s giorni</item>
         <item quantity="other">%1$s giorni</item>
     </plurals>
+    <string name="about_send_mail">E-mail</string>
+    <string name="about_email_sum">Invia un’e-mail personale agli autori dell’app</string>
+    <string name="about_no_client">Nessun client di posta elettronica è installato</string>
+    <string name="about_developers">Sviluppatori (spesso ordinati)</string>
+    <string name="previous_x">Precedente %1$s</string>
 </resources>

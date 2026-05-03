@@ -8,7 +8,6 @@
     <string name="athan_volume_summary">Definir volume de alarme</string>
     <string name="about_license_title">Licença da Aplicação</string>
     <string name="tuesday_short">T</string>
-    <string name="iran_others">Outros eventos iranianos</string>
     <string name="november">Novembro</string>
     <string name="may">Maio</string>
     <string name="west">Oeste</string>
@@ -26,7 +25,6 @@
     <string name="enable_notify">Notificações persistentes para todos os tipos de data</string>
     <string name="help">Ajuda</string>
     <string name="more">Mais</string>
-    <string name="update">Atualizar</string>
     <string name="calendar">Calendário</string>
     <string name="settings">Definições</string>
     <string name="about">Acerca</string>
@@ -76,7 +74,6 @@
     <string name="athan_alarm">Alarme Athan</string>
     <string name="custom_athan">Selecionar Athan</string>
     <string name="athan_volume">Athan Volume</string>
-    <string name="about_report_bug">Reportar erro no GitHub</string>
     <string name="about_email_sum">Envie um email aos autores da app</string>
     <string name="remove">Remover</string>
     <string name="pm">PM</string>
@@ -145,14 +142,12 @@
     <string name="days_distance">Distância</string>
     <string name="animal_year_name_rooster">Galo</string>
     <string name="aries">Carneiro</string>
-    <string name="warn_if_events_not_set">Para selecionar a mostrar feriados e eventos preferidos, consulte as definições</string>
     <string name="skin">Interface</string>
     <string name="select_skin">Selecionar interface</string>
     <string name="show_device_calendar_events">Calendário de eventos pessoais</string>
     <string name="week_start">Início da semana</string>
     <string name="pray_methods">Métodos de calculação</string>
     <string name="version">Versão %1$s</string>
-    <string name="about_support_developers">Apoiar o programador</string>
     <string name="about_developers">Contribuidores (ordem aleatória)</string>
     <string name="shift_work_reset_button">Desativar ou reprogramar</string>
     <string name="device_information">Informações do dispositivo</string>
@@ -160,18 +155,15 @@
     <string name="prefer_linear_date_summary">Usar 2000/1/1 em vez de 1 Janeiro 2000 no widget e notificações</string>
     <string name="preview">Pré-visualização</string>
     <string name="ignore">Ignorar</string>
-    <string name="shamsi_calendar">Calendário Persa</string>
+    <string name="persian_calendar">Calendário Persa</string>
     <string name="gregorian_calendar_short">Gregoriano</string>
-    <string name="islamic_calendar_short">Islâmico</string>
+    <string name="hijri_calendar_short">Islâmico</string>
     <string name="shift_work_off">Off</string>
-    <string name="shamsi_calendar_short">Persa</string>
+    <string name="persian_calendar_short">Persa</string>
     <string name="shift_work_morning">Manhã</string>
-    <string name="afghanistan_holidays">Feriados no Afeganistão</string>
-    <string name="iran_holidays">Feriados no Irão</string>
     <string name="saturday">Sábado</string>
     <string name="saturday_short">S</string>
     <string name="nepali_calendar">Calendário Nepalês</string>
-    <string name="nepal">Nepal</string>
     <string name="solar_eclipse">Eclipse solar</string>
     <string name="lunar_eclipse">Eclipse lunar</string>
     <string name="earth">Terra</string>
@@ -180,7 +172,6 @@
     <string name="pluto">Plutão</string>
     <string name="sun">Sol</string>
     <string name="moon">Lua</string>
-    <string name="chinese_calendar">Calendário Chinês</string>
     <string name="chinese">Chinês</string>
     <string name="more_options">Mais opções</string>
     <string name="yes">Sim</string>
@@ -202,7 +193,7 @@
     <string name="jupiter">Júpiter</string>
     <string name="add_widget">Adicionar widget</string>
     <string name="gregorian_calendar">Calendário Gregoriano</string>
-    <string name="islamic_calendar">Calendário Islâmico</string>
+    <string name="hijri_calendar">Calendário Islâmico</string>
     <string name="season">Estação/Época</string>
     <string name="show_secondary_calendar">Mostrar calendário secundário</string>
 </resources>

@@ -3,9 +3,7 @@ package ir.namoo.hadeeth.ui.chapter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -49,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.ui.common.AppDropdownMenu
@@ -75,26 +73,13 @@ import ir.namoo.hadeeth.repository.LanguageEntity
 import ir.namoo.religiousprayers.ui.shared.LoadingUIElement
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.HadeethChapterScreen(
     openNavigationRail: () -> Unit,
-    animatedContentScope: AnimatedContentScope,
     navigateToHadeeth: (String) -> Unit,
-    viewModel: HadeethChapterViewModel = koinViewModel()
+    viewModel: HadeethChapterViewModel = koinViewModel(),
 ) {
     viewModel.loadData()
-    val numeral by numeral.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val selectedLanguage by viewModel.selectedLanguage.collectAsState()
-    val chapters by viewModel.chapters.collectAsState()
-    val route by viewModel.route.collectAsState()
-    val totalItems by viewModel.totalItems.collectAsState()
-    val currentPage by viewModel.currentPage.collectAsState()
-    val perPage by viewModel.perPage.collectAsState()
-    val lastPage by viewModel.lastPage.collectAsState()
-    val isChapterLoading by viewModel.isChapterLoading.collectAsState()
-    val showRetry by viewModel.showRetry.collectAsState()
     val languages = viewModel.languages
     val selectedParent = viewModel.selectedParent
     val categories = viewModel.categories
@@ -110,16 +95,17 @@ fun SharedTransitionScope.HadeethChapterScreen(
         viewModel.removeSelectedPatent()
     }
 
-    Scaffold(topBar = {
-        HadeethTopBar(
-            languages,
-            selectedLanguage,
-            animatedContentScope,
-            openNavigationRail,
-            viewModel::onLanguageSelected,
-            viewModel::clearCachedData
-        )
-    }) { paddingValues ->
+    Scaffold(
+        topBar = {
+            HadeethTopBar(
+                languages,
+                viewModel.selectedLanguage,
+                openNavigationRail,
+                viewModel::onLanguageSelected,
+                viewModel::clearCachedData,
+            )
+        },
+    ) { paddingValues ->
         Surface(
             shape = materialCornerExtraLargeTop(),
             modifier = Modifier
@@ -127,25 +113,25 @@ fun SharedTransitionScope.HadeethChapterScreen(
                 .padding(top = paddingValues.calculateTopPadding()),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                AnimatedVisibility(visible = isLoading) {
+                AnimatedVisibility(visible = viewModel.isLoading) {
                     LoadingUIElement()
                 }
-                AnimatedVisibility(visible = showRetry) {
+                AnimatedVisibility(visible = viewModel.showRetry) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         ElevatedButton(onClick = viewModel::loadData) {
                             Text(
                                 text = stringResource(R.string.str_retry),
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Icon(
                                 imageVector = Icons.Default.Sync,
-                                contentDescription = stringResource(R.string.str_retry)
+                                contentDescription = stringResource(R.string.str_retry),
                             )
                         }
                     }
@@ -154,26 +140,27 @@ fun SharedTransitionScope.HadeethChapterScreen(
                     ElevatedButton(
                         modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp),
                         onClick = { viewModel.removeSelectedPatent() },
-                        colors = ButtonDefaults.elevatedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                        colors = ButtonDefaults.elevatedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Default.ArrowBack,
-                                contentDescription = null
+                                contentDescription = null,
                             )
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.Start
+                                horizontalAlignment = Alignment.Start,
                             ) {
-                                AnimatedContent(targetState = route) {
+                                AnimatedContent(targetState = viewModel.route) {
                                     Text(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 8.dp), text = it, fontSize = 14.sp
+                                            .padding(horizontal = 8.dp),
+                                        text = it, fontSize = 14.sp,
                                     )
                                 }
                             }
@@ -189,13 +176,13 @@ fun SharedTransitionScope.HadeethChapterScreen(
                                     .padding(4.dp)
                                     .background(
                                         color = MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = MaterialTheme.shapes.extraLarge
+                                        shape = MaterialTheme.shapes.extraLarge,
                                     )
                                     .padding(8.dp),
                                 text = stringResource(R.string.categories),
                                 textAlign = TextAlign.Center,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         items(items = rootsCategories, key = { it.id }) { category ->
@@ -203,54 +190,55 @@ fun SharedTransitionScope.HadeethChapterScreen(
                                 category,
                                 onItemClicked = { viewModel.addSelectedPatent(it) },
                                 modifier = Modifier.animateItem(
-                                    fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(
+                                    fadeInSpec = null, fadeOutSpec = null,
+                                    placementSpec = spring(
                                         dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessLow
-                                    )
-                                )
+                                        stiffness = Spring.StiffnessLow,
+                                    ),
+                                ),
                             )
                         }
                     }
-                    if (chapters == null && isChapterLoading)
+                    if (viewModel.chapters == null && viewModel.isChapterLoading)
                         item {
                             LoadingUIElement()
                         }
-                    chapters?.let { chapters ->
+                    viewModel.chapters?.let { chapters ->
                         stickyHeader {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(
                                         color = MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = MaterialTheme.shapes.extraLarge
+                                        shape = MaterialTheme.shapes.extraLarge,
                                     )
                                     .padding(vertical = 2.dp, horizontal = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 FilledIconButton(
                                     onClick = viewModel::loadPreviousPage,
-                                    enabled = currentPage > 1,
-                                    colors = IconButtonDefaults.filledIconButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary)
+                                    enabled = viewModel.currentPage > 1,
+                                    colors = IconButtonDefaults.filledIconButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary),
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Default.NavigateBefore,
-                                        contentDescription = null
+                                        contentDescription = null,
                                     )
                                 }
                                 Column(
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
                                 ) {
                                     Text(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(4.dp),
                                         text = stringResource(R.string.hadeeth_chapters) + numeral.format(
-                                            " ($totalItems)", skipSeparators = true
+                                            " (${viewModel.totalItems})", skipSeparators = true,
                                         ),
                                         textAlign = TextAlign.Center,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     LazyRow(
                                         modifier = Modifier
@@ -258,31 +246,35 @@ fun SharedTransitionScope.HadeethChapterScreen(
                                             .padding(2.dp)
                                             .background(
                                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                                shape = MaterialTheme.shapes.extraLarge
+                                                shape = MaterialTheme.shapes.extraLarge,
                                             )
                                             .padding(2.dp)
                                             .animateContentSize(),
                                         horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         items(
-                                            items = (1..lastPage).toList(),
-                                            key = { it }) { page ->
+                                            items = (1..viewModel.lastPage).toList(),
+                                            key = { it },
+                                        ) { page ->
                                             Text(
                                                 modifier = Modifier
                                                     .clickable(
-                                                        onClick = { viewModel.updateCurrentPage(page) }
+                                                        onClick = { viewModel.updateCurrentPage(page) },
                                                     )
                                                     .border(
-                                                        width = if (currentPage == page) 1.dp else 0.dp,
-                                                        color = if (currentPage == page) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                                        shape = MaterialTheme.shapes.extraLarge
+                                                        width = if (viewModel.currentPage == page) 1.dp else 0.dp,
+                                                        color = if (viewModel.currentPage == page) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                                        shape = MaterialTheme.shapes.extraLarge,
                                                     )
                                                     .padding(horizontal = 10.dp),
-                                                text = numeral.format(page.toString(), skipSeparators = true),
-                                                fontWeight = if (currentPage == page) FontWeight.Bold else FontWeight.Normal,
-                                                fontSize = if (currentPage == page) 16.sp else 14.sp,
-                                                color = if (currentPage == page) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                text = numeral.format(
+                                                    page.toString(),
+                                                    skipSeparators = true,
+                                                ),
+                                                fontWeight = if (viewModel.currentPage == page) FontWeight.Bold else FontWeight.Normal,
+                                                fontSize = if (viewModel.currentPage == page) 16.sp else 14.sp,
+                                                color = if (viewModel.currentPage == page) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
                                     }
@@ -290,27 +282,28 @@ fun SharedTransitionScope.HadeethChapterScreen(
 
                                 FilledIconButton(
                                     onClick = viewModel::loadNextPage,
-                                    enabled = currentPage < lastPage,
-                                    colors = IconButtonDefaults.filledIconButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary)
+                                    enabled = viewModel.currentPage < viewModel.lastPage,
+                                    colors = IconButtonDefaults.filledIconButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary),
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Default.NavigateNext,
-                                        contentDescription = null
+                                        contentDescription = null,
                                     )
                                 }
                             }
                         }
-                        if (!isChapterLoading)
+                        if (!viewModel.isChapterLoading)
                             itemsIndexed(
                                 items = chapters.data,
-                                key = { _, item -> item.id }) { index, chapter ->
+                                key = { _, item -> item.id },
+                            ) { index, chapter ->
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = 2.dp, horizontal = 4.dp)
                                         .background(
                                             color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                            shape = MaterialTheme.shapes.medium
+                                            shape = MaterialTheme.shapes.medium,
                                         )
                                         .padding(vertical = 2.dp, horizontal = 4.dp)
                                         .animateItem(
@@ -318,20 +311,20 @@ fun SharedTransitionScope.HadeethChapterScreen(
                                             fadeOutSpec = null,
                                             placementSpec = spring(
                                                 dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                stiffness = Spring.StiffnessLow
-                                            )
+                                                stiffness = Spring.StiffnessLow,
+                                            ),
                                         )
-                                        .clickable(onClick = { navigateToHadeeth(chapter.id) })
+                                        .clickable(onClick = { navigateToHadeeth(chapter.id) }),
                                 ) {
                                     Text(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(4.dp),
                                         text = numeral.format(
-                                            "${index + 1 + (currentPage - 1) * perPage}. ${chapter.title}",
-                                            skipSeparators = true
+                                            "${index + 1 + (viewModel.currentPage - 1) * viewModel.perPage}. ${chapter.title}",
+                                            skipSeparators = true,
                                         ),
-                                        textAlign = TextAlign.Justify
+                                        textAlign = TextAlign.Justify,
                                     )
                                 }
                             }
@@ -346,114 +339,135 @@ fun SharedTransitionScope.HadeethChapterScreen(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SharedTransitionScope.HadeethTopBar(
     languages: List<LanguageEntity>,
     selectedLanguage: String,
-    animatedContentScope: AnimatedContentScope,
     openNavigationRail: () -> Unit,
     onLanguageSelected: (String) -> Unit,
-    clearCachedData: () -> Unit
+    clearCachedData: () -> Unit,
 ) {
     val activity = LocalActivity.current
     var showAboutDialog by remember { mutableStateOf(false) }
     var showLanguages by remember { mutableStateOf(false) }
 
-    TopAppBar(title = {
-        Text(text = stringResource(R.string.hadeeth))
-    }, navigationIcon = {
-        NavigationOpenNavigationRailIcon(animatedContentScope, openNavigationRail)
-    }, colors = appTopAppBarColors(), actions = {
-        IconButton(
-            modifier = Modifier.sharedElement(
-                rememberSharedContentState(key = "key_language"),
-                animatedVisibilityScope = animatedContentScope
-            ), onClick = { showLanguages = true }) {
-            Icon(
-                imageVector = Icons.Default.Language,
-                contentDescription = stringResource(R.string.language)
-            )
-            AppDropdownMenu(
-                expanded = showLanguages,
-                onDismissRequest = { showLanguages = false },
-                content = {
-                    languages.forEach { language ->
-                        AppDropdownMenuItem(text = {
-                            Text(
-                                text = language.native,
-                                fontWeight = if (language.code == selectedLanguage) FontWeight.SemiBold else FontWeight.Normal
+    TopAppBar(
+        title = {
+            Text(text = stringResource(R.string.hadeeth))
+        },
+        navigationIcon = {
+            NavigationOpenNavigationRailIcon(openNavigationRail)
+        },
+        colors = appTopAppBarColors(),
+        actions = {
+            IconButton(
+                modifier = Modifier.sharedElement(
+                    rememberSharedContentState(key = "key_language"),
+                    animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                ),
+                onClick = { showLanguages = true },
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Language,
+                    contentDescription = stringResource(R.string.language),
+                )
+                AppDropdownMenu(
+                    expanded = showLanguages,
+                    onDismissRequest = { showLanguages = false },
+                    content = {
+                        languages.forEach { language ->
+                            AppDropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = language.native,
+                                        fontWeight = if (language.code == selectedLanguage) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                },
+                                onClick = {
+                                    onLanguageSelected(language.code)
+                                    showLanguages = false
+                                },
+                                trailingIcon = {
+                                    if (language.code == selectedLanguage) Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                    )
+                                },
                             )
-                        }, onClick = {
-                            onLanguageSelected(language.code)
-                            showLanguages = false
-                        }, trailingIcon = {
-                            if (language.code == selectedLanguage) Icon(
-                                imageVector = Icons.Default.Check, contentDescription = null
-                            )
-                        })
-                    }
-                })
-        }
-        IconButton(onClick = { showAboutDialog = true }) {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = stringResource(R.string.about)
-            )
-        }
-    })
+                        }
+                    },
+                )
+            }
+            IconButton(onClick = { showAboutDialog = true }) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = stringResource(R.string.about),
+                )
+            }
+        },
+    )
 
     AnimatedVisibility(visible = showAboutDialog) {
-        AlertDialog(onDismissRequest = { showAboutDialog = false }, icon = {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        }, title = {
-            Text(
-                text = stringResource(R.string.about), fontWeight = FontWeight.SemiBold
-            )
-        }, text = {
-            Column {
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    text = stringResource(R.string.about_hadeeth),
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
                 )
-                TextButton(onClick = {
-                    activity?.openUrlInCustomTab("https://hadeethenc.com")
-                }) {
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.about), fontWeight = FontWeight.SemiBold,
+                )
+            },
+            text = {
+                Column {
                     Text(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(4.dp),
-                        text = "https://hadeethenc.com",
+                        text = stringResource(R.string.about_hadeeth),
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                     )
+                    TextButton(
+                        onClick = {
+                            activity?.openUrlInCustomTab("https://hadeethenc.com")
+                        },
+                    ) {
+                        Text(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            text = "https://hadeethenc.com",
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
-            }
-        }, confirmButton = {
-            TextButton(onClick = { showAboutDialog = false }) {
-                Text(text = stringResource(R.string.close), fontWeight = FontWeight.SemiBold)
-            }
-        }, dismissButton = {
-            TextButton(
-                onClick = {
-                    showAboutDialog = false
-                    clearCachedData()
-                },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-            ) {
-                Text(
-                    text = stringResource(R.string.clear_cached_data),
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        })
+            },
+            confirmButton = {
+                TextButton(onClick = { showAboutDialog = false }) {
+                    Text(text = stringResource(R.string.close), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showAboutDialog = false
+                        clearCachedData()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text(
+                        text = stringResource(R.string.clear_cached_data),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
+        )
     }
 }

@@ -1,7 +1,7 @@
 package com.byagowi.persiancalendar.ui.dialogs
 
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.ui.settings.interfacecalendar.LanguageDialog
@@ -19,7 +19,7 @@ class LanguageDialogTest {
             languageString = stringResource(R.string.language)
             LanguageDialog {}
         }
-        composeTestRule.onNodeWithText(languageString)
+        composeTestRule.onNodeWithText(languageString).assertExists()
 
 //        val language = Language.entries.take(5).random()
 //        println("\n\n\nSelecting $language in language preference switch dialog\n\n\n")

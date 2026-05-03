@@ -1,7 +1,6 @@
 package ir.namoo.religiousprayers.ui.athan
 
 
-import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.ContentResolver
@@ -13,7 +12,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -25,8 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -49,6 +45,7 @@ import com.byagowi.persiancalendar.utils.logException
 import com.byagowi.persiancalendar.utils.update
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import io.github.persiancalendar.praytimes.PrayTimes
 import ir.namoo.commons.model.AthanSetting
 import ir.namoo.commons.model.AthanSettingsDB
 import ir.namoo.commons.utils.getAthanUri
@@ -56,188 +53,106 @@ import ir.namoo.commons.utils.getDefaultDOAUri
 import ir.namoo.commons.utils.turnScreenOnAndKeyguardOff
 import ir.namoo.religiousprayers.praytimeprovider.PrayTimeProvider
 import org.koin.android.ext.android.get
-import java.util.Date
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+
+private const val STOP_CHECK_INTERVAL_SECONDS = 5
+private const val INITIAL_STOP_DELAY_SECONDS = 10
+private const val MAX_PLAYBACK_SECONDS = 360
+private const val SHORT_PLAYBACK_SECONDS = 30
+private const val LOCK_SCREEN_GRACE_SECONDS = 2L
+private const val MAX_BFAJR_RETRIES = 5
+private const val MIN_ASCENDING_VOLUME = 1
+private const val BEFORE_FAJR_KEY = "BFAJR"
 
 class NAthanActivity : ComponentActivity() {
     private val prayTimeProvider: PrayTimeProvider = get()
     private val athanSettingsDB: AthanSettingsDB = get()
     private lateinit var setting: AthanSetting
-    private val ascendingVolumeStep = 6
-    private var currentVolumeSteps = 1
     private val handler = Handler(Looper.getMainLooper())
-    private lateinit var mediaController: ListenableFuture<MediaController>
-    private lateinit var controller: MediaController
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var controller: MediaController? = null
     private var alreadyStopped = false
     private var spentSeconds = 0
     private var originalVolume = -1
+    private var targetAlarmVolume = MIN_ASCENDING_VOLUME
+    private var currentVolumeSteps = MIN_ASCENDING_VOLUME
     private val preventPhoneCallIntervention = PreventPhoneCallIntervention(::stop)
     private var playDua = false
-    private lateinit var prayTimeKey: String
+    private var prayTimeKey = ""
     private var bFajrCount = 0
-    private lateinit var startDate: Date
+    private var startTimestamp = 0L
     private val stopTask = object : Runnable {
-        override fun run() = runCatching {
-            spentSeconds += 5
-            if (!controller.isPlaying || spentSeconds > 360 || (stopAtHalfMinute && spentSeconds > 30)) {
-                if (prayTimeKey == "BFAJR" && bFajrCount < 5 && !controller.isPlaying) {
-                    controller.play()
-                    bFajrCount++
-                    handler.postDelayed(this, 5.seconds.inWholeMilliseconds)
-                } else finish()
-            } else handler.postDelayed(
-                this, 5.seconds.inWholeMilliseconds
-            )
-        }.onFailure(logException).onFailure { finish() }.let {}
+        override fun run() {
+            runCatching {
+                val activeController = controller ?: run {
+                    handler.postDelayed(this, STOP_CHECK_INTERVAL_SECONDS.seconds.inWholeMilliseconds)
+                    return@runCatching
+                }
+                spentSeconds += STOP_CHECK_INTERVAL_SECONDS
+                if (!activeController.isPlaying || spentSeconds > MAX_PLAYBACK_SECONDS ||
+                    (stopAtHalfMinute && spentSeconds > SHORT_PLAYBACK_SECONDS)
+                ) {
+                    if (prayTimeKey == BEFORE_FAJR_KEY && bFajrCount < MAX_BFAJR_RETRIES && !activeController.isPlaying) {
+                        activeController.play()
+                        bFajrCount++
+                        handler.postDelayed(this, STOP_CHECK_INTERVAL_SECONDS.seconds.inWholeMilliseconds)
+                    } else finish()
+                } else handler.postDelayed(this, STOP_CHECK_INTERVAL_SECONDS.seconds.inWholeMilliseconds)
+            }.onFailure(logException).onFailure { finish() }
+        }
     }
     private var stopAtHalfMinute = false
 
     private val ascendVolume = object : Runnable {
         override fun run() {
-            currentVolumeSteps++
-            getSystemService<AudioManager>()?.setStreamVolume(
-                AudioManager.STREAM_ALARM, currentVolumeSteps, 0
-            )
-            handler.postDelayed(this, TimeUnit.SECONDS.toMillis(ascendingVolumeStep.toLong()))
-            if (currentVolumeSteps == 10) handler.removeCallbacks(this)
+            val audioManager = getSystemService<AudioManager>() ?: return
+            if (currentVolumeSteps >= targetAlarmVolume) return
+            currentVolumeSteps = (currentVolumeSteps + 1).coerceAtMost(targetAlarmVolume)
+            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, currentVolumeSteps, 0)
+            if (currentVolumeSteps < targetAlarmVolume) {
+                handler.postDelayed(this, TimeUnit.SECONDS.toMillis(6))
+            }
         }
     }
 
-    @SuppressLint("SetTextI18n")
-    @Suppress("Deprecation")
     override fun onCreate(savedInstanceState: Bundle?) {
         applyEdgeToEdge(isBackgroundColorLight = false, isSurfaceColorLight = true)
-        runCatching {
-            val telephonyManager = getSystemService<TelephonyManager>()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                telephonyManager?.registerTelephonyCallback(
-                    mainExecutor,
-                    object : TelephonyCallback(), TelephonyCallback.CallStateListener {
-                        override fun onCallStateChanged(state: Int) {
-                            when (state) {
-                                TelephonyManager.CALL_STATE_IDLE -> {}
-                                else -> finish()
-                            }
-                        }
-                    })
-            } else if (telephonyManager?.callState != TelephonyManager.CALL_STATE_IDLE) finish()
-            else {
-                //do nothing
-            }
-        }.onFailure(logException)
-        startDate = Date(System.currentTimeMillis())
         applyAppLanguage(this)
-        turnScreenOnAndKeyguardOff()
         super.onCreate(savedInstanceState)
-        if (intent?.action == CANCEL_ATHAN_NOTIFICATION) {
-            runCatching {
-                stopService(Intent(this, NAthanNotification::class.java))
-            }.onFailure(logException)
+
+        if (hasActiveCall()) {
             finish()
             return
         }
+
+        turnScreenOnAndKeyguardOff()
+
+        if (handleCancelAction()) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
-        prayTimeKey = intent.getStringExtra(KEY_EXTRA_PRAYER) ?: ""
-        setting = athanSettingsDB.athanSettingsDAO().getAllAthanSettings()
-            .find { prayTimeKey.contains(it.athanKey) } ?: return
-        if (!prayTimeKey.startsWith("B") && !(prayTimeKey.startsWith("A") && prayTimeKey != PrayTime.ASR.name) && setting.playDoa) playDua =
-            true
-        var goMute = false
 
-        getSystemService<AudioManager>()?.let { audioManager ->
-            originalVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
-            val athanVolume = setting.athanVolume
-            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, athanVolume, 0)
-            // Mute if system alarm is set to lowest, ringer mode is silent/vibration and it isn't Fajr
-            if (originalVolume == 1 && PrayTime.fromName(prayTimeKey)?.isBypassDnd == true && audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL) goMute =
-                true
+        prayTimeKey = intent.getStringExtra(KEY_EXTRA_PRAYER).orEmpty()
+        setting = findSetting(prayTimeKey) ?: run {
+            finish()
+            return
         }
+        playDua = shouldPlayDua(prayTimeKey, setting)
 
-        var prayTimes = coordinates.value?.calculatePrayTimes() ?: return
-        prayTimes = prayTimeProvider.replace(prayTimes, Jdn.today())
-
+        val prayTimes = loadPrayTimes() ?: run {
+            finish()
+            return
+        }
         val title = getStringForKey(prayTimeKey)
-        val subtitle = String.format(
-            getString(R.string.in_city_time), cityName.value ?: "-"
-        ) + " " + when (prayTimeKey) {
-            PrayTime.FAJR.name -> Clock(prayTimes.fajr).toFormattedString()
-            PrayTime.SUNRISE.name -> Clock(prayTimes.sunrise).toFormattedString()
-            PrayTime.DHUHR.name -> Clock(prayTimes.dhuhr).toFormattedString()
-            PrayTime.ASR.name -> Clock(prayTimes.asr).toFormattedString()
-            PrayTime.MAGHRIB.name -> Clock(prayTimes.maghrib).toFormattedString()
-            PrayTime.ISHA.name -> Clock(prayTimes.isha).toFormattedString()
-            else -> ""
-        }
+        val subtitle = buildSubtitle(prayTimes)
+        val goMute = configureAlarmVolume()
 
-        if (!goMute) runCatching {
-            val athanUri = getAthanUri(setting, prayTimeKey, this)
-            runCatching {
-                MediaPlayer.create(this, athanUri).duration.milliseconds // is in milliseconds
-            }.onFailure(logException).onSuccess {
-                // if the URIs duration is less than half a minute, it is probably a looping one
-                // so stop on half a minute regardless
-                if (it < 30.seconds) stopAtHalfMinute = true
-            }
-//            ringtone =
-//                RingtoneManager.getRingtone(this, getAthanUri(setting, prayTimeKey, this)).also {
-//                    it.audioAttributes =
-//                        AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-//                            .setUsage(AudioAttributes.USAGE_ALARM).build()
-//                    volumeControlStream = AudioManager.STREAM_ALARM
-//                    it.play()
-//                }
-
-            val sessionToken =
-                SessionToken(this, ComponentName(this, AthanPlayerService::class.java))
-            mediaController = MediaController.Builder(this, sessionToken).buildAsync()
-            mediaController.addListener(
-                {
-                    controller = mediaController.get()
-                    controller.clearMediaItems()
-                    controller.addMediaItem(
-                        MediaItem.Builder().setMediaMetadata(
-                            MediaMetadata.Builder().setTitle(title).setArtworkUri(
-                                "%s://%s/%s/%s".format(
-                                    ContentResolver.SCHEME_ANDROID_RESOURCE,
-                                    resources.getResourcePackageName(R.drawable.adhan_background),
-                                    resources.getResourceTypeName(R.drawable.adhan_background),
-                                    resources.getResourceEntryName(R.drawable.adhan_background)
-                                ).toUri()
-                            ).setArtist(subtitle).build()
-                        ).setUri(athanUri).build()
-                    )
-                    if (playDua) controller.addMediaItem(
-                        MediaItem.Builder().setMediaMetadata(
-                            MediaMetadata.Builder().setTitle(title).setArtworkUri(
-                                "%s://%s/%s/%s".format(
-                                    ContentResolver.SCHEME_ANDROID_RESOURCE,
-                                    resources.getResourcePackageName(R.drawable.adhan_background),
-                                    resources.getResourceTypeName(R.drawable.adhan_background),
-                                    resources.getResourceEntryName(R.drawable.adhan_background)
-                                ).toUri()
-                            ).setArtist(subtitle).build()
-                        ).setUri(getDefaultDOAUri(this)).build()
-                    )
-                    controller.addListener(object : Player.Listener {
-                        override fun onPlaybackStateChanged(playbackState: Int) {
-                            super.onPlaybackStateChanged(playbackState)
-                            if (playbackState == Player.STATE_ENDED) {
-                                stop()
-                            }
-                        }
-                    })
-                    controller.prepare()
-                    controller.play()
-                }, MoreExecutors.directExecutor()
-            )
-
-        }.onFailure(logException)
+        if (!goMute) startPlayback(title, subtitle)
 
         setContent {
             AppTheme {
@@ -257,40 +172,173 @@ class NAthanActivity : ComponentActivity() {
             }
         }
 
-        handler.postDelayed(stopTask, 10.seconds.inWholeMilliseconds)
+        startTimestamp = System.currentTimeMillis()
+        handler.postDelayed(stopTask, INITIAL_STOP_DELAY_SECONDS.seconds.inWholeMilliseconds)
 
         if (setting.isAscending) handler.post(ascendVolume)
         preventPhoneCallIntervention.startListener(this)
+    }
 
-        lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onPause(owner: LifecycleOwner) {
-                super.onPause(owner)
-                if (isLockedAndPassed2Second()) stop()
-            }
+    override fun onPause() {
+        super.onPause()
+        if (isLockedAndPassed2Second()) stop()
+    }
 
-            override fun onDestroy(owner: LifecycleOwner) {
-                update(this@NAthanActivity, true)
-                if (originalVolume != -1) getSystemService<AudioManager>()?.setStreamVolume(
-                    AudioManager.STREAM_ALARM, originalVolume, 0
-                )
-                runCatching {
-                    controller.stop()
-                    controller.clearMediaItems()
-                    controller.release()
-                    MediaController.releaseFuture(mediaController)
-//            stopService(Intent(this, AthanPlayerService::class.java))
-                }.onFailure(logException)
-                super.onDestroy(owner)
-            }
-        })
+    override fun onDestroy() {
+        update(this, true)
+        preventPhoneCallIntervention.stopListener()
+        handler.removeCallbacks(stopTask)
+        handler.removeCallbacks(ascendVolume)
+        restoreAlarmVolume()
+        releaseController()
+        super.onDestroy()
+    }
+
+    private fun handleCancelAction(): Boolean {
+        if (intent?.action != CANCEL_ATHAN_NOTIFICATION) return false
+        runCatching {
+            stopService(Intent(this, NAthanNotification::class.java))
+        }.onFailure(logException)
+        finish()
+        return true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hasActiveCall(): Boolean = runCatching {
+        getSystemService<TelephonyManager>()?.callState?.let {
+            it != TelephonyManager.CALL_STATE_IDLE
+        } ?: false
+    }.onFailure(logException).getOrDefault(false)
+
+    private fun findSetting(prayerKey: String): AthanSetting? =
+        athanSettingsDB.athanSettingsDAO().getAllAthanSettings().find { prayerKey.contains(it.athanKey) }
+
+    private fun shouldPlayDua(prayerKey: String, setting: AthanSetting): Boolean =
+        setting.playDoa && !prayerKey.startsWith("B") &&
+            !(prayerKey.startsWith("A") && prayerKey != PrayTime.ASR.name)
+
+    private fun loadPrayTimes(): PrayTimes? = coordinates?.calculatePrayTimes()?.let {
+        prayTimeProvider.replace(it, Jdn.today())
+    }
+
+    private fun buildSubtitle(prayTimes: PrayTimes): String {
+        val time = when (prayTimeKey) {
+            PrayTime.FAJR.name -> Clock(prayTimes.fajr).toFormattedString()
+            PrayTime.SUNRISE.name -> Clock(prayTimes.sunrise).toFormattedString()
+            PrayTime.DHUHR.name -> Clock(prayTimes.dhuhr).toFormattedString()
+            PrayTime.ASR.name -> Clock(prayTimes.asr).toFormattedString()
+            PrayTime.MAGHRIB.name -> Clock(prayTimes.maghrib).toFormattedString()
+            PrayTime.ISHA.name -> Clock(prayTimes.isha).toFormattedString()
+            else -> ""
+        }
+        return listOf(getString(R.string.in_city_time, cityName ?: "-"), time)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+    }
+
+    private fun configureAlarmVolume(): Boolean {
+        val audioManager = getSystemService<AudioManager>() ?: return false
+        originalVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+        targetAlarmVolume = setting.athanVolume.coerceIn(
+            0,
+            audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM),
+        )
+        currentVolumeSteps = if (setting.isAscending) {
+            MIN_ASCENDING_VOLUME.coerceAtMost(targetAlarmVolume)
+        } else targetAlarmVolume
+        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, currentVolumeSteps, 0)
+        return originalVolume == 1 && PrayTime.fromName(prayTimeKey)?.isBypassDnd != true &&
+            audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL
+    }
+
+    private fun startPlayback(title: String, subtitle: String) {
+        runCatching {
+            val athanUri = getAthanUri(setting, prayTimeKey, this)
+            stopAtHalfMinute = isShortPlayback(athanUri)
+
+            val future = MediaController.Builder(
+                this,
+                SessionToken(this, ComponentName(this, AthanPlayerService::class.java)),
+            ).buildAsync()
+            controllerFuture = future
+            future.addListener(
+                {
+                    runCatching {
+                        val mediaController = future.get()
+                        controller = mediaController
+                        mediaController.clearMediaItems()
+                        mediaController.addMediaItem(createMediaItem(title, subtitle, athanUri))
+                        if (playDua) {
+                            mediaController.addMediaItem(
+                                createMediaItem(title, subtitle, getDefaultDOAUri(this)),
+                            )
+                        }
+                        mediaController.addListener(object : Player.Listener {
+                            override fun onPlaybackStateChanged(playbackState: Int) {
+                                super.onPlaybackStateChanged(playbackState)
+                                if (playbackState == Player.STATE_ENDED) stop()
+                            }
+                        })
+                        mediaController.prepare()
+                        mediaController.play()
+                    }.onFailure(logException).onFailure { finish() }
+                },
+                MoreExecutors.directExecutor(),
+            )
+        }.onFailure(logException)
+    }
+
+    private fun createMediaItem(title: String, subtitle: String, uri: android.net.Uri): MediaItem =
+        MediaItem.Builder().setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtworkUri(appArtworkUri())
+                .setArtist(subtitle)
+                .build()
+        ).setUri(uri).build()
+
+    private fun appArtworkUri() = "%s://%s/%s/%s".format(
+        ContentResolver.SCHEME_ANDROID_RESOURCE,
+        resources.getResourcePackageName(R.drawable.adhan_background),
+        resources.getResourceTypeName(R.drawable.adhan_background),
+        resources.getResourceEntryName(R.drawable.adhan_background),
+    ).toUri()
+
+    private fun isShortPlayback(uri: android.net.Uri): Boolean {
+        var player: MediaPlayer? = null
+        return runCatching {
+            player = MediaPlayer.create(this, uri)
+            (player?.duration?.milliseconds ?: Duration.INFINITE) < SHORT_PLAYBACK_SECONDS.seconds
+        }.onFailure(logException).getOrDefault(false).also {
+            runCatching { player?.release() }.onFailure(logException)
+        }
+    }
+
+    private fun restoreAlarmVolume() {
+        if (originalVolume == -1) return
+        getSystemService<AudioManager>()?.setStreamVolume(AudioManager.STREAM_ALARM, originalVolume, 0)
+    }
+
+    private fun releaseController() {
+        controller?.let { mediaController ->
+            runCatching {
+                mediaController.stop()
+                mediaController.clearMediaItems()
+                mediaController.release()
+            }.onFailure(logException)
+        }
+        controller = null
+        controllerFuture?.let {
+            runCatching { MediaController.releaseFuture(it) }.onFailure(logException)
+        }
+        controllerFuture = null
     }
 
     private fun isLockedAndPassed2Second(): Boolean {
         val keyguardManager = getSystemService<KeyguardManager>() ?: return true
-        val nowDate = Date(System.currentTimeMillis())
-        val diffInSecond = TimeUnit.MILLISECONDS.toSeconds(nowDate.time - startDate.time)
+        val diffInSecond = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis() - startTimestamp)
         return if (!keyguardManager.isKeyguardLocked) true
-        else diffInSecond > 2
+        else diffInSecond > LOCK_SCREEN_GRACE_SECONDS
     }
 
     private fun stop() {
@@ -298,7 +346,7 @@ class NAthanActivity : ComponentActivity() {
         alreadyStopped = true
         preventPhoneCallIntervention.stopListener()
         handler.removeCallbacks(stopTask)
-        if (setting.isAscending) handler.removeCallbacks(ascendVolume)
+        if (::setting.isInitialized && setting.isAscending) handler.removeCallbacks(ascendVolume)
         finish()
     }
 

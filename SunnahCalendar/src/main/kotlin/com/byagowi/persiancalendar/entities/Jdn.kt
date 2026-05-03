@@ -1,6 +1,9 @@
 package com.byagowi.persiancalendar.entities
 
+import android.os.Parcelable
+import androidx.compose.runtime.annotation.RememberInComposition
 import com.byagowi.persiancalendar.IRAN_TIMEZONE_ID
+import com.byagowi.persiancalendar.utils.supportedYearOfIranCalendar
 import com.byagowi.persiancalendar.utils.toCivilDate
 import com.byagowi.persiancalendar.utils.toGregorianCalendar
 import io.github.cosinekitty.astronomy.Time
@@ -9,6 +12,8 @@ import io.github.persiancalendar.calendar.CivilDate
 import io.github.persiancalendar.calendar.IslamicDate
 import io.github.persiancalendar.calendar.NepaliDate
 import io.github.persiancalendar.calendar.PersianDate
+import kotlinx.parcelize.Parcelize
+import kotlinx.serialization.Serializable
 import java.util.Date
 import java.util.GregorianCalendar
 import java.util.TimeZone
@@ -16,8 +21,10 @@ import kotlin.math.ceil
 
 // Julian day number, basically a day counter starting from some day in concept
 // https://en.wikipedia.org/wiki/Julian_day
+@Parcelize
+@Serializable
 @JvmInline
-value class Jdn(val value: Long) {
+value class Jdn(val value: Long) : Parcelable {
     constructor(value: AbstractDate) : this(value.toJdn())
     constructor(
         calendar: Calendar,
@@ -83,7 +90,12 @@ value class Jdn(val value: Long) {
     operator fun rangeUntil(that: Jdn): Sequence<Jdn> =
         (this.value..<that.value).asSequence().map(::Jdn)
 
+    val isYearSupportedOnApp get() = (this.toPersianDate().year - supportedYearOfIranCalendar) in -1..0
+    val isYearSupportedOnAppAndNextYear get() = (this.toPersianDate().year - supportedYearOfIranCalendar) in -1..1
+
     companion object {
+        // Better to use App provided today() where possible
+        @RememberInComposition
         fun today() = Jdn(Date().toGregorianCalendar().toCivilDate())
     }
 }

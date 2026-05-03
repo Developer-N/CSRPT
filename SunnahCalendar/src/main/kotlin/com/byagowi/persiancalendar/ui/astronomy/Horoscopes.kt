@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absoluteOffset
@@ -37,7 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +84,8 @@ import com.byagowi.persiancalendar.global.isTalkBackEnabled
 import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.global.spacedComma
+import com.byagowi.persiancalendar.kabulCoordinates
+import com.byagowi.persiancalendar.tehranCoordinates
 import com.byagowi.persiancalendar.ui.common.AppDialog
 import com.byagowi.persiancalendar.ui.common.AppIconButton
 import com.byagowi.persiancalendar.ui.common.NumberEdit
@@ -108,6 +109,7 @@ import io.github.cosinekitty.astronomy.sunPosition
 import io.github.persiancalendar.calendar.CivilDate
 import io.github.persiancalendar.calendar.PersianDate
 import io.github.persiancalendar.praytimes.Coordinates
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Date
@@ -119,7 +121,7 @@ private fun formatAngle(value: Double, isAbjad: Boolean = false): String {
     val degrees = value.toInt()
     val minutes = (value % 1 * 60).roundToInt()
     if (isAbjad) return toAbjad(degrees) + " " + toAbjad(minutes)
-    return numeral.value.format("$LRM%02d°:%02d’$LRM".format(degrees, minutes))
+    return numeral.format("$LRM%02d°:%02d’$LRM".format(degrees, minutes))
 }
 
 private fun geocentricLongitudeAndDistanceOfBody(body: Body, time: Time): Pair<Double, Double> {
@@ -134,13 +136,20 @@ private fun geocentricLongitudeAndDistanceOfBody(body: Body, time: Time): Pair<D
 }
 
 @Composable
-fun HoroscopeDialog(date: Date = Date(), onDismissRequest: () -> Unit) {
-    val time = Time.fromMillisecondsSince1970(date.time)
-    AppDialog(onDismissRequest = onDismissRequest) {
+fun HoroscopeDialog(
+    modifier: Modifier = Modifier,
+    timeInMillis: Long = System.currentTimeMillis(),
+    onDismissRequest: () -> Unit,
+) {
+    val time = Time.fromMillisecondsSince1970(timeInMillis)
+    AppDialog(
+        modifier = modifier,
+        onDismissRequest = onDismissRequest,
+    ) {
         Spacer(Modifier.height(SettingsHorizontalPaddingItem.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             var mode by rememberSaveable { mutableStateOf(AstronomyMode.EARTH) }
-            val language by language.collectAsState()
+            val language = language
 
             @Composable
             fun format(body: Body, longitude: Double, distance: Double): String {
@@ -148,7 +157,7 @@ fun HoroscopeDialog(date: Date = Date(), onDismissRequest: () -> Unit) {
                     formatAngle(longitude % 30), // Remaining angle
                     Zodiac.fromTropical(longitude).symbol,
                     if (language.isArabicScript) RLM else "",
-                    language.formatAuAsKm(distance)
+                    language.formatAuAsKm(distance),
                 )
             }
 
@@ -180,7 +189,7 @@ fun HoroscopeDialog(date: Date = Date(), onDismissRequest: () -> Unit) {
                     .padding(start = SettingsHorizontalPaddingItem.dp),
             )
             Column {
-                listOf(AstronomyMode.EARTH, AstronomyMode.SUN).forEach {
+                persistentListOf(AstronomyMode.EARTH, AstronomyMode.SUN).forEach {
                     NavigationRailItem(
                         modifier = Modifier.size(56.dp),
                         selected = mode == it,
@@ -197,13 +206,12 @@ fun HoroscopeDialog(date: Date = Date(), onDismissRequest: () -> Unit) {
                 }
             }
         }
-        val coordinates by coordinates.collectAsState()
         coordinates?.takeIf { abs(it.latitude) <= 66 /* not useful for higher latitudes */ }?.let {
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
             Text(
                 text = buildString {
-                    append(date.toGregorianCalendar().formatDateAndTime())
-                    val cityName by cityName.collectAsState()
+                    val date = Date(timeInMillis).toGregorianCalendar(forceLocalTime = true)
+                    append(date.formatDateAndTime())
                     cityName?.let { name -> append(spacedComma); append(name) }
                 },
                 modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -211,15 +219,15 @@ fun HoroscopeDialog(date: Date = Date(), onDismissRequest: () -> Unit) {
                 autoSize = TextAutoSize.StepBased(
                     maxFontSize = LocalTextStyle.current.fontSize,
                     minFontSize = 9.sp,
-                )
+                ),
             )
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
-            AscendantZodiac(time, it, abjad = false, isYearEquinox = false)
+            AscendantZodiac(time = time, coordinates = it, abjad = false, isYearEquinox = false)
         } ?: Spacer(Modifier.height(SettingsHorizontalPaddingItem.dp))
     }
 }
 
-private val easternHoroscopePositions = listOf(
+private val easternHoroscopePositions = persistentListOf(
     /* 1*/1f / 2 - 1f / 6 to 1f / 2 - 1f / 3,
     /* 2*/1f / 2 - 1f / 6 - 1f / 6 to 1f / 2 - 1f / 3 - 1f / 6,
     /* 3*/1f / 2 - 1f / 3 - 1f / 6 to 1f / 2 - 1f / 3,
@@ -268,7 +276,7 @@ private fun EasternHoroscopePattern(
                 val c3 = Offset(sizePx / 6 + 3 * oneDp, sizePx / 2)
                 val c4 = Offset(sizePx / 2, sizePx / 6 + 3 * oneDp)
                 val c5 = Offset(sizePx / 2, sizePx / 2)
-                (0..3).forEach {
+                repeat(4) {
                     rotate(it * 90f) {
                         drawLine(outline, Offset.Zero, c5, oneDp)
                         drawLine(outline, c0, c1, oneDp)
@@ -287,42 +295,49 @@ private fun EasternHoroscopePattern(
 // See for example: https://w.wiki/E9uz
 // See also: https://agnastrology.ir/بهینه-سازی-فروش/
 @Composable
-fun YearHoroscopeDialog(initialPersianYear: Int, onDismissRequest: () -> Unit) {
-    AppDialog(onDismissRequest = onDismissRequest) {
+fun YearHoroscopeDialog(
+    initialPersianYear: Int,
+    modifier: Modifier = Modifier,
+    onDismissRequest: () -> Unit,
+) {
+    AppDialog(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+    ) {
         val state = rememberPagerState(yearPages / 2) { yearPages }
         val animationProgress = remember { Animatable(0f) }
         LaunchedEffect(Unit) { delay(700); animationProgress.animateTo(1f) }
         var abjad by remember { mutableStateOf(false) }
         val pendingConfirms = remember { mutableStateListOf<() -> Unit>() }
-        if (state.currentPageOffsetFraction != 0f) pendingConfirms.forEach { it() }
+        if (remember { derivedStateOf { state.currentPageOffsetFraction != 0f } }.value) {
+            pendingConfirms.forEach { it() }
+        }
         val coroutineScope = rememberCoroutineScope()
         HorizontalPager(
-            state,
+            state = state,
             pageSpacing = 8.dp,
             modifier = Modifier.animateContentSize(),
         ) { page ->
-            Column {
-                YearHoroscopeDialogContent(
-                    persianYear = page - yearPages / 2 + initialPersianYear,
-                    validRange = initialPersianYear - yearPages / 2..initialPersianYear + yearPages / 2,
-                    animationProgress = animationProgress,
-                    pendingConfirms = pendingConfirms,
-                    abjad = abjad,
-                    onPagerValueChange = {
-                        coroutineScope.launch {
-                            val targetPage = it + yearPages / 2 - initialPersianYear
-                            if (abs(targetPage - state.currentPage) > 5) {
-                                state.requestScrollToPage(targetPage)
-                            } else state.animateScrollToPage(targetPage)
-                        }
-                    },
-                )
-            }
+            YearHoroscopeDialogContent(
+                persianYear = page - yearPages / 2 + initialPersianYear,
+                validRange = initialPersianYear - yearPages / 2..initialPersianYear + yearPages / 2,
+                animationProgress = animationProgress,
+                pendingConfirms = pendingConfirms,
+                abjad = abjad,
+                onPagerValueChange = {
+                    coroutineScope.launch {
+                        val targetPage = it + yearPages / 2 - initialPersianYear
+                        if (abs(targetPage - state.currentPage) > 5) {
+                            state.requestScrollToPage(targetPage)
+                        } else state.animateScrollToPage(targetPage)
+                    }
+                },
+            )
         }
         val action = when {
             pendingConfirms.isNotEmpty() -> FooterAction.Confirm
             state.currentPage != yearPages / 2 -> FooterAction.Reset
-            language.collectAsState().value.isArabicScript -> FooterAction.Abjad
+            language.isArabicScript -> FooterAction.Abjad
             else -> FooterAction.None
         }
         Crossfade(
@@ -361,147 +376,140 @@ private enum class FooterAction { Reset, Confirm, Abjad, None }
 private const val yearPages = 5000
 
 @Composable
-private fun ColumnScope.YearHoroscopeDialogContent(
+private fun YearHoroscopeDialogContent(
     persianYear: Int,
     animationProgress: Animatable<Float, AnimationVector1D>,
     pendingConfirms: SnapshotStateList<() -> Unit>,
     abjad: Boolean,
     onPagerValueChange: (Int) -> Unit,
     validRange: IntRange,
+    modifier: Modifier = Modifier,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val clickableModifier = Modifier.clickable(
-        indication = null,
-        interactionSource = null,
-    ) {
-        coroutineScope.launch {
-            animationProgress.animateTo(if (animationProgress.value > .5f) 0f else 1f)
+    Column(modifier) {
+        val coroutineScope = rememberCoroutineScope()
+        val clickableModifier = Modifier.clickable(
+            indication = null,
+            interactionSource = null,
+        ) {
+            coroutineScope.launch {
+                animationProgress.animateTo(if (animationProgress.value > .5f) 0f else 1f)
+            }
         }
-    }
-    val language by language.collectAsState()
-    val resources = LocalResources.current
-    val isTalkBackEnabled by isTalkBackEnabled.collectAsState()
-    val horoscopeString = stringResource(R.string.horoscope)
-    val yearNameString = stringResource(R.string.year_name)
-    val yearNameModifier = if (isTalkBackEnabled) Modifier.semantics {
-        this.contentDescription = yearNameString
-        this.isTraversalGroup = true
-    } else clickableModifier
-    val planetaryModifier = if (isTalkBackEnabled) Modifier.semantics {
-        this.contentDescription = horoscopeString
-        this.isTraversalGroup = true
-    } else clickableModifier
-    EasternHoroscopePattern(yearNameModifier) { i ->
-        val date = PersianDate(persianYear + i, 1, 1)
-        val chineseZodiac = ChineseZodiac.fromPersianCalendar(date)
-        Text(
-            chineseZodiac.resolveEmoji(language.isPersianOrDari),
-            fontSize = 40.sp,
-            modifier = Modifier
-                .semantics { this.hideFromAccessibility() }
-                .alpha(1 - animationProgress.value * .8f),
-        )
-        Text(
-            chineseZodiac.formatForHoroscope(resources, language.isPersianOrDari),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.alpha(animationProgress.value * 1f),
-        )
-    }
-    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
-    val gregorianYear = CivilDate(PersianDate(persianYear, 1, 1)).year
-    val isUserLocatedInIranOrAfghanistan = when (TimeZone.getDefault().id) {
-        IRAN_TIMEZONE_ID, AFGHANISTAN_TIMEZONE_ID -> true
-        else -> false
-    }
-    val settingsCoordinates = coordinates.collectAsState().value
-    val settingsCityName = cityName.collectAsState().value
-    val (coordinates, cityName) = when {
-        !isUserLocatedInIranOrAfghanistan && settingsCoordinates != null && settingsCityName != null && !language.isIranExclusive -> {
-            settingsCoordinates to settingsCityName
-        }
-
-        language.isAfghanistanExclusive -> {
-            val kabulCoordinates = Coordinates(34.53, 69.16, 0.0)
-            kabulCoordinates to if (language.isArabicScript) "کابل" else "Kabul"
-        }
-
-        // So the user would be able to verify it with the calendar book published
-        else -> {
-            val tehranCoordinates = Coordinates(35.68, 51.42, 0.0)
-            tehranCoordinates to if (language.isArabicScript) "تهران" else "Tehran"
-        }
-    }
-
-    val numeral by numeral.collectAsState()
-    val time = seasons(gregorianYear).marchEquinox
-    var showTextEdit by remember { mutableStateOf(false) }
-    Crossfade(showTextEdit) { state ->
-        val gregorianCalendar = Date(time.toMillisecondsSince1970()).toGregorianCalendar()
-        Box(contentAlignment = Alignment.Center) {
-            if (state) NumberEdit(
-                dismissNumberEdit = { showTextEdit = false },
-                pendingConfirms = pendingConfirms,
-                modifier = Modifier.fillMaxWidth(),
-                isValid = { it in validRange },
-                initialValue = persianYear,
-                onValueChange = onPagerValueChange,
-            )
-            val resources = LocalResources.current
-            val lines = listOf(
-                if (language.isPersianOrDari) {
-                    "لحظهٔ تحویل سال " + numeral.format(persianYear) + spacedComma + ChineseZodiac.fromPersianCalendar(
-                        PersianDate(persianYear, 1, 1)
-                    ).format(
-                        resources,
-                        withEmoji = true,
-                        isPersian = true,
-                    ) + spacedComma + " شمسی در $cityName"
-                } else "$cityName, March equinox of " + numeral.format(gregorianYear) + " CE",
-                gregorianCalendar.formatDateAndTime(withWeekDay = true) + run {
-                    if (isMoonInScorpio(time)) spacedComma + stringResource(R.string.moon_in_scorpio)
-                    else ""
-                },
-                dateStringOfOtherCalendars(Jdn(gregorianCalendar.toCivilDate()), spacedComma),
+        val resources = LocalResources.current
+        val horoscopeString = stringResource(R.string.horoscope)
+        val yearNameString = stringResource(R.string.year_name)
+        val yearNameModifier = if (isTalkBackEnabled) Modifier.semantics {
+            this.contentDescription = yearNameString
+            this.isTraversalGroup = true
+        } else clickableModifier
+        val planetaryModifier = if (isTalkBackEnabled) Modifier.semantics {
+            this.contentDescription = horoscopeString
+            this.isTraversalGroup = true
+        } else clickableModifier
+        EasternHoroscopePattern(yearNameModifier) { i ->
+            val date = PersianDate(persianYear + i, 1, 1)
+            val chineseZodiac = ChineseZodiac.fromPersianCalendar(date)
+            Text(
+                chineseZodiac.resolveEmoji(language.isPersianOrDari),
+                fontSize = 40.sp,
+                modifier = Modifier
+                    .semantics { this.hideFromAccessibility() }
+                    .alpha(1 - animationProgress.value * .8f),
             )
             Text(
-                lines.joinToString("\n"),
+                chineseZodiac.formatForHoroscope(resources, language.isPersianOrDari),
                 textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClickLabel = stringResource(R.string.select_year)) {
-                        showTextEdit = true
-                    }
-                    .then(if (state) Modifier.alpha(.0f) else Modifier),
-                maxLines = lines.size,
-                autoSize = TextAutoSize.StepBased(
-                    maxFontSize = LocalTextStyle.current.fontSize,
-                    minFontSize = 9.sp,
-                )
+                modifier = Modifier.alpha(animationProgress.value * 1f),
             )
         }
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+        val gregorianYear = CivilDate(PersianDate(persianYear, 1, 1)).year
+        val isUserLocatedInIranOrAfghanistan = when (TimeZone.getDefault().id) {
+            IRAN_TIMEZONE_ID, AFGHANISTAN_TIMEZONE_ID -> true
+            else -> false
+        }
+        val settingsCoordinates = coordinates
+        val settingsCityName = cityName
+        val (coordinates, cityName) = when {
+            !isUserLocatedInIranOrAfghanistan && settingsCoordinates != null && settingsCityName != null && !language.isIranExclusive -> {
+                settingsCoordinates to settingsCityName
+            }
+
+            language.isAfghanistanExclusive -> kabulCoordinates to if (language.isArabicScript) "کابل" else "Kabul"
+            // So the user would be able to verify it with the calendar book published
+            else -> tehranCoordinates to if (language.isArabicScript) "تهران" else "Tehran"
+        }
+
+        val time = seasons(gregorianYear).marchEquinox
+        var showTextEdit by remember { mutableStateOf(false) }
+        Crossfade(targetState = showTextEdit) { state ->
+            val gregorianCalendar = Date(time.toMillisecondsSince1970()).toGregorianCalendar()
+            Box(contentAlignment = Alignment.Center) {
+                if (state) NumberEdit(
+                    dismissNumberEdit = { showTextEdit = false },
+                    pendingConfirms = pendingConfirms,
+                    modifier = Modifier.fillMaxWidth(),
+                    isValid = { it in validRange },
+                    initialValue = persianYear,
+                    onValueChange = onPagerValueChange,
+                )
+                val resources = LocalResources.current
+                val lines = listOfNotNull(
+                    if (language.isPersianOrDari) {
+                        "لحظهٔ تحویل سال " + numeral.format(persianYear) + spacedComma + ChineseZodiac.fromPersianCalendar(
+                            PersianDate(persianYear, 1, 1),
+                        ).format(
+                            resources,
+                            withEmoji = true,
+                            isPersian = true,
+                        ) + spacedComma + "شمسی در $cityName"
+                    } else "$cityName, March equinox of " + numeral.format(gregorianYear) + " CE",
+                    gregorianCalendar.formatDateAndTime(withWeekDay = true) + run {
+                        if (isMoonInScorpio(time)) spacedComma + stringResource(R.string.moon_in_scorpio)
+                        else ""
+                    },
+                    dateStringOfOtherCalendars(Jdn(gregorianCalendar.toCivilDate()), spacedComma),
+                )
+                Text(
+                    lines.joinToString("\n"),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClickLabel = stringResource(R.string.select_year)) {
+                            showTextEdit = true
+                        }
+                        .then(if (state) Modifier.alpha(.0f) else Modifier),
+                    maxLines = lines.size,
+                    autoSize = TextAutoSize.StepBased(
+                        maxFontSize = LocalTextStyle.current.fontSize,
+                        minFontSize = 9.sp,
+                    ),
+                )
+            }
+        }
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+        AscendantZodiac(
+            time = time,
+            coordinates = coordinates,
+            modifier = planetaryModifier,
+            progress = animationProgress.value,
+            abjad = abjad,
+            isYearEquinox = true,
+        )
     }
-    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
-    AscendantZodiac(
-        time,
-        coordinates,
-        planetaryModifier,
-        progress = animationProgress.value,
-        abjad = abjad,
-        isYearEquinox = true,
-    )
 }
 
-private val geocentricDistanceBodies = listOf(
+private val geocentricDistanceBodies = persistentListOf(
     Body.Sun, Body.Moon, Body.Mercury, Body.Venus, Body.Mars, Body.Jupiter,
     Body.Saturn, Body.Uranus, Body.Neptune, Body.Pluto,
 )
 
-private val heliocentricDistanceBodies = listOf(
+private val heliocentricDistanceBodies = persistentListOf(
     Body.Mercury, Body.Venus, Body.Earth, Body.Moon, Body.Mars, Body.Jupiter,
     Body.Saturn, Body.Uranus, Body.Neptune, Body.Pluto,
 )
 
-private val ascendantBodies = listOf(
+private val ascendantBodies = persistentListOf(
     Body.Sun, Body.Moon, Body.Mercury, Body.Venus, Body.Mars, Body.Jupiter, Body.Saturn,
 )
 
@@ -509,14 +517,14 @@ private val ascendantBodies = listOf(
 private fun AscendantZodiac(
     time: Time,
     coordinates: Coordinates,
-    modifier: Modifier = Modifier,
-    progress: Float = 1f,
     isYearEquinox: Boolean,
     abjad: Boolean,
+    modifier: Modifier = Modifier,
+    progress: Float = 1f,
 ) {
     val bodiesZodiac = ascendantBodies.map { body ->
         if (body == Body.Sun && isYearEquinox) {
-            // Sometimes 359.99 put it in a incorrect house so let's just hardcode it
+            // Sometimes 359.99 put it in an incorrect house so let's just hardcode it
             return@map body to .0
         }
         val (longitude, _) = geocentricLongitudeAndDistanceOfBody(body, time)
@@ -550,7 +558,7 @@ private fun AscendantZodiac(
             val bodies = bodiesZodiac[zodiac] ?: emptyList()
             bodies.forEach { (body, longitude) ->
                 appendLine()
-                appendAngle(resources.getString(body.titleStringId), longitude)
+                appendAngle(stringResource(body.titleStringId), longitude)
             }
             if (zodiac == meanApogeeZodiac) {
                 appendLine()
@@ -564,14 +572,14 @@ private fun AscendantZodiac(
             style = LocalTextStyle.current.copy(
                 lineHeight = with(LocalDensity.current) {
                     LocalTextStyle.current.lineHeight.toDp().coerceAtMost(20.dp).toSp()
-                }
+                },
             ),
             softWrap = false,
             maxLines = text.split("\n").size,
             autoSize = TextAutoSize.StepBased(
                 maxFontSize = LocalTextStyle.current.fontSize,
                 minFontSize = 9.sp,
-            )
+            ),
         )
     }
 }
@@ -600,12 +608,14 @@ private val abjadMap = mapOf(
 
 @VisibleForTesting
 fun toAbjad(number: Int): String {
-    if (number == 0) return "ها" // It's like ها in Nastaliq https://imgur.com/a/0eMBO2c
+    if (number == 0) return "۰" // It is like this though https://imgur.com/a/0eMBO2c
     var n = number
     return buildString {
-        for (value in abjadMap.keys) while (n >= value) {
-            append(abjadMap[value])
-            n -= value
+        for (value in abjadMap.keys) {
+            while (n >= value) {
+                append(abjadMap[value])
+                n -= value
+            }
         }
     }
 }

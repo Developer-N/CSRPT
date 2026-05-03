@@ -1,5 +1,6 @@
 package com.byagowi.persiancalendar.ui.theme
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -43,7 +43,6 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -53,7 +52,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -65,7 +63,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.core.text.layoutDirection
@@ -87,12 +84,13 @@ import com.byagowi.persiancalendar.global.userSetTheme
 import com.byagowi.persiancalendar.ui.calendar.calendarpager.MonthColors
 import com.byagowi.persiancalendar.ui.calendar.times.SunViewColors
 import com.byagowi.persiancalendar.ui.utils.AppBlendAlpha
+import com.byagowi.persiancalendar.ui.utils.getResourcesColor
 import com.byagowi.persiancalendar.ui.utils.isDynamicGrayscale
 import com.byagowi.persiancalendar.ui.utils.isLight
 import com.byagowi.persiancalendar.utils.debugAssertNotNull
-import com.byagowi.persiancalendar.utils.logException
 import java.io.File
 
+@SuppressLint("ComposeModifierMissing")
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
     MaterialTheme(
@@ -102,17 +100,18 @@ fun AppTheme(content: @Composable () -> Unit) {
     ) {
         val contentColor by animateColor(MaterialTheme.colorScheme.onBackground)
 
-        val language by language.collectAsState()
         val isRtl =
             language.isLessKnownRtl || language.asSystemLocale().layoutDirection == View.LAYOUT_DIRECTION_RTL
         val context = LocalContext.current
         CompositionLocalProvider(
             LocalContentColor provides contentColor,
             LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
-            LocalUriHandler provides object : UriHandler {
-                override fun openUri(uri: String) = runCatching {
-                    CustomTabsIntent.Builder().build().launchUrl(context, uri.toUri())
-                }.getOrNull().debugAssertNotNull ?: Unit
+            LocalUriHandler provides remember {
+                object : UriHandler {
+                    override fun openUri(uri: String) = runCatching {
+                        CustomTabsIntent.Builder().build().launchUrl(context, uri.toUri())
+                    }.getOrNull().debugAssertNotNull ?: Unit
+                }
             },
         ) {
             Box(
@@ -123,11 +122,11 @@ fun AppTheme(content: @Composable () -> Unit) {
                     // Don't move this upper to top of the chain so .clipToBounds can be applied to it
                     .background(appBackground()),
             ) {
-                val customImageName by customImageName.collectAsState()
+                val customImageName = customImageName
                 if (customImageName != null) {
                     val bitmap = remember(customImageName) {
-                        val file = File(context.filesDir, STORED_IMAGE_NAME)
-                            .takeIf { it.exists() } ?: return@remember null
+                        val file = File(context.filesDir, STORED_IMAGE_NAME).takeIf { it.exists() }
+                            ?: return@remember null
                         BitmapFactory.decodeFile(file.absolutePath).asImageBitmap()
                     }
                     if (bitmap != null) {
@@ -153,22 +152,19 @@ fun AppTheme(content: @Composable () -> Unit) {
     }
 }
 
-fun resolveCustomFontPath(context: Context): File? {
-    return File(context.filesDir, STORED_FONT_NAME).takeIf { it.exists() }
-}
+fun resolveCustomFontPath(context: Context): File? =
+    File(context.filesDir, STORED_FONT_NAME).takeIf { it.exists() }
 
 @Composable
 fun resolveFontFile(): File? {
-    val customFontName by customFontName.collectAsState()
-    return if (customFontName != null) runCatching {
-        resolveCustomFontPath(LocalContext.current)
-    }.onFailure(logException).getOrNull() else null
+    if (customFontName == null) return null
+    val context = LocalContext.current
+    return remember { resolveCustomFontPath(context) }
 }
 
 @Composable
 fun resolveAndroidCustomTypeface(): Typeface? {
     val fontFile = resolveFontFile()
-    val isBoldFont by isBoldFont.collectAsState()
     return remember(fontFile, isBoldFont) {
         fontFile?.let(Typeface::createFromFile).let {
             if (isBoldFont) Typeface.create(it, Typeface.BOLD) else it
@@ -200,10 +196,9 @@ fun resolveTypography(): Typography {
 
             labelLarge = typography.labelLarge.copy(fontFamily = font),
             labelMedium = typography.labelMedium.copy(fontFamily = font),
-            labelSmall = typography.labelSmall.copy(fontFamily = font)
+            labelSmall = typography.labelSmall.copy(fontFamily = font),
         )
     } ?: MaterialTheme.typography
-    val isBoldFont by isBoldFont.collectAsState()
     return if (isBoldFont) result.copy(
         displayLarge = result.displayLarge.copy(fontWeight = FontWeight.Bold),
         displayMedium = result.displayMedium.copy(fontWeight = FontWeight.Bold),
@@ -223,19 +218,17 @@ fun resolveTypography(): Typography {
 
         labelLarge = result.labelLarge.copy(fontWeight = FontWeight.Bold),
         labelMedium = result.labelMedium.copy(fontWeight = FontWeight.Bold),
-        labelSmall = result.labelSmall.copy(fontWeight = FontWeight.Bold)
+        labelSmall = result.labelSmall.copy(fontWeight = FontWeight.Bold),
     ) else result
 }
 
 // The app's theme after custom dark/light theme is applied
 @Composable
 private fun effectiveTheme(): Theme {
-    val explicitlySetTheme = userSetTheme.collectAsState().value
-    if (explicitlySetTheme != Theme.SYSTEM_DEFAULT) return explicitlySetTheme
+    if (userSetTheme != Theme.SYSTEM_DEFAULT) return userSetTheme
     return if (isSystemInDarkTheme()) {
-        if (isPowerSaveMode(LocalContext.current)) Theme.BLACK
-        else systemDarkTheme.collectAsState().value
-    } else systemLightTheme.collectAsState().value
+        if (isPowerSaveMode(LocalContext.current)) Theme.BLACK else systemDarkTheme
+    } else systemLightTheme
 }
 
 private fun isPowerSaveMode(context: Context): Boolean =
@@ -244,9 +237,9 @@ private fun isPowerSaveMode(context: Context): Boolean =
 @Composable
 private fun appColorScheme(): ColorScheme {
     val theme = effectiveTheme()
-    val context = LocalContext.current
     val isDark = theme.isDark == true
     var colorScheme = if (theme.isDynamicColors) {
+        val context = LocalContext.current
         if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else if (isDark) DefaultDarkColorScheme else DefaultLightColorScheme
     // Handle black theme which is useful for OLED screens
@@ -259,9 +252,9 @@ private fun appColorScheme(): ColorScheme {
     )
 
     val backgroundColor = if (theme.isDynamicColors) when (theme) {
-        Theme.LIGHT -> Color(context.getColor(android.R.color.system_accent1_600))
-        Theme.DARK -> Color(context.getColor(android.R.color.system_neutral1_800))
-        Theme.BLACK -> Color(context.getColor(android.R.color.system_neutral1_1000))
+        Theme.LIGHT -> getResourcesColor(android.R.color.system_accent1_600)
+        Theme.DARK -> getResourcesColor(android.R.color.system_neutral1_800)
+        Theme.BLACK -> getResourcesColor(android.R.color.system_neutral1_1000)
         Theme.MODERN -> colorScheme.surface
         Theme.DARK_GREEN -> Color(0xFF00695c)
         Theme.CYAN -> Color(0xFF00ACC1)
@@ -299,9 +292,7 @@ private fun appColorScheme(): ColorScheme {
 
 @Composable
 private fun appShapes(): Shapes {
-    if (!BuildConfig.DEVELOPMENT) return MaterialTheme.shapes
-    val isCyberpunk by isCyberpunk.collectAsState()
-    return if (isCyberpunk) Shapes(
+    return if (BuildConfig.DEVELOPMENT && isCyberpunk) Shapes(
         extraSmall = CutCornerShape(MaterialTheme.shapes.extraSmall.topStart),
         small = CutCornerShape(MaterialTheme.shapes.small.topStart),
         medium = CutCornerShape(MaterialTheme.shapes.medium.topStart),
@@ -313,12 +304,11 @@ private fun appShapes(): Shapes {
 @Composable
 fun needsScreenSurfaceDragHandle(): Boolean = when (effectiveTheme()) {
     Theme.BLACK -> true
-    Theme.MODERN -> !isGradient.collectAsState().value
+    Theme.MODERN -> !isGradient
     else -> false
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 fun appTopAppBarColors(): TopAppBarColors {
     return TopAppBarDefaults.topAppBarColors(
         containerColor = Color.Transparent,
@@ -330,12 +320,15 @@ fun appTopAppBarColors(): TopAppBarColors {
 }
 
 @Composable
-fun appSwitchColors(): SwitchColors {
+fun appSwitchColors(useUncheckedBorderColorForChecked: Boolean = false): SwitchColors {
     val defaultColors = SwitchDefaults.colors()
     return defaultColors.copy(
         checkedThumbColor = animateColor(defaultColors.checkedThumbColor).value,
         checkedTrackColor = animateColor(defaultColors.checkedTrackColor).value,
-        checkedBorderColor = animateColor(defaultColors.checkedBorderColor).value,
+        checkedBorderColor = animateColor(
+            if (useUncheckedBorderColorForChecked) defaultColors.uncheckedBorderColor
+            else defaultColors.checkedBorderColor,
+        ).value,
         checkedIconColor = animateColor(defaultColors.checkedIconColor).value,
         uncheckedThumbColor = animateColor(defaultColors.uncheckedThumbColor).value,
         uncheckedTrackColor = animateColor(defaultColors.uncheckedTrackColor).value,
@@ -352,7 +345,7 @@ fun animateColor(color: Color) = animateColorAsState(color, appColorAnimationSpe
 /** This is similar to what [androidx.compose.animation.Crossfade] uses */
 private val crossfadeSpec = fadeIn(tween()) togetherWith fadeOut(tween())
 
-// Our own cross fade spec where AnimatedContent() has nicer effect
+// Our own cross-fade spec where AnimatedContent() has nicer effect
 // than Crossfade() (usually on non binary changes) but we need a crossfade effect also
 val appCrossfadeSpec: AnimatedContentTransitionScope<*>.() -> ContentTransform = { crossfadeSpec }
 
@@ -366,17 +359,14 @@ fun isDynamicGrayscale(): Boolean =
 
 @Composable
 private fun appBackground(): Brush {
-    val backgroundColor = MaterialTheme.colorScheme.background
     val theme = effectiveTheme()
-    val context = LocalContext.current
-    val isGradient by isGradient.collectAsState()
     val backgroundGradientStart by animateColor(
-        if (!isGradient) backgroundColor
+        if (!isGradient) MaterialTheme.colorScheme.background
         else if (theme.isDynamicColors) when (theme) {
-            Theme.LIGHT -> Color(context.getColor(android.R.color.system_accent1_500))
-            Theme.DARK -> Color(context.getColor(android.R.color.system_neutral1_700))
-            Theme.BLACK -> Color(context.getColor(android.R.color.system_neutral1_1000))
-            Theme.MODERN -> Color(context.getColor(android.R.color.system_accent1_0))
+            Theme.LIGHT -> getResourcesColor(android.R.color.system_accent1_500)
+            Theme.DARK -> getResourcesColor(android.R.color.system_neutral1_700)
+            Theme.BLACK -> getResourcesColor(android.R.color.system_neutral1_1000)
+            Theme.MODERN -> getResourcesColor(android.R.color.system_accent1_0)
             Theme.DARK_GREEN -> Color(0xFF00796B)
             Theme.PURPLE -> Color(0xFF7B1FA2)
             Theme.CYAN -> Color(0xFF0097A7)
@@ -403,15 +393,15 @@ private fun appBackground(): Brush {
             Theme.AQUA -> Color(0xFF00838F)
             Theme.MODERN -> Color.White
             else -> null.debugAssertNotNull ?: Color.Transparent
-        }
+        },
     )
     val backgroundGradientEnd by animateColor(
-        if (!isGradient) backgroundColor
+        if (!isGradient) MaterialTheme.colorScheme.background
         else if (theme.isDynamicColors) when (theme) {
-            Theme.LIGHT -> Color(context.getColor(android.R.color.system_accent1_900))
-            Theme.DARK -> Color(context.getColor(android.R.color.system_neutral1_900))
-            Theme.BLACK -> Color(context.getColor(android.R.color.system_neutral1_1000))
-            Theme.MODERN -> Color(context.getColor(android.R.color.system_accent1_100))
+            Theme.LIGHT -> getResourcesColor(android.R.color.system_accent1_900)
+            Theme.DARK -> getResourcesColor(android.R.color.system_neutral1_900)
+            Theme.BLACK -> getResourcesColor(android.R.color.system_neutral1_1000)
+            Theme.MODERN -> getResourcesColor(android.R.color.system_accent1_100)
             Theme.DARK_GREEN -> Color(0xFF004D40)
             Theme.CYAN -> Color(0xFF006064)
             Theme.PURPLE -> Color(0xFF4A148C)
@@ -438,7 +428,7 @@ private fun appBackground(): Brush {
             Theme.AQUA -> Color(0xFF1A237E)
             Theme.MODERN -> Color(0xFFE1E3E5)
             else -> null.debugAssertNotNull ?: Color.Transparent
-        }
+        },
     )
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     return Brush.linearGradient(
@@ -463,14 +453,11 @@ fun appSliderColor(): SliderColors {
 
 @Composable
 fun appMonthColors(): MonthColors {
-    val contentColor = LocalContentColor.current
     val theme = effectiveTheme()
-    val isRedHolidays by isRedHolidays.collectAsState()
-    val context = LocalContext.current
     val colorAppointments = if (theme.isDynamicColors) when (theme) {
-        Theme.LIGHT -> Color(context.getColor(android.R.color.system_accent1_200))
-        Theme.DARK, Theme.BLACK -> Color(context.getColor(android.R.color.system_accent1_200))
-        Theme.MODERN -> Color(context.getColor(android.R.color.system_accent1_400))
+        Theme.LIGHT -> getResourcesColor(android.R.color.system_accent1_200)
+        Theme.DARK, Theme.BLACK -> getResourcesColor(android.R.color.system_accent1_200)
+        Theme.MODERN -> getResourcesColor(android.R.color.system_accent1_400)
         Theme.DARK_GREEN, Theme.CYAN -> Color(0xFF74BBEF)
         Theme.PURPLE -> Color(0xFF9C27B0)
         Theme.DEEP_PURPLE -> Color(0xFF673AB7)
@@ -497,9 +484,9 @@ fun appMonthColors(): MonthColors {
         else -> null.debugAssertNotNull ?: Color.Transparent
     }
     val colorHolidays = if (theme.isDynamicColors && !isRedHolidays) when (theme) {
-        Theme.LIGHT -> Color(context.getColor(android.R.color.system_accent1_200))
-        Theme.DARK, Theme.BLACK -> Color(context.getColor(android.R.color.system_accent1_200))
-        Theme.MODERN -> Color(context.getColor(android.R.color.system_accent1_400))
+        Theme.LIGHT -> getResourcesColor(android.R.color.system_accent1_200)
+        Theme.DARK, Theme.BLACK -> getResourcesColor(android.R.color.system_accent1_200)
+        Theme.MODERN -> getResourcesColor(android.R.color.system_accent1_400)
         Theme.DARK_GREEN, Theme.CYAN -> Color(0xFFFF8A65)
         Theme.PURPLE, Theme.DEEP_PURPLE, Theme.INDIGO, Theme.GREEN, Theme.BROWN -> Color(0xFFFF9800)
         Theme.PINK -> Color(0xFFFFB74D)
@@ -517,9 +504,7 @@ fun appMonthColors(): MonthColors {
         Theme.MODERN -> Color(0xFFE51C23)
         else -> null.debugAssertNotNull ?: Color.Transparent
     }
-    val isHighTextContrastEnabled by isHighTextContrastEnabled.collectAsState()
-    val holidayCircleAlpha = if (isHighTextContrastEnabled) .2f
-    else if (theme.isDynamicColors && !isRedHolidays) when (theme) {
+    val holidayCircleAlpha = if (theme.isDynamicColors && !isRedHolidays) when (theme) {
         Theme.LIGHT -> .125f
         Theme.DARK -> .1f
         Theme.BLACK -> .2f
@@ -534,11 +519,13 @@ fun appMonthColors(): MonthColors {
         Theme.CYAN, Theme.DARK_GREEN, Theme.PURPLE, Theme.DEEP_PURPLE, Theme.INDIGO, Theme.PINK, Theme.GREEN, Theme.BROWN, Theme.NEW_BLUE -> .15f
         else -> null.debugAssertNotNull ?: 0f
     }
-    val colorHolidaysCircle = colorHolidays.copy(alpha = holidayCircleAlpha)
-    val colorCurrentDay = if (theme.isDynamicColors) when (theme) {
-        Theme.LIGHT -> Color(context.getColor(android.R.color.system_accent1_400))
-        Theme.DARK, Theme.BLACK -> Color(context.getColor(android.R.color.system_accent1_200))
-        Theme.MODERN -> Color(context.getColor(android.R.color.system_accent1_600))
+    val holidaysFillColor = colorHolidays.copy(
+        alpha = if (isHighTextContrastEnabled) .2f else holidayCircleAlpha,
+    )
+    val todayOutlineColor = if (theme.isDynamicColors) when (theme) {
+        Theme.LIGHT -> getResourcesColor(android.R.color.system_accent1_400)
+        Theme.DARK, Theme.BLACK -> getResourcesColor(android.R.color.system_accent1_200)
+        Theme.MODERN -> getResourcesColor(android.R.color.system_accent1_600)
         Theme.DARK_GREEN, Theme.CYAN -> Color(0xFFFF7043)
         Theme.PURPLE, Theme.DEEP_PURPLE, Theme.INDIGO, Theme.GREEN, Theme.BROWN -> Color(0xFFFF9800)
         Theme.PINK -> Color(0xFFFFB74D)
@@ -556,82 +543,23 @@ fun appMonthColors(): MonthColors {
         Theme.MODERN -> Color(0xFF42AFBF)
         else -> null.debugAssertNotNull ?: Color.Transparent
     }
-    val colorEventIndicator = if (theme.isDynamicColors) when (theme) {
-        Theme.LIGHT -> Color(context.getColor(android.R.color.system_neutral1_0))
-        Theme.DARK, Theme.BLACK -> Color(context.getColor(android.R.color.system_neutral1_100))
-        Theme.MODERN -> Color(context.getColor(android.R.color.system_neutral1_1000))
-        Theme.DARK_GREEN, Theme.CYAN, Theme.PURPLE, Theme.DEEP_PURPLE, Theme.INDIGO, Theme.PINK, Theme.GREEN, Theme.BROWN, Theme.NEW_BLUE, Theme.AQUA
-            -> Color(0xFFEFF2F1)
-
-        else -> null.debugAssertNotNull ?: Color.Transparent
-    } else when (theme) {
-        Theme.LIGHT, Theme.CYAN, Theme.DARK_GREEN, Theme.PURPLE, Theme.DEEP_PURPLE, Theme.INDIGO, Theme.PINK, Theme.GREEN, Theme.BROWN, Theme.NEW_BLUE -> Color(
-            0xFFEFF2F1
-        )
-
-        Theme.DARK, Theme.BLACK -> Color(0xFFE0E0E0)
-        Theme.AQUA -> Color(0xFFEFF2F1)
-        Theme.MODERN -> Color.Black
-        else -> null.debugAssertNotNull ?: Color.Transparent
-    }
-    val colorTextDaySelected = if (theme.isDynamicColors) when (theme) {
-        Theme.LIGHT -> Color(context.getColor(android.R.color.system_accent2_0))
-        Theme.DARK, Theme.BLACK -> Color(context.getColor(android.R.color.system_accent2_0))
-        Theme.MODERN -> Color(context.getColor(android.R.color.system_accent2_900))
-        Theme.DARK_GREEN, Theme.CYAN, Theme.PURPLE, Theme.DEEP_PURPLE, Theme.INDIGO, Theme.PINK, Theme.GREEN, Theme.BROWN, Theme.NEW_BLUE -> Color(
-            0xFF2F3133
-        )
-
-        else -> null.debugAssertNotNull ?: Color.Transparent
-    } else when (theme) {
-        Theme.LIGHT, Theme.CYAN, Theme.DARK_GREEN, Theme.PURPLE, Theme.DEEP_PURPLE, Theme.INDIGO, Theme.PINK, Theme.GREEN, Theme.BROWN, Theme.NEW_BLUE -> Color(
-            0xFF2F3133
-        )
-
-        Theme.DARK -> Color(0xFF2F3133)
-        Theme.BLACK -> Color.Black
-        Theme.AQUA -> Color(0xFF2F3133)
-        Theme.MODERN -> Color.Black
-        else -> null.debugAssertNotNull ?: Color.Transparent
-    }
-    val indicator = if (theme.isDynamicColors) when (theme) {
-        Theme.LIGHT -> Color(context.getColor(android.R.color.system_neutral1_800))
-        Theme.DARK -> Color(context.getColor(android.R.color.system_neutral1_500))
-        Theme.BLACK -> Color(context.getColor(android.R.color.system_neutral1_600))
-        Theme.MODERN -> Color(context.getColor(android.R.color.system_accent2_200))
-        Theme.DARK_GREEN, Theme.CYAN, Theme.PURPLE, Theme.DEEP_PURPLE, Theme.INDIGO, Theme.PINK, Theme.GREEN, Theme.BROWN, Theme.NEW_BLUE -> Color(
-            0xFFEFF2F1
-        )
-
-        else -> null.debugAssertNotNull ?: Color.Transparent
-    } else when (theme) {
-        Theme.LIGHT, Theme.CYAN, Theme.DARK_GREEN, Theme.PURPLE, Theme.DEEP_PURPLE, Theme.INDIGO, Theme.PINK, Theme.GREEN, Theme.BROWN, Theme.NEW_BLUE -> Color(
-            0xFFEFF2F1
-        )
-
-        Theme.DARK, Theme.BLACK -> Color(0xFFE0E0E0)
-        Theme.AQUA -> Color(0xFFF5F5F5)
-        Theme.MODERN -> Color(0xFFDDDEE2)
-        else -> null.debugAssertNotNull ?: Color.Transparent
-    }
+    val indicatorFillColor =
+        LocalContentColor.current.copy(alpha = if (theme.isDark == true) AppBlendAlpha else 1f)
     return MonthColors(
-        contentColor = contentColor,
+        contentColor = LocalContentColor.current,
         appointments = colorAppointments,
         holidays = colorHolidays,
-        holidaysCircle = colorHolidaysCircle,
-        currentDay = colorCurrentDay,
-        eventIndicator = colorEventIndicator,
-        textDaySelected = colorTextDaySelected,
-        indicator = indicator,
+        holidaysFill = holidaysFillColor,
+        todayOutline = todayOutlineColor,
+        indicatorFill = indicatorFillColor,
     )
 }
 
 @Composable
 fun nextTimeColor(): Color {
     val theme = effectiveTheme()
-    val context = LocalContext.current
     return if (theme.isDynamicColors) when (theme) {
-        Theme.LIGHT, Theme.MODERN -> Color(context.getColor(android.R.color.system_accent1_500))
+        Theme.LIGHT, Theme.MODERN -> getResourcesColor(android.R.color.system_accent1_500)
         else -> MaterialTheme.colorScheme.primary
     } else MaterialTheme.colorScheme.primary
 }
@@ -643,32 +571,29 @@ fun scrollShadowColor(): Color =
 @Composable
 fun appSunViewColors(): SunViewColors {
     val theme = effectiveTheme()
-    val context = LocalContext.current
-    var nightColor = ContextCompat.getColor(
-        context,
-        if (theme.isDynamicColors) R.color.sun_view_dynamic_night_color else R.color.sun_view_night_color
-    )
-    var dayColor = ContextCompat.getColor(
-        context,
-        if (theme.isDynamicColors) R.color.sun_view_dynamic_day_color else R.color.sun_view_day_color
-    )
-    var midDayColor = ContextCompat.getColor(
-        context,
-        if (theme.isDynamicColors) R.color.sun_view_dynamic_midday_color else R.color.sun_view_midday_color
-    )
-    if (theme == Theme.BLACK && theme.isDynamicColors) {
-        nightColor = ContextCompat.getColor(context, android.R.color.system_accent1_900)
-        dayColor = ContextCompat.getColor(context, android.R.color.system_accent1_800)
-        midDayColor = ContextCompat.getColor(context, android.R.color.system_accent1_600)
-    }
+    val nightColor = if (theme.isDynamicColors) when (theme) {
+        Theme.DARK -> android.R.color.system_accent1_800
+        Theme.BLACK -> android.R.color.system_accent1_900
+        else -> android.R.color.system_accent1_700
+    } else R.color.sun_view_night_color
+    val dayColor = if (theme.isDynamicColors) when (theme) {
+        Theme.DARK -> android.R.color.system_accent1_600
+        Theme.BLACK -> android.R.color.system_accent1_800
+        else -> android.R.color.system_accent1_300
+    } else R.color.sun_view_day_color
+    val midDayColor = if (theme.isDynamicColors) when (theme) {
+        Theme.DARK -> android.R.color.system_accent1_400
+        Theme.BLACK -> android.R.color.system_accent1_600
+        else -> android.R.color.system_accent1_100
+    } else R.color.sun_view_midday_color
     return SunViewColors(
-        nightColor = nightColor,
-        dayColor = dayColor,
-        middayColor = midDayColor,
-        sunriseTextColor = 0xFFFF9800.toInt(),
-        middayTextColor = 0xFFFFC107.toInt(),
-        sunsetTextColor = 0xFFF22424.toInt(),
-        textColorSecondary = LocalContentColor.current.copy(alpha = AppBlendAlpha).toArgb(),
-        linesColor = 0x60888888,
+        nightColor = getResourcesColor(nightColor),
+        dayColor = getResourcesColor(dayColor),
+        middayColor = getResourcesColor(midDayColor),
+        sunriseTextColor = Color(0xFFFF9800),
+        middayTextColor = Color(0xFFFFC107),
+        sunsetTextColor = Color(0xFFF22424),
+        textColorSecondary = LocalContentColor.current.copy(alpha = AppBlendAlpha),
+        linesColor = MaterialTheme.colorScheme.outlineVariant,
     )
 }

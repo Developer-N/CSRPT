@@ -13,7 +13,7 @@ import javax.microedition.khronos.opengles.GL10
 
 class GLRenderer(
     val onError: (String) -> Unit = { debugLog(it) },
-    val onSurfaceCreated: (GLRenderer) -> Unit = {}
+    val onSurfaceCreated: (GLRenderer) -> Unit = {},
 ) : GLSurfaceView.Renderer {
     var overriddenTime = 0f
     var overriddenY = 0f
@@ -29,7 +29,8 @@ class GLRenderer(
     private var arrayBufferHandle = 0
     private var textureHandle = 0
     private var textureUniformHandle = 0
-    private var isSurfaceCreated = false
+    var isSurfaceCreated = false
+        private set
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.0f, 0.0f, 0.0f, 1.0f)
@@ -55,7 +56,7 @@ class GLRenderer(
         val floatBuffer = buffer.asFloatBuffer().put(rectangleVertices).position(0)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, arrayBufferHandle)
         GLES20.glBufferData(
-            GLES20.GL_ARRAY_BUFFER, buffer.limit(), floatBuffer, GLES20.GL_STATIC_DRAW
+            GLES20.GL_ARRAY_BUFFER, buffer.limit(), floatBuffer, GLES20.GL_STATIC_DRAW,
         )
     }
 
@@ -68,6 +69,7 @@ class GLRenderer(
     private val perVertex = 3
     private val vertexStride = perVertex * floatSize
     private val vertexCount = 3
+    val startTime = System.nanoTime()
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
@@ -81,10 +83,10 @@ class GLRenderer(
         GLES20.glEnableVertexAttribArray(positionHandle)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, arrayBufferHandle)
         GLES20.glVertexAttribPointer(
-            positionHandle, perVertex, GLES20.GL_FLOAT, false, vertexStride, 0
+            positionHandle, perVertex, GLES20.GL_FLOAT, false, vertexStride, 0,
         )
         GLES20.glUniform2f(resolutionHandle, width, height)
-        val time = System.nanoTime() / 1e9f
+        val time = (System.nanoTime() - startTime) / 1e9f
         GLES20.glUniform1f(timeHandle, time)
         GLES20.glUniform1f(xHandle, if (overriddenTime == 0f) time else overriddenTime)
         GLES20.glUniform1f(yHandle, overriddenY)
@@ -132,20 +134,43 @@ class GLRenderer(
         }
     }
 
+    private fun checkGLError(label: String) {
+        val error = GLES20.glGetError()
+        if (error != GLES20.GL_NO_ERROR) onError("$label - OpenGL error: $error")
+    }
+
     fun loadTexture(bitmap: Bitmap) {
+        debugLog("loadTexture()")
+        if (this.textureHandle != 0) {
+            val handleToDelete = intArrayOf(this.textureHandle)
+            GLES20.glDeleteTextures(1, handleToDelete, 0)
+            checkGLError("glDeleteTextures")
+            this.textureHandle = 0
+        }
+
         val textureHandle = IntArray(1)
         GLES20.glGenTextures(1, textureHandle, 0)
+        checkGLError("glGenTextures")
+
         if (textureHandle[0] != 0) {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureHandle[0])
+            checkGLError("glBindTexture")
+
             GLES20.glTexParameteri(
-                GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR
+                GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_MIN_FILTER,
+                GLES20.GL_LINEAR,
             )
             GLES20.glTexParameteri(
-                GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR
+                GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_MAG_FILTER,
+                GLES20.GL_LINEAR,
             )
+            checkGLError("glTexParameteri")
+
             GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
-        }
-        if (textureHandle[0] == 0) onError("Failed to load texture")
-        this.textureHandle = textureHandle[0]
+            checkGLError("texImage2D")
+            this.textureHandle = textureHandle[0]
+        } else onError("Failed to load texture - glGenTextures returned 0")
     }
 }

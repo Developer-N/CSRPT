@@ -32,9 +32,6 @@ const val REQ_CODE_PICK_ALARM_FILE = 2
 
 const val FILE_PICKER_REQUEST_CODE = "req_code"
 
-const val PREF_APP_FONT = "app_font"
-const val SYSTEM_DEFAULT_FONT = "fonts/Vazirmatn.ttf"
-
 const val PREF_JUMMA_SILENT = "jumma_silent"
 const val PREF_JUMMA_SILENT_MINUTE = "jumma_silent_minute"
 const val DEFAULT_JUMMA_SILENT_MINUTE = 40

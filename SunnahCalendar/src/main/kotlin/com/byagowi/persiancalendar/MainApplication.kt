@@ -1,9 +1,10 @@
 package com.byagowi.persiancalendar
 
-import androidx.compose.runtime.Composer
-import androidx.compose.runtime.ExperimentalComposeRuntimeApi
-import androidx.multidex.MultiDexApplication
+import android.app.Application
+import android.content.Intent
+import android.content.IntentFilter
 import com.byagowi.persiancalendar.global.initGlobal
+import com.byagowi.persiancalendar.service.BroadcastReceivers
 import com.byagowi.persiancalendar.utils.update
 import ir.namoo.commons.koin.koinModule
 import org.koin.android.ext.koin.androidContext
@@ -11,17 +12,28 @@ import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
 
-class MainApplication : MultiDexApplication() {
-    @OptIn(ExperimentalComposeRuntimeApi::class)
+class MainApplication : Application() {
+
     override fun onCreate() {
         super.onCreate()
-        if (BuildConfig.DEVELOPMENT) Composer.setDiagnosticStackTraceEnabled(BuildConfig.DEBUG)
+
         startKoin {
             androidContext(this@MainApplication)
             androidLogger(level = Level.DEBUG)
             modules(koinModule)
         }
-        initGlobal(applicationContext) // mostly used for things should be provided in locale level
+        initGlobal(this) // mostly used for things should be provided in locale level
         update(this, true)
+
+        val intentFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_SCREEN_ON)
+            // addAction(Intent.ACTION_TIME_TICK)
+        }
+        registerReceiver(receiver, intentFilter)
     }
+
+    private val receiver = BroadcastReceivers()
 }

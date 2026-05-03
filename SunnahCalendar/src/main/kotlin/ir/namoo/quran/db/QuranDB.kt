@@ -27,15 +27,12 @@ abstract class QuranDB : RoomDatabase() {
     abstract fun pjhDAO(): PJHDao
 
     companion object {
-        private var instance: QuranDB? = null
-        fun getInstance(context: Context): QuranDB {
-            return instance ?: synchronized(QuranDB::class) {
-                val db = Room.databaseBuilder(
-                    context.applicationContext, QuranDB::class.java, "quran_v3.db"
-                ).build()
-                instance = db
-                db
-            }
-        }
+        const val DATABASE_NAME = "quran_v3.db"
+
+        fun build(context: Context): QuranDB = Room.databaseBuilder(
+            context.applicationContext,
+            QuranDB::class.java,
+            DATABASE_NAME,
+        ).build()
     }
 }

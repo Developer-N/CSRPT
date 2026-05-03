@@ -2,6 +2,26 @@
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:drawable="@drawable/splash_icon">
+    <target android:name="parent">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:duration="0"
+                    android:propertyName="scaleX"
+                    android:startOffset="0"
+                    android:valueFrom=".6"
+                    android:valueTo=".6"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="0"
+                    android:propertyName="scaleY"
+                    android:startOffset="0"
+                    android:valueFrom=".6"
+                    android:valueTo=".6"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
     <target android:name="shadow_clipper">
         <aapt:attr name="android:animation">
             <objectAnimator

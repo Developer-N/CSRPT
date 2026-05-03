@@ -7,6 +7,9 @@ import androidx.room.Update
 @Dao
 interface QuranDAO {
 
+    @Query("select * from quran")
+    suspend fun getQuran(): List<QuranEntity>
+
     @Query("select * from quran where surah_id=:sura")
     suspend fun getQuran(sura: Int): List<QuranEntity>
 
@@ -19,6 +22,9 @@ interface QuranDAO {
 
     @Update
     suspend fun updateQuran(quranEntity: QuranEntity)
+
+    @Update
+    suspend fun updateQuran(quranEntities: List<QuranEntity>)
 
     @Query("select * from tafsirs where sura_id=:sura")
     suspend fun getTafsir(sura: Int): List<TafsirEntity>
@@ -46,4 +52,7 @@ interface QuranDAO {
 
     @Query("select * from quran where id=:id")
     suspend fun getVerse(id: Int): QuranEntity
+
+    @Query("select * from quran where id in (:ids)")
+    suspend fun getVerses(ids: List<Int>): List<QuranEntity>
 }

@@ -1,6 +1,6 @@
 package com.byagowi.persiancalendar.ui.settings.common
 
-import android.content.res.Configuration
+import android.annotation.SuppressLint
 import androidx.compose.animation.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -39,13 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.PaintingStyle
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -59,6 +57,7 @@ import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.ui.common.AppDialog
 import com.byagowi.persiancalendar.ui.theme.animateColor
 import com.byagowi.persiancalendar.ui.theme.appColorAnimationSpec
+import com.byagowi.persiancalendar.ui.utils.isLandscape
 import com.byagowi.persiancalendar.ui.utils.isLight
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -70,24 +69,31 @@ fun ColorPickerDialog(
     isBackgroundPick: Boolean,
     initialColor: Color,
     persistColor: (Color) -> Unit,
+    modifier: Modifier = Modifier,
     onDismissRequest: () -> Unit,
 ) {
     val color = rememberSaveable(
-        saver = Saver(save = { it.value.toArgb() }, restore = { Animatable(Color(it)) })
+        saver = Saver(
+            save = { it.value.toArgb() },
+            restore = { Animatable(Color(it)) },
+        ),
     ) { Animatable(initialColor) }
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape = isLandscape()
     AppDialog(
         title = { if (!isLandscape) Text(title) },
         confirmButton = {
-            TextButton(onClick = {
-                onDismissRequest()
-                persistColor(color.value)
-            }) { Text(stringResource(R.string.accept)) }
+            TextButton(
+                onClick = {
+                    onDismissRequest()
+                    persistColor(color.value)
+                },
+            ) { Text(stringResource(R.string.accept)) }
         },
         dismissButton = {
             TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.cancel)) }
         },
         onDismissRequest = onDismissRequest,
+        modifier = modifier,
     ) {
         var showEditor by rememberSaveable { mutableStateOf(false) }
         val background = with(LocalDensity.current) { createCheckerBoard(4.dp.toPx()) }
@@ -102,10 +108,10 @@ fun ColorPickerDialog(
             shape = MaterialTheme.shapes.large,
             background = background,
             outlineWidth = 2.dp,
-            onClick = { showEditor = !showEditor }
+            onClick = { showEditor = !showEditor },
         ) {
             if (showEditor) CompositionLocalProvider(
-                LocalLayoutDirection provides LayoutDirection.Ltr
+                LocalLayoutDirection provides LayoutDirection.Ltr,
             ) {
                 var transientValue by remember { mutableStateOf<String?>(null) }
                 BasicTextField(
@@ -125,15 +131,15 @@ fun ColorPickerDialog(
                         textAlign = TextAlign.Center,
                         color = animateColor(
                             if (color.value.compositeOver(Color.White).isLight) Color.Black
-                            else Color.White
+                            else Color.White,
                         ).value,
                         fontSize = if (isLandscape) MaterialTheme.typography.labelSmall.fontSize
-                        else TextStyle.Default.fontSize
+                        else TextStyle.Default.fontSize,
                     ),
                 )
             }
         }
-        (0..if (isBackgroundPick) 3 else 2).forEach {
+        repeat(if (isBackgroundPick) 4 else 3) {
             Slider(
                 value = when (it) {
                     0 -> color.value.red
@@ -148,7 +154,10 @@ fun ColorPickerDialog(
                         2 -> color.value.copy(blue = value)
                         else -> color.value.copy(alpha = value)
                     }
-                    coroutineScope.launch { color.snapTo(newColor) }
+                    coroutineScope.launch {
+                        // TODO: Probably better to move away from Animatable object here
+                        @SuppressLint("AnimatableSnapTo") color.snapTo(newColor)
+                    }
                 },
                 colors = when (it) {
                     0 -> Color(0xFFFF1744)
@@ -195,16 +204,21 @@ fun NextAthanColorPickerDialog(
     onDismissRequest: () -> Unit,
 ) {
     val color = rememberSaveable(
-        saver = Saver(save = { it.value.toArgb() }, restore = { Animatable(Color(it)) })
+        saver = Saver(
+            save = { it.value.toArgb() },
+            restore = { Animatable(Color(it)) },
+        ),
     ) { Animatable(initialColor) }
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape = isLandscape()
     AppDialog(
         title = { if (!isLandscape) Text(title) },
         confirmButton = {
-            TextButton(onClick = {
-                onDismissRequest()
-                persistColor(color.value)
-            }) { Text(stringResource(R.string.accept)) }
+            TextButton(
+                onClick = {
+                    onDismissRequest()
+                    persistColor(color.value)
+                },
+            ) { Text(stringResource(R.string.accept)) }
         },
         dismissButton = {
             TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.cancel)) }
@@ -224,10 +238,10 @@ fun NextAthanColorPickerDialog(
             shape = MaterialTheme.shapes.large,
             background = background,
             outlineWidth = 2.dp,
-            onClick = { showEditor = !showEditor }
+            onClick = { showEditor = !showEditor },
         ) {
             if (showEditor) CompositionLocalProvider(
-                LocalLayoutDirection provides LayoutDirection.Ltr
+                LocalLayoutDirection provides LayoutDirection.Ltr,
             ) {
                 var transientValue by remember { mutableStateOf<String?>(null) }
                 BasicTextField(
@@ -247,10 +261,10 @@ fun NextAthanColorPickerDialog(
                         textAlign = TextAlign.Center,
                         color = animateColor(
                             if (color.value.compositeOver(Color.White).isLight) Color.Black
-                            else Color.White
+                            else Color.White,
                         ).value,
                         fontSize = if (isLandscape) MaterialTheme.typography.labelSmall.fontSize
-                        else TextStyle.Default.fontSize
+                        else TextStyle.Default.fontSize,
                     ),
                 )
             }
@@ -312,15 +326,15 @@ fun NextAthanColorPickerDialog(
 
 @Composable
 fun ColorBox(
-    modifier: Modifier = Modifier,
     color: Color,
     size: Dp,
     shape: Shape,
-    background: Brush = with(LocalDensity.current) { createCheckerBoard(4.dp.toPx()) },
     outlineWidth: Dp,
+    modifier: Modifier = Modifier,
+    background: Brush = with(LocalDensity.current) { createCheckerBoard(4.dp.toPx()) },
     outlineColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = .5f),
     onClick: (() -> Unit)? = null,
-    content: (@Composable BoxScope.() -> Unit)? = null
+    content: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     Box(
         modifier
@@ -331,7 +345,7 @@ fun ColorBox(
                     .background(Color.White)
                     .background(background)
                     .background(color)
-                    .size(size)
+                    .size(size),
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) { if (content != null) content() }
@@ -356,7 +370,7 @@ private val foregroundColors = listOf(
 private fun createCheckerBoard(tileSize: Float): ShaderBrush {
     val image = ImageBitmap(tileSize.roundToInt() * 2, tileSize.roundToInt() * 2)
     val canvas = Canvas(image)
-    val fill = Paint().also { it.style = PaintingStyle.Fill; it.color = Color(0x22000000) }
+    val fill = Paint().also { it.color = Color(0x22000000) }
     canvas.drawRect(0f, 0f, tileSize, tileSize, fill)
     canvas.drawRect(tileSize, tileSize, tileSize * 2, tileSize * 2, fill)
     return ShaderBrush(ImageShader(image, TileMode.Repeated, TileMode.Repeated))

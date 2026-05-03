@@ -3,11 +3,9 @@ package ir.namoo.quran.sura
 import android.content.ClipData
 import android.content.Intent
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.EaseInBounce
 import androidx.compose.animation.core.RepeatMode
@@ -74,6 +72,7 @@ import androidx.core.text.isDigitsOnly
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.util.UnstableApi
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.ui.common.NavigationOpenNavigationRailIcon
@@ -89,22 +88,26 @@ import ir.namoo.quran.utils.initQuranUtils
 import ir.namoo.religiousprayers.ui.shared.NothingFoundUIElement
 import ir.namoo.religiousprayers.ui.shared.SearchAppBar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import java.lang.Thread.sleep
 import kotlin.random.Random
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+@UnstableApi
 @Composable
 fun SharedTransitionScope.SuraScreen(
     startSura: Int,
     aya: Int,
-    animatedContentScope: AnimatedContentScope,
-    openDrawer: () -> Unit,
+    openNavigationRail: () -> Unit,
+    modifier: Modifier = Modifier,
     viewModel: SuraViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        viewModel.setupPlayer(context)
+    }
     LaunchedEffect(key1 = startSura) {
         viewModel.loadDate(startSura, false)
     }
@@ -115,8 +118,12 @@ fun SharedTransitionScope.SuraScreen(
     var showTopBar by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
+    val suraLabel = stringResource(R.string.sura)
+    val quranLabel = stringResource(R.string.quran)
+    val copiedMessage = stringResource(R.string.copied)
+    val shareLabel = stringResource(R.string.share)
+    val networkErrorMessage = stringResource(R.string.network_error_message)
     val lifecycleOwner = LocalLifecycleOwner.current
-    val numeral by numeral.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val qList = viewModel.quranList
     val resultIDs = viewModel.resultIDs
@@ -135,8 +142,6 @@ fun SharedTransitionScope.SuraScreen(
     val enabledTranslates = translateList.groupBy { it.verseID }
     val chapter by viewModel.chapter.collectAsState()
     val query by viewModel.query.collectAsState()
-    val playingAya by viewModel.playingAya.collectAsState()
-    val playingSura by viewModel.playingSura.collectAsState()
     val currentSura by viewModel.currentSura.collectAsState()
     val isSearchBarOpen by viewModel.isSearchBarOpen.collectAsState()
     val scrollToTop by viewModel.scrollToTop.collectAsState()
@@ -160,13 +165,11 @@ fun SharedTransitionScope.SuraScreen(
         )
     }
 
-    val isPlaying by viewModel.isPlaying.collectAsState()
     val autoScroll by viewModel.autoScroll.collectAsState()
-    val currentMediaItem by viewModel.currentMediaItem.collectAsState()
-    val playingSuraName by viewModel.playingSuraName.collectAsState()
-    val duration by viewModel.duration.collectAsState()
-    val currentPosition by viewModel.currentPosition.collectAsState()
-    val isPlayerStopped by viewModel.isPlayerStoped.collectAsState()
+    val playerUiState by viewModel.playerUiState.collectAsState()
+    val playingAya = playerUiState.playingAya
+    val playingSura = playerUiState.playingSura
+    val isPlayerStopped = playerUiState.isPlayerStopped
 
     KeepScreenOn()
     LaunchedEffect(listState) {
@@ -242,14 +245,13 @@ fun SharedTransitionScope.SuraScreen(
             DefaultSuraAppBar(
                 title = chapter?.nameArabic ?: "-",
                 aya = chapter?.ayaCount ?: 0,
-                animatedContentScope = animatedContentScope,
                 onSearchClick = {
                     scope.launch {
                         listState.animateScrollToItem(0)
                     }
                     viewModel.openSearchBar()
                 },
-                openDrawer = openDrawer,
+                openNavigationRail = openNavigationRail,
                 nextSura = viewModel::goToNextSura,
                 prevSura = viewModel::goToPrevSura
             )
@@ -267,7 +269,7 @@ fun SharedTransitionScope.SuraScreen(
     }) { paddingValues ->
         val bottomPadding by animateFloatAsState(targetValue = if (!isPlayerStopped) 145f else paddingValues.calculateBottomPadding().value)
         Surface(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
                 .padding(top = paddingValues.calculateTopPadding()),
             shape = materialCornerExtraLargeTop()
@@ -291,7 +293,9 @@ fun SharedTransitionScope.SuraScreen(
                         runCatching {
                             var firstItem = listState.firstVisibleItemIndex
                             if (quranList[firstItem] !is QuranEntity) firstItem++
-                            viewModel.updateLastVisited((quranList[firstItem] as QuranEntity).verseID)
+                            viewModel.updateLastVisited(
+                                (quranList[firstItem] as? QuranEntity)?.verseID ?: -1
+                            )
                         }
                         items(items = quranList) { item ->
                             when (item) {
@@ -301,38 +305,34 @@ fun SharedTransitionScope.SuraScreen(
                                             fadeInSpec = null, fadeOutSpec = null
                                         ),
                                         quran = item,
-                                        translates = try {
+                                        translates = runCatching {
                                             enabledTranslates[item.verseID] ?: emptyList()
-                                        } catch (_: Exception) {
-                                            emptyList()
-                                        },
+                                        }.getOrDefault(emptyList()),
                                         isPlaying = item.verseID == playingAya && item.surahID == playingSura && autoScroll,
                                         isBookmarked = item.id == bookmarkedVerse,
                                         onBookmark = { viewModel.updateBookmarkVerse(item.id) },
                                         animations = animations,
                                         onCopyClick = {
                                             var text = it
-                                            text =
-                                                context.getString(R.string.sura) + " " + chapter?.nameArabic + "\n\n" + text + APP_LINK
+                                            text = suraLabel + " " + chapter?.nameArabic + "\n\n" + text + APP_LINK
                                             scope.launch {
                                                 clipboardManager.setClipEntry(
                                                     ClipEntry(
                                                         ClipData.newPlainText(
-                                                            context.getString(R.string.quran), text
+                                                            quranLabel, text
                                                         )
                                                     )
                                                 )
                                             }
                                             Toast.makeText(
                                                 context,
-                                                context.getString(R.string.copied),
+                                                copiedMessage,
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         },
                                         onShareClick = {
                                             var text = it
-                                            text =
-                                                context.getString(R.string.sura) + " " + chapter?.nameArabic + "\n\n" + text + APP_LINK
+                                            text = suraLabel + " " + chapter?.nameArabic + "\n\n" + text + APP_LINK
                                             val sendIntent = Intent().apply {
                                                 action = Intent.ACTION_SEND
                                                 putExtra(Intent.EXTRA_TEXT, text)
@@ -340,7 +340,7 @@ fun SharedTransitionScope.SuraScreen(
                                             }
                                             context.startActivity(
                                                 Intent.createChooser(
-                                                    sendIntent, context.getString(R.string.share)
+                                                    sendIntent, shareLabel
                                                 )
                                             )
                                         },
@@ -389,15 +389,15 @@ fun SharedTransitionScope.SuraScreen(
                 ) {
                     PlayerComponent(
                         modifier = Modifier.fillMaxWidth(),
-                        isPlaying = isPlaying,
+                        isPlaying = playerUiState.isPlaying,
                         isAutoScroll = autoScroll && playingSura == currentSura,
                         showAutoScroll = playingSura == currentSura,
-                        qariPhotoLink = currentMediaItem?.mediaMetadata?.artworkUri?.toString()
+                        qariPhotoLink = playerUiState.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
                             ?: "",
                         aya = playingAya,
-                        sura = playingSuraName,
-                        duration = duration,
-                        currentPosition = currentPosition,
+                        sura = playerUiState.playingSuraName,
+                        duration = playerUiState.duration,
+                        currentPosition = playerUiState.currentPosition,
                         pause = viewModel::pause,
                         resume = viewModel::resume,
                         stop = viewModel::stop,
@@ -452,10 +452,10 @@ fun SharedTransitionScope.SuraScreen(
             }, onDismissRequest = { showQuranFilesDialog = false }, confirmButton = {
                 TextButton(onClick = {
                     showQuranFilesDialog = false
-                    if (isNetworkConnected(context)) viewModel.downloadQuranFiles(context)
+                    if (isNetworkConnected(context)) viewModel.downloadQuranFiles()
                     else Toast.makeText(
                         context,
-                        context.getString(R.string.network_error_message),
+                        networkErrorMessage,
                         Toast.LENGTH_SHORT
                     ).show()
                 }) {
@@ -490,12 +490,10 @@ fun SharedTransitionScope.SuraScreen(
             }, onDismissRequest = { showTranslateFilesDialog = false }, confirmButton = {
                 TextButton(onClick = {
                     showTranslateFilesDialog = false
-                    if (isNetworkConnected(context)) viewModel.downloadTranslateFiles(
-                        context
-                    )
+                    if (isNetworkConnected(context)) viewModel.downloadTranslateFiles()
                     else Toast.makeText(
                         context,
-                        context.getString(R.string.network_error_message),
+                        networkErrorMessage,
                         Toast.LENGTH_SHORT
                     ).show()
                 }) {
@@ -516,7 +514,8 @@ fun SharedTransitionScope.SuraScreen(
             })
         }
 
-        BackHandler(enabled = isSearchBarOpen) {
+        PredictiveBackHandler(enabled = isSearchBarOpen) { progress ->
+            progress.collect()
             viewModel.closeSearchBar()
             if (query.isNotEmpty()) viewModel.onQuery("")
         }
@@ -529,9 +528,7 @@ fun SharedTransitionScope.SuraScreen(
                     viewModel.updateSureViewSate(false)
                 }
 
-                Lifecycle.Event.ON_CREATE -> {
-                    viewModel.setupPlayer(context)
-                }
+                Lifecycle.Event.ON_CREATE -> {}
 
                 Lifecycle.Event.ON_START -> {}
 
@@ -551,19 +548,18 @@ fun SharedTransitionScope.SuraScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedTransitionScope.DefaultSuraAppBar(
     title: String,
     aya: Int,
-    animatedContentScope: AnimatedContentScope,
     onSearchClick: () -> Unit,
-    openDrawer: () -> Unit,
+    openNavigationRail: () -> Unit,
     nextSura: () -> Unit,
-    prevSura: () -> Unit
+    prevSura: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val numeral by numeral.collectAsState()
-    CenterAlignedTopAppBar(title = {
+    CenterAlignedTopAppBar(modifier = modifier, title = {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -595,6 +591,6 @@ fun SharedTransitionScope.DefaultSuraAppBar(
             Icon(imageVector = Icons.Filled.ChevronLeft, contentDescription = "Next")
         }
     }, navigationIcon = {
-        NavigationOpenNavigationRailIcon(animatedContentScope, openDrawer)
+        NavigationOpenNavigationRailIcon(openNavigationRail)
     })
 }

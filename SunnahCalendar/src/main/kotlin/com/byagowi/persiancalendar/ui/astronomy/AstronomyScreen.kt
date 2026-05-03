@@ -1,15 +1,24 @@
 package com.byagowi.persiancalendar.ui.astronomy
 
-import android.content.res.Configuration
+import android.graphics.Paint
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SplineBasedFloatDecayAnimationSpec
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -18,7 +27,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -33,9 +42,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -45,32 +51,36 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -78,13 +88,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.util.lruCache
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_MAP
 import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_MOON
@@ -93,6 +102,7 @@ import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.entities.Season
 import com.byagowi.persiancalendar.global.coordinates
 import com.byagowi.persiancalendar.global.language
+import com.byagowi.persiancalendar.global.showMoonInScorpio
 import com.byagowi.persiancalendar.global.spacedColon
 import com.byagowi.persiancalendar.global.spacedComma
 import com.byagowi.persiancalendar.ui.common.AppDropdownMenuItem
@@ -103,60 +113,122 @@ import com.byagowi.persiancalendar.ui.common.ScreenSurface
 import com.byagowi.persiancalendar.ui.common.SolarDraw
 import com.byagowi.persiancalendar.ui.common.SwitchWithLabel
 import com.byagowi.persiancalendar.ui.common.ThreeDotsDropdownMenu
+import com.byagowi.persiancalendar.ui.common.TimeArrow
 import com.byagowi.persiancalendar.ui.common.TodayActionButton
+import com.byagowi.persiancalendar.ui.common.appTransformable
 import com.byagowi.persiancalendar.ui.theme.appCrossfadeSpec
 import com.byagowi.persiancalendar.ui.theme.appTopAppBarColors
 import com.byagowi.persiancalendar.ui.theme.isDynamicGrayscale
 import com.byagowi.persiancalendar.ui.theme.resolveAndroidCustomTypeface
+import com.byagowi.persiancalendar.ui.utils.AppBlendAlpha
+import com.byagowi.persiancalendar.ui.utils.ChangesHapticFeedback
 import com.byagowi.persiancalendar.ui.utils.appBoundsTransform
 import com.byagowi.persiancalendar.ui.utils.appContentSizeAnimationSpec
-import com.byagowi.persiancalendar.ui.utils.performHapticFeedbackVirtualKey
-import com.byagowi.persiancalendar.ui.utils.performLongPress
+import com.byagowi.persiancalendar.ui.utils.isLandscape
 import com.byagowi.persiancalendar.utils.formatDateAndTime
+import com.byagowi.persiancalendar.utils.generateYearName
 import com.byagowi.persiancalendar.utils.isSouthernHemisphere
+import com.byagowi.persiancalendar.utils.symbol
+import com.byagowi.persiancalendar.utils.titleStringId
 import com.byagowi.persiancalendar.utils.toCivilDate
 import com.byagowi.persiancalendar.utils.toGregorianCalendar
+import com.byagowi.persiancalendar.utils.toObserver
+import io.github.cosinekitty.astronomy.Time
+import io.github.cosinekitty.astronomy.searchGlobalSolarEclipse
+import io.github.cosinekitty.astronomy.searchLocalSolarEclipse
+import io.github.cosinekitty.astronomy.searchLunarEclipse
 import io.github.cosinekitty.astronomy.seasons
 import io.github.persiancalendar.calendar.CivilDate
 import io.github.persiancalendar.calendar.PersianDate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Date
-import kotlin.math.abs
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.AstronomyScreen(
-    animatedContentScope: AnimatedContentScope,
     openNavigationRail: () -> Unit,
-    navigateToMap: () -> Unit,
-    viewModel: AstronomyViewModel,
+    navigateToMap: (time: Long) -> Unit,
+    initialTime: Long,
+    today: Jdn,
     noBackStackAction: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
+    val timeInMillis = rememberSaveable { mutableLongStateOf(initialTime) }
     LaunchedEffect(Unit) {
-        // Default animation screen enter, only if minutes offset is at it's default
-        if (viewModel.minutesOffset.value == AstronomyViewModel.DEFAULT_TIME) {
-            viewModel.animateToAbsoluteMinutesOffset(0)
-        }
-
+        val interval = 10.seconds.inWholeMilliseconds
         while (true) {
-            delay(10.seconds)
-            // Ugly, just to make the offset
-            viewModel.addMinutesOffset(1)
-            viewModel.addMinutesOffset(-1)
+            delay(interval)
+            timeInMillis.longValue += interval
         }
     }
 
-    // Port SliderView to Compose maybe sometime
-    var slider by remember { mutableStateOf<SliderView?>(null) }
+    var mode by rememberSaveable { mutableStateOf(AstronomyMode.entries[0]) }
+    var isTropical by rememberSaveable { mutableStateOf(false) }
+    var isDatePickerDialogShown by rememberSaveable { mutableStateOf(false) }
+    val jdn by remember {
+        derivedStateOf {
+            val date = Date(timeInMillis.longValue)
+            Jdn(date.toGregorianCalendar(forceLocalTime = true).toCivilDate())
+        }
+    }
+    val astronomyState = AstronomyState(timeInMillis.longValue)
+    val coroutineScope = rememberCoroutineScope()
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val scale = rememberSaveable { mutableFloatStateOf(.25f) }
+    val offsetX = rememberSaveable { mutableFloatStateOf(0f) }
+    val offsetY = rememberSaveable { mutableFloatStateOf(0f) }
+
+    val scaledButNotOnCenter by remember {
+        derivedStateOf { scale.floatValue == 1f && (offsetX.floatValue != 0f || offsetY.floatValue != 0f) }
+    }
+    LaunchedEffect(scaledButNotOnCenter) {
+        if (scaledButNotOnCenter) {
+            launch { animateToValue(offsetX, 0f) }
+            launch { animateToValue(offsetY, 0f) }
+        }
+    }
+
+    var initialAnimation by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        if (initialAnimation) {
+            animate(
+                initialValue = .25f,
+                targetValue = 1f,
+                animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow),
+            ) { value, _ -> scale.floatValue = value }
+            initialAnimation = false
+        }
+    }
+
+    val resetButtonAction: () -> Unit = {
+        coroutineScope.launch {
+            animateToValue(
+                state = scale,
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessLow,
+                ),
+            )
+        }
+        coroutineScope.launch { animateToValue(offsetX, 0f) }
+        coroutineScope.launch { animateToValue(offsetY, 0f) }
+        coroutineScope.launch { animateToTime(timeInMillis, System.currentTimeMillis()) }
+    }
+    val isScaled by remember { derivedStateOf { scale.floatValue != 1f } }
 
     Scaffold(
+        modifier = modifier,
         containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
+            @OptIn(ExperimentalMaterial3Api::class) TopAppBar(
                 title = {
                     Text(
                         stringResource(R.string.astronomy),
@@ -170,81 +242,79 @@ fun SharedTransitionScope.AstronomyScreen(
                 colors = appTopAppBarColors(),
                 navigationIcon = {
                     if (noBackStackAction != null) NavigationNavigateUpIcon(noBackStackAction)
-                    else NavigationOpenNavigationRailIcon(animatedContentScope, openNavigationRail)
+                    else NavigationOpenNavigationRailIcon(openNavigationRail)
                 },
                 actions = {
-                    val minutesOffset by viewModel.minutesOffset.collectAsState()
-                    val isTropical by viewModel.isTropical.collectAsState()
-                    val mode by viewModel.mode.collectAsState()
-                    TodayActionButton(visible = minutesOffset != 0) {
-                        viewModel.animateToAbsoluteMinutesOffset(0)
-                    }
-                    this.AnimatedVisibility(visible = mode == AstronomyMode.EARTH) {
+                    TodayActionButton(
+                        visible = jdn != today || run {
+                            isScaled && !initialAnimation
+                        } || offsetX.floatValue != 0f || offsetY.floatValue != 0f,
+                    ) { resetButtonAction() }
+                    AnimatedVisibility(visible = mode == AstronomyMode.EARTH) {
                         SwitchWithLabel(
                             label = stringResource(R.string.tropical),
                             checked = isTropical,
                             labelBeforeSwitch = true,
-                            onValueChange = viewModel::toggleIsTropical,
+                            useUncheckedBorderColorForChecked = true,
+                            onValueChange = { isTropical = it },
                         )
                     }
 
-                    val astronomyState by viewModel.astronomyState.collectAsState()
-
                     var showHoroscopeDialog by rememberSaveable { mutableStateOf(false) }
-                    if (showHoroscopeDialog) HoroscopeDialog(astronomyState.date.time) {
-                        showHoroscopeDialog = false
-                    }
+                    if (showHoroscopeDialog) HoroscopeDialog(
+                        timeInMillis = timeInMillis.longValue,
+                    ) { showHoroscopeDialog = false }
                     var showYearHoroscopeDialog by rememberSaveable { mutableStateOf(false) }
                     if (showYearHoroscopeDialog) {
-                        YearHoroscopeDialog(PersianDate(astronomyState.date.toCivilDate()).year) {
+                        YearHoroscopeDialog(jdn.toPersianDate().year) {
                             showYearHoroscopeDialog = false
                         }
                     }
 
-                    val coordinates by coordinates.collectAsState()
                     var showPlanetaryHoursDialog by rememberSaveable { mutableStateOf(false) }
                     if (showPlanetaryHoursDialog) coordinates?.also {
-                        PlanetaryHoursDialog(it, astronomyState.date.timeInMillis) {
+                        PlanetaryHoursDialog(coordinates = it, now = timeInMillis.longValue) {
                             showPlanetaryHoursDialog = false
                         }
                     }
 
                     var showMoonInScorpioDialog by rememberSaveable { mutableStateOf(false) }
-                    if (showMoonInScorpioDialog) MoonInScorpioDialog(astronomyState.date) {
-                        showMoonInScorpioDialog = false
-                    }
+                    if (showMoonInScorpioDialog) MoonInScorpioDialog(
+                        Date(timeInMillis.longValue).toGregorianCalendar(),
+                    ) { showMoonInScorpioDialog = false }
 
-                    ThreeDotsDropdownMenu(animatedContentScope) { closeMenu ->
+                    ThreeDotsDropdownMenu { closeMenu ->
                         AppDropdownMenuItem({ Text(stringResource(R.string.select_date)) }) {
                             closeMenu()
-                            viewModel.showDatePickerDialog()
+                            isDatePickerDialogShown = true
                         }
                         AppDropdownMenuItem({ Text(stringResource(R.string.map)) }) {
                             closeMenu()
-                            navigateToMap()
+                            navigateToMap(timeInMillis.longValue)
                         }
                         AppDropdownMenuItem({ Text(stringResource(R.string.horoscope)) }) {
                             showHoroscopeDialog = true
                             closeMenu()
                         }
-                        AppDropdownMenuItem({
-                            Text(
-                                stringResource(R.string.horoscope) + spacedComma +
-                                        stringResource(R.string.year)
-                            )
-                        }) {
+                        AppDropdownMenuItem(
+                            {
+                                val horoscopeString = stringResource(R.string.horoscope)
+                                val yearString = stringResource(R.string.year)
+                                Text(horoscopeString + spacedComma + yearString)
+                            },
+                        ) {
                             showYearHoroscopeDialog = true
                             closeMenu()
                         }
-                        if (coordinates != null) AppDropdownMenuItem({
-                            Text(stringResource(R.string.planetary_hours))
-                        }) {
+                        if (coordinates != null) AppDropdownMenuItem(
+                            text = { Text(stringResource(R.string.planetary_hours)) },
+                        ) {
                             showPlanetaryHoursDialog = true
                             closeMenu()
                         }
-                        AppDropdownMenuItem({
-                            Text(stringResource(R.string.moon_in_scorpio))
-                        }) {
+                        if (showMoonInScorpio) AppDropdownMenuItem(
+                            text = { Text(stringResource(R.string.moon_in_scorpio)) },
+                        ) {
                             showMoonInScorpioDialog = true
                             closeMenu()
                         }
@@ -253,132 +323,197 @@ fun SharedTransitionScope.AstronomyScreen(
             )
         },
     ) { paddingValues ->
-        Box(Modifier.padding(top = paddingValues.calculateTopPadding())) {
-            ScreenSurface(animatedContentScope) {
-                val bottomPadding = paddingValues.calculateBottomPadding()
-                if (isLandscape) BoxWithConstraints(
-                    Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                ) {
+        ScreenSurface(
+            Modifier
+                .padding(top = paddingValues.calculateTopPadding())
+                .appTransformable(
+                    scale = scale,
+                    offsetX = offsetX,
+                    offsetY = offsetY,
+                    disableHorizontalLimit = true,
+                    disableVerticalLimit = true,
+                    disablePan = !isScaled,
+                ),
+        ) {
+            val bottomPadding = paddingValues.calculateBottomPadding()
+
+            @Composable
+            fun Header(headerModifier: Modifier = Modifier) = Header(
+                modifier = headerModifier,
+                astronomyState = astronomyState,
+                jdn = jdn,
+                mode = mode,
+                isTropical = isTropical,
+                timeInMillis = timeInMillis,
+            )
+
+            @Composable
+            fun SolarDisplay(solarDisplayModifier: Modifier = Modifier) = SolarDisplay(
+                modifier = solarDisplayModifier,
+                timeInMillis = timeInMillis,
+                astronomyState = astronomyState,
+                mode = mode,
+                onModeChange = { mode = it },
+                isTropical = isTropical,
+                navigateToMap = navigateToMap,
+                scale = scale,
+                isScaled = isScaled,
+                offsetX = offsetX,
+                offsetY = offsetY,
+            )
+
+            if (isLandscape()) BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+            ) {
+                val maxHeight = this.maxHeight
+                val maxWidth = this.maxWidth
+                Row(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier
+                            .width((maxWidth / 2).coerceAtMost(480.dp))
+                            .fillMaxHeight()
+                            .padding(
+                                top = 24.dp,
+                                start = 24.dp,
+                                bottom = bottomPadding + 16.dp,
+                            ),
+                    ) {
+                        Header()
+                        Spacer(Modifier.weight(1f))
+                        SliderBar(timeInMillis, resetButtonAction) {
+                            isDatePickerDialogShown = true
+                        }
+                    }
+                    SolarDisplay(
+                        solarDisplayModifier = Modifier
+                            .weight(1f)
+                            .padding(top = 16.dp, bottom = bottomPadding + 16.dp)
+                            .height(maxHeight - bottomPadding),
+                    )
+                }
+            } else Column {
+                BoxWithConstraints(Modifier.weight(1f, fill = false)) {
                     val maxHeight = this.maxHeight
                     val maxWidth = this.maxWidth
-                    Row(Modifier.fillMaxWidth()) {
-                        Column(
-                            Modifier
-                                .width((maxWidth / 2).coerceAtMost(480.dp))
-                                .fillMaxHeight()
-                                .padding(
-                                    top = 24.dp,
+                    var needsScroll by remember { mutableStateOf(false) }
+                    // Puts content in middle of available space after the measured header
+                    Layout(
+                        modifier = if (needsScroll) Modifier.verticalScroll(rememberScrollState()) else Modifier,
+                        content = {
+                            Header(
+                                headerModifier = Modifier.padding(
                                     start = 24.dp,
-                                    bottom = bottomPadding + 16.dp,
+                                    end = 24.dp,
+                                    top = 24.dp,
                                 ),
+                            )
+                            SolarDisplay(
+                                solarDisplayModifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(maxWidth - (56 * 2 + 8).dp),
+                            )
+                        },
+                    ) { (header, content), constraints ->
+                        val placeableHeader = header.measure(constraints)
+                        val placeableContent = content.measure(constraints)
+                        layout(
+                            width = constraints.maxWidth,
+                            height = max(
+                                placeableHeader.height + placeableContent.height,
+                                maxHeight.roundToPx(),
+                            ),
                         ) {
-                            Header(Modifier, viewModel)
-                            Spacer(Modifier.weight(1f))
-                            SliderBar(animatedContentScope, slider, viewModel) { slider = it }
-                        }
-                        SolarDisplay(
-                            Modifier
-                                .weight(1f)
-                                .padding(top = 16.dp, bottom = bottomPadding + 16.dp)
-                                .height(maxHeight - bottomPadding),
-                            animatedContentScope, viewModel, slider, navigateToMap,
-                        )
-                    }
-                } else Column {
-                    BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-                        val maxHeight = this.maxHeight
-                        val maxWidth = this.maxWidth
-                        var needsScroll by remember { mutableStateOf(false) }
-                        // Puts content in middle of available space after the measured header
-                        Layout(
-                            modifier = if (needsScroll) Modifier.verticalScroll(rememberScrollState()) else Modifier,
-                            content = {
-                                // Header
-                                Header(
-                                    Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp),
-                                    viewModel,
-                                )
-                                // Content
-                                SolarDisplay(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(maxWidth - (56 * 2 + 8).dp),
-                                    animatedContentScope, viewModel, slider, navigateToMap,
-                                )
-                            },
-                        ) { (header, content), constraints ->
-                            val placeableHeader = header.measure(constraints)
-                            val placeableContent = content.measure(constraints)
-                            layout(
-                                width = constraints.maxWidth,
-                                height = max(
-                                    placeableHeader.height + placeableContent.height,
-                                    maxHeight.roundToPx(),
-                                ),
-                            ) {
-                                // Put the header at top
-                                placeableHeader.placeRelative(0, 0)
+                            // Put the header at top
+                            placeableHeader.placeRelative(0, 0)
 
-                                val availableHeight = maxHeight.roundToPx() - placeableHeader.height
-                                val space = availableHeight / 2 - placeableContent.height / 2
-                                needsScroll = space <= 0
-                                placeableContent.placeRelative(
-                                    0, placeableHeader.height + space.coerceAtLeast(0)
-                                )
-                            }
+                            val availableHeight = maxHeight.roundToPx() - placeableHeader.height
+                            val space = availableHeight / 2 - placeableContent.height / 2
+                            needsScroll = space <= 0
+                            placeableContent.placeRelative(
+                                0, placeableHeader.height + space.coerceAtLeast(0),
+                            )
                         }
                     }
-                    SliderBar(animatedContentScope, slider, viewModel) { slider = it }
-                    Spacer(Modifier.height(16.dp + bottomPadding))
                 }
+                SliderBar(timeInMillis, resetButtonAction) { isDatePickerDialogShown = true }
+                Spacer(Modifier.height(16.dp + bottomPadding))
             }
         }
     }
 
-    val isDatePickerDialogShown by viewModel.isDatePickerDialogShown.collectAsState()
-    if (isDatePickerDialogShown) {
-        val astronomyState by viewModel.astronomyState.collectAsState()
-        DatePickerDialog(
-            initialJdn = Jdn(astronomyState.date.toCivilDate()),
-            onDismissRequest = viewModel::dismissDatePickerDialog,
-        ) { jdn -> viewModel.animateToAbsoluteDayOffset(jdn - Jdn.today()) }
+    if (isDatePickerDialogShown) DatePickerDialog(
+        today = today,
+        initialJdn = jdn,
+        onDismissRequest = { isDatePickerDialogShown = false },
+    ) { jdn ->
+        coroutineScope.launch {
+            animateToTime(
+                timeInMillis,
+                targetValue = System.currentTimeMillis() + (jdn - today).days.inWholeMilliseconds,
+            )
+        }
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+private suspend fun animateToTime(timeInMillis: MutableLongState, targetValue: Long) {
+    val initialValue = timeInMillis.longValue
+    animate(
+        initialValue = 0f,
+        targetValue = (targetValue - initialValue).toFloat(),
+        animationSpec = spring(dampingRatio = .9f, stiffness = Spring.StiffnessLow),
+    ) { value, _ -> timeInMillis.longValue = value.toLong() + initialValue }
+}
+
+private suspend fun animateToValue(
+    state: MutableFloatState,
+    targetValue: Float,
+    animationSpec: AnimationSpec<Float> = spring(),
+) {
+    animate(
+        initialValue = state.floatValue,
+        targetValue = targetValue,
+        animationSpec = animationSpec,
+    ) { value, _ -> state.floatValue = value }
+}
+
+private val oneMinute = 1.minutes.inWholeMilliseconds
+private val oneDay = 1.days.inWholeMilliseconds
+
 @Composable
 private fun SharedTransitionScope.SliderBar(
-    animatedContentScope: AnimatedContentScope,
-    slider: SliderView?,
-    viewModel: AstronomyViewModel,
-    setSlider: (SliderView) -> Unit,
+    timeInMillis: MutableLongState,
+    resetButtonAction: () -> Unit,
+    showDatePickerDialog: () -> Unit,
 ) {
-    val state by viewModel.astronomyState.collectAsState()
-    var lastButtonClickTimestamp by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val coroutineScope = rememberCoroutineScope()
     fun buttonScrollSlider(days: Int) {
-        lastButtonClickTimestamp = System.currentTimeMillis()
-        slider?.smoothScrollBy(250f * days * if (isRtl) 1 else -1, 0f)
-        viewModel.animateToRelativeDayOffset(days)
+        coroutineScope.launch {
+            animateToTime(
+                timeInMillis,
+                targetValue = timeInMillis.longValue + days.days.inWholeMilliseconds,
+            )
+        }
     }
 
     Column(Modifier.fillMaxWidth()) {
         Text(
-            state.date.formatDateAndTime(),
+            text = Date(timeInMillis.longValue).toGregorianCalendar().formatDateAndTime(),
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(
-                    onClick = { viewModel.showDatePickerDialog() },
+                    onClick = showDatePickerDialog,
                     onClickLabel = stringResource(R.string.select_date),
-                    onLongClick = { viewModel.animateToAbsoluteMinutesOffset(0) },
+                    onLongClick = resetButtonAction,
                     onLongClickLabel = stringResource(R.string.today),
                 )
                 .sharedElement(
-                    rememberSharedContentState(key = SHARED_CONTENT_KEY_TIME_BAR),
-                    animatedVisibilityScope = animatedContentScope,
+                    sharedContentState = rememberSharedContentState(
+                        key = SHARED_CONTENT_KEY_TIME_BAR,
+                    ),
+                    animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                     boundsTransform = appBoundsTransform,
                 ),
             color = MaterialTheme.colorScheme.onSurface,
@@ -390,89 +525,94 @@ private fun SharedTransitionScope.SliderBar(
         ) {
             TimeArrow(::buttonScrollSlider, isPrevious = true)
             val primary = MaterialTheme.colorScheme.primary
-            AndroidView(
-                factory = { context ->
-                    val root = SliderView(context)
-                    root.setBarsColor(primary.toArgb())
-                    setSlider(root)
-                    var latestVibration = 0L
-                    root.smoothScrollBy(250f * if (isRtl) 1 else -1, 0f)
-                    root.onScrollListener = { dx, _ ->
-                        if (dx != 0f) {
-                            val current = System.currentTimeMillis()
-                            if (current - lastButtonClickTimestamp > 2000) {
-                                if (current >= latestVibration + 25_000_000 / abs(dx)) {
-                                    root.performHapticFeedbackVirtualKey()
-                                    latestVibration = current
-                                }
-                                viewModel.addMinutesOffset(
-                                    (dx * if (isRtl) 1 else -1).toInt()
-                                )
-                            }
-                        }
-                    }
-                    root
-                },
+            val density = LocalDensity.current
+            val onDelta: (Float) -> Unit = { velocity ->
+                timeInMillis.longValue += (oneMinute * velocity).toInt()
+            }
+            Box(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
                     .height(46.dp)
-                    .weight(1f, fill = false),
+                    .weight(weight = 1f)
+                    .draggable(
+                        orientation = Orientation.Horizontal,
+                        state = rememberDraggableState(onDelta),
+                        onDragStopped = { velocity ->
+                            animateDecay(
+                                initialValue = 0f,
+                                initialVelocity = velocity,
+                                animationSpec = SplineBasedFloatDecayAnimationSpec(density),
+                            ) { _, velocity -> if (velocity.isFinite()) onDelta(velocity / 20) }
+                        },
+                    )
+                    .drawWithContent {
+                        val space = 10.dp.toPx()
+                        val linesCount = this.size.width.toInt() / space.roundToInt()
+                        repeat(linesCount) {
+                            val x = it * space + timeInMillis.longValue / oneMinute % space
+                            val deviation = 2 * (it - linesCount / 2f) / linesCount
+                            drawLine(
+                                color = primary,
+                                start = Offset(x = x, y = 0f),
+                                end = Offset(x = x, y = this.size.height),
+                                strokeWidth = 2.dp.toPx(),
+                                alpha = cos(deviation * PI.toFloat() / 2),
+                            )
+                        }
+                    },
             )
+            ChangesHapticFeedback(sampleMillis = 250) { timeInMillis.longValue / oneDay }
             TimeArrow(::buttonScrollSlider, isPrevious = false)
         }
     }
 }
 
 @Composable
-private fun TimeArrow(buttonScrollSlider: (Int) -> Unit, isPrevious: Boolean) {
-    val hapticFeedback = LocalHapticFeedback.current
-    Icon(
-        if (isPrevious) Icons.AutoMirrored.Default.KeyboardArrowLeft
-        else Icons.AutoMirrored.Default.KeyboardArrowRight,
-        contentDescription = stringResource(
+private fun SharedTransitionScope.TimeArrow(
+    buttonScrollSlider: (Int) -> Unit,
+    isPrevious: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    TimeArrow(
+        onClick = { buttonScrollSlider(if (isPrevious) -1 else 1) },
+        onClickLabel = stringResource(
             if (isPrevious) R.string.previous_x else R.string.next_x,
             stringResource(R.string.day),
         ),
-        Modifier.combinedClickable(
-            indication = ripple(bounded = false),
-            interactionSource = null,
-            onClick = {
-                hapticFeedback.performLongPress()
-                buttonScrollSlider(if (isPrevious) -1 else 1)
-            },
-            onClickLabel = stringResource(R.string.select_day),
-            onLongClick = { buttonScrollSlider(if (isPrevious) -365 else 365) },
-            onLongClickLabel = stringResource(
-                if (isPrevious) R.string.previous_x else R.string.next_x,
-                stringResource(R.string.year)
-            ),
+        onLongClick = { buttonScrollSlider(if (isPrevious) -365 else 365) },
+        onLongClickLabel = stringResource(
+            if (isPrevious) R.string.previous_x else R.string.next_x,
+            stringResource(R.string.year),
         ),
-        tint = MaterialTheme.colorScheme.primary,
+        isPrevious = isPrevious,
+        modifier = modifier,
     )
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun SharedTransitionScope.SolarDisplay(
-    modifier: Modifier,
-    animatedContentScope: AnimatedContentScope,
-    viewModel: AstronomyViewModel,
-    slider: SliderView?,
-    navigateToMap: () -> Unit,
+    scale: MutableFloatState,
+    isScaled: Boolean,
+    offsetX: MutableFloatState,
+    offsetY: MutableFloatState,
+    timeInMillis: MutableLongState,
+    astronomyState: AstronomyState,
+    mode: AstronomyMode,
+    onModeChange: (AstronomyMode) -> Unit,
+    isTropical: Boolean,
+    navigateToMap: (time: Long) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.astronomyState.collectAsState()
-    val isTropical by viewModel.isTropical.collectAsState()
-    val mode by viewModel.mode.collectAsState()
     Box(modifier) {
+        val solarDraw = LocalResources.current.let { remember(it) { SolarDraw(it) } }
         Column(Modifier.align(Alignment.CenterStart)) {
             AstronomyMode.entries.forEach {
                 NavigationRailItem(
                     modifier = Modifier.size(56.dp),
                     selected = mode == it,
-                    onClick = { viewModel.setMode(it) },
+                    onClick = { onModeChange(it) },
                     icon = {
-                        if (it == AstronomyMode.MOON) MoonIcon(state, animatedContentScope)
-                        else Icon(
+                        if (it == AstronomyMode.MOON) MoonIcon(astronomyState, solarDraw) else Icon(
                             ImageVector.vectorResource(it.icon),
                             modifier = Modifier.size(24.dp),
                             contentDescription = null,
@@ -488,62 +628,167 @@ private fun SharedTransitionScope.SolarDisplay(
                 .size(56.dp)
                 .align(Alignment.CenterEnd)
                 .sharedBounds(
-                    rememberSharedContentState(key = SHARED_CONTENT_KEY_MAP),
-                    animatedVisibilityScope = animatedContentScope,
+                    sharedContentState = rememberSharedContentState(key = SHARED_CONTENT_KEY_MAP),
+                    animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                     boundsTransform = appBoundsTransform,
                 ),
             selected = false,
-            onClick = navigateToMap,
+            onClick = { navigateToMap(timeInMillis.longValue) },
             icon = { Text("🗺", modifier = Modifier.semantics { this.contentDescription = map }) },
         )
-        val surfaceColor = MaterialTheme.colorScheme.surface
-        val contentColor = LocalContentColor.current
-        val typeface = resolveAndroidCustomTypeface()
-        AndroidView(
-            factory = {
-                val solarView = SolarView(it)
-                solarView.rotationalMinutesChange = { offset ->
-                    viewModel.addMinutesOffset(offset)
-                    slider?.manualScrollBy(offset / 200f, 0f)
-                }
-                solarView
-            },
+        val canvasModifier = Modifier
+            .aspectRatio(1f)
+            .graphicsLayer {
+                this.scaleX = scale.floatValue
+                this.scaleY = scale.floatValue
+                this.translationX = offsetX.floatValue
+                this.translationY = offsetY.floatValue
+            }
+        Crossfade(
+            targetState = mode,
             modifier = Modifier
                 .padding(horizontal = 56.dp)
-                .aspectRatio(1f)
                 .align(Alignment.Center),
-            update = {
-                it.setSurfaceColor(surfaceColor.toArgb())
-                it.setContentColor(contentColor.toArgb())
-                it.isTropicalDegree = isTropical
-                it.setTime(state)
-                it.setFont(typeface)
-                it.mode = mode
-            },
-        )
+        ) { mode ->
+            when (mode) {
+                AstronomyMode.EARTH -> EarthView(
+                    isTropical = isTropical,
+                    state = astronomyState,
+                    modifier = canvasModifier,
+                    isScaled = isScaled,
+                    timeInMillis = timeInMillis,
+                )
+
+                AstronomyMode.MOON -> Box(Modifier.aspectRatio(1f)) {
+                    Canvas(modifier = canvasModifier) {
+                        val radius = this.center.x
+                        val canvas = this.drawContext.canvas.nativeCanvas
+                        solarDraw.moon(
+                            canvas = canvas,
+                            sun = astronomyState.sun,
+                            moon = astronomyState.moon,
+                            cx = radius,
+                            cy = radius,
+                            r = radius / 3,
+                            angle = astronomyState.moonTilt,
+                            moonAltitude = astronomyState.moonAltitude,
+                        )
+                        astronomyState.sunAltitude?.also { sunAltitude ->
+                            val alpha =
+                                ((127 + sunAltitude.toInt() * 3).coerceIn(0, 255) / 1.5).toInt()
+                            solarDraw.sun(canvas, radius, radius / 2, radius / 9, alpha = alpha)
+                        }
+                    }
+                    SelectionContainer(Modifier.align(Alignment.BottomCenter)) {
+                        Text(
+                            text = language.formatAuAsKm(astronomyState.moon.dist),
+                            color = LocalContentColor.current.copy(alpha = AppBlendAlpha),
+                            modifier = Modifier.padding(bottom = 24.dp),
+                        )
+                    }
+                }
+
+                AstronomyMode.SUN -> {
+                    val textPath = remember { Path() }
+                    val heliocentricPlanetsTitles = AstronomyState.heliocentricPlanetsList.map {
+                        stringResource(it.titleStringId) + " " + it.symbol
+                    }
+                    val typeface = resolveAndroidCustomTypeface()
+                    val colorTextPaint = remember(typeface) {
+                        Paint(Paint.ANTI_ALIAS_FLAG).also {
+                            it.textAlign = Paint.Align.CENTER
+                            it.typeface = typeface
+                        }
+                    }
+                    colorTextPaint.color = LocalContentColor.current.toArgb()
+                    Canvas(modifier = canvasModifier) {
+                        val radius = this.center.x
+                        val canvas = this.drawContext.canvas.nativeCanvas
+                        colorTextPaint.textSize = radius / 11
+                        colorTextPaint.alpha = 255
+                        repeat(8) {
+                            val color = Color.Gray.copy(alpha = (9 - it) / 50f)
+                            drawCircle(color, radius / 10 * (it + 2))
+                        }
+                        drawCircle(Color(0xFFEEBB22), radius / 35)
+                        astronomyState.heliocentricPlanets.forEachIndexed { i, ecliptic ->
+                            rotate(degrees = -ecliptic.elon.toFloat() + 90) {
+                                textPath.rewind()
+                                val rectSize = radius / 9 * (1 + i) * .95f
+                                textPath.asAndroidPath().addArc(
+                                    radius - rectSize,
+                                    radius - rectSize,
+                                    radius + rectSize,
+                                    radius + rectSize,
+                                    180f, 180f,
+                                )
+                                canvas.drawTextOnPath(
+                                    heliocentricPlanetsTitles[i],
+                                    textPath.asAndroidPath(), 0f, 0f, colorTextPaint,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun Header(modifier: Modifier, viewModel: AstronomyViewModel) {
-    val isTropical by viewModel.isTropical.collectAsState()
-    val mode by viewModel.mode.collectAsState()
-    val state by viewModel.astronomyState.collectAsState()
-    val sunZodiac = if (isTropical) Zodiac.fromTropical(state.sun.elon)
-    else Zodiac.fromIau(state.sun.elon)
-    val moonZodiac = if (isTropical) Zodiac.fromTropical(state.moon.lon)
-    else Zodiac.fromIau(state.moon.lon)
+private fun Header(
+    astronomyState: AstronomyState,
+    jdn: Jdn,
+    mode: AstronomyMode,
+    isTropical: Boolean,
+    timeInMillis: MutableLongState,
+    modifier: Modifier = Modifier,
+) {
+    val sunZodiac = if (isTropical) Zodiac.fromTropical(astronomyState.sun.elon)
+    else Zodiac.fromIau(astronomyState.sun.elon)
+    val moonZodiac = if (isTropical) Zodiac.fromTropical(astronomyState.moon.lon)
+    else Zodiac.fromIau(astronomyState.moon.lon)
 
     val resources = LocalResources.current
-    val language by language.collectAsState()
-    val headerCache = remember(resources, language) {
-        lruCache(1024, create = { jdn: Jdn -> state.generateHeader(resources, language, jdn) })
+    val headerCache = remember(resources, language, coordinates) {
+        val observer = coordinates?.toObserver()
+        lruCache(
+            1024,
+            create = { jdn: Jdn ->
+                val time = Time.fromMillisecondsSince1970(jdn.toGregorianCalendar().timeInMillis)
+                listOf(
+                    if (observer != null) searchLocalSolarEclipse(time, observer).run {
+                        Triple(R.string.solar_eclipse, kind, peak.time)
+                    } else searchGlobalSolarEclipse(time).run {
+                        Triple(R.string.solar_eclipse, kind, peak)
+                    },
+                    searchLunarEclipse(time).run {
+                        Triple(R.string.lunar_eclipse, kind, peak)
+                    },
+                ).sortedBy { (_, _, peak) -> peak }.map { (title, kind, peak) ->
+                    val formattedDate = Date(peak.toMillisecondsSince1970()).toGregorianCalendar()
+                        .formatDateAndTime()
+                    val isSolar = title == R.string.solar_eclipse
+                    val type = language.tryTranslateEclipseType(isSolar, kind)
+                        ?: resources.getString(title)
+                    when {
+                        language.isPersianOrDari -> "$type بعدی"
+                        else -> resources.getString(R.string.next_x, type)
+                    } + spacedColon + formattedDate
+                } + generateYearName(
+                    resources = resources,
+                    jdn = jdn,
+                    withOldEraName = language.isPersianOrDari,
+                    withEmoji = true,
+                    timeInMillis = timeInMillis.longValue,
+                )
+            },
+        )
     }
 
     Column(modifier) {
-        val jdn by remember { derivedStateOf { Jdn(state.date.toCivilDate()) } }
         headerCache[jdn].fastForEach { line ->
-            AnimatedContent(targetState = line, label = "line", transitionSpec = appCrossfadeSpec) {
+            AnimatedContent(targetState = line, transitionSpec = appCrossfadeSpec) {
                 SelectionContainer {
                     Text(
                         text = it,
@@ -558,8 +803,8 @@ private fun Header(modifier: Modifier, viewModel: AstronomyViewModel) {
                 }
             }
         }
-        Seasons(jdn, viewModel)
-        this.AnimatedVisibility(visible = mode == AstronomyMode.EARTH) {
+        Seasons(jdn, timeInMillis)
+        AnimatedVisibility(visible = mode == AstronomyMode.EARTH) {
             Row(Modifier.padding(top = 8.dp)) {
                 listOf(
                     // ☉☀️
@@ -571,7 +816,7 @@ private fun Header(modifier: Modifier, viewModel: AstronomyViewModel) {
                         val title = stringResource(titleId)
                         val value = stringResource(zodiac.titleId)
                         Cell(
-                            Modifier
+                            modifier = Modifier
                                 .semantics(mergeDescendants = true) {
                                     this.contentDescription = title + spacedColon + value
                                 }
@@ -589,25 +834,28 @@ private fun Header(modifier: Modifier, viewModel: AstronomyViewModel) {
 }
 
 @Composable
-private fun Seasons(jdn: Jdn, viewModel: AstronomyViewModel) {
+private fun Seasons(jdn: Jdn, timeInMillis: MutableLongState) {
     val seasonsCache = remember { lruCache(1024, create = ::seasons) }
     val seasonsOrder = remember {
-        if (coordinates.value?.isSouthernHemisphere == true) {
+        if (coordinates?.isSouthernHemisphere == true) {
             listOf(Season.WINTER, Season.SPRING, Season.SUMMER, Season.AUTUMN)
         } else listOf(Season.SUMMER, Season.AUTUMN, Season.WINTER, Season.SPRING)
     }
+    val coroutineScope = rememberCoroutineScope()
     val equinoxes = (1..4).map { i ->
         Date(
-            seasonsCache[CivilDate(
-                PersianDate(jdn.toPersianDate().year, i * 3, 29)
-            ).year].let {
+            seasonsCache[
+                CivilDate(
+                    PersianDate(jdn.toPersianDate().year, i * 3, 29),
+                ).year,
+            ].let {
                 when (i) {
                     1 -> it.juneSolstice
                     2 -> it.septemberEquinox
                     3 -> it.decemberSolstice
                     else -> it.marchEquinox
                 }
-            }.toMillisecondsSince1970()
+            }.toMillisecondsSince1970(),
         ).let { it.time to it.toGregorianCalendar().formatDateAndTime() }
     }
     repeat(2) { row ->
@@ -617,13 +865,13 @@ private fun Seasons(jdn: Jdn, viewModel: AstronomyViewModel) {
                     val title = stringResource(seasonsOrder[cell + row * 2].nameStringId)
                     val (time, formattedTime) = equinoxes[cell + row * 2]
                     Cell(
-                        Modifier
+                        modifier = Modifier
                             .clip(MaterialTheme.shapes.small)
                             .semantics(true) {
                                 this.contentDescription = title + spacedComma + formattedTime
                             }
                             .clickable(onClickLabel = stringResource(R.string.select_date)) {
-                                viewModel.animateToTime(time)
+                                coroutineScope.launch { animateToTime(timeInMillis, time) }
                             }
                             .clearAndSetSemantics {},
                         color = seasonsOrder[cell + row * 2].color,
@@ -636,21 +884,14 @@ private fun Seasons(jdn: Jdn, viewModel: AstronomyViewModel) {
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Stable
 @Composable
-private fun SharedTransitionScope.MoonIcon(
-    astronomyState: AstronomyState,
-    animatedContentScope: AnimatedContentScope,
-) {
-    val resources = LocalResources.current
-    val solarDraw = remember(resources) { SolarDraw(resources) }
+private fun SharedTransitionScope.MoonIcon(astronomyState: AstronomyState, solarDraw: SolarDraw) {
     Box(
         modifier = Modifier
             .size(24.dp)
             .sharedBounds(
-                rememberSharedContentState(key = SHARED_CONTENT_KEY_MOON),
-                animatedVisibilityScope = animatedContentScope,
+                sharedContentState = rememberSharedContentState(key = SHARED_CONTENT_KEY_MOON),
+                animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                 boundsTransform = appBoundsTransform,
             )
             .drawBehind {
@@ -664,13 +905,12 @@ private fun SharedTransitionScope.MoonIcon(
     )
 }
 
-@Stable
 @Composable
 private fun Cell(
-    modifier: Modifier,
     color: Color,
     title: String,
     value: String,
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier
@@ -691,7 +931,7 @@ private fun Cell(
             color = Color.White,
             fontSize = with(LocalDensity.current) {
                 MaterialTheme.typography.bodyMedium.fontSize.toDp().coerceAtMost(18.dp).toSp()
-            }
+            },
         )
         SelectionContainer {
             Text(
@@ -699,7 +939,7 @@ private fun Cell(
                 style = LocalTextStyle.current.copy(
                     lineHeight = with(LocalDensity.current) {
                         LocalTextStyle.current.lineHeight.toDp().coerceAtMost(28.dp).toSp()
-                    }
+                    },
                 ),
                 modifier = Modifier.padding(start = 8.dp, end = 4.dp),
                 maxLines = if (LocalDensity.current.fontScale > 1) 2 else 1,

@@ -41,6 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -65,29 +66,31 @@ import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.ui.common.NumberPicker
 import com.byagowi.persiancalendar.ui.theme.AppTheme
 import com.byagowi.persiancalendar.ui.utils.materialCornerExtraLargeTop
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
 @Composable
 fun SettingSwitch(
-    modifier: Modifier = Modifier,
     isChecked: Boolean,
     title: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     checkedIcon: ImageVector? = null,
-    unCheckedIcon: ImageVector? = null
+    unCheckedIcon: ImageVector? = null,
 ) {
     Row(
         modifier = modifier
             .clip(MaterialTheme.shapes.extraLarge)
             .clickable { onClick() },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+        horizontalArrangement = Arrangement.Center,
     ) {
         Text(
             modifier = Modifier
                 .weight(3f)
                 .padding(4.dp),
             text = title,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
         )
         Switch(
             modifier = Modifier.weight(1f),
@@ -95,12 +98,12 @@ fun SettingSwitch(
             onCheckedChange = { onClick() },
             thumbContent = {
                 if (checkedIcon != null) AnimatedVisibility(
-                    visible = isChecked, enter = slideInHorizontally(), exit = shrinkHorizontally()
+                    visible = isChecked, enter = slideInHorizontally(), exit = shrinkHorizontally(),
                 ) {
                     Icon(
                         imageVector = checkedIcon,
                         contentDescription = "",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                 }
 
@@ -108,42 +111,48 @@ fun SettingSwitch(
                     Icon(
                         imageVector = unCheckedIcon,
                         contentDescription = "",
-                        tint = MaterialTheme.colorScheme.scrim
+                        tint = MaterialTheme.colorScheme.scrim,
                     )
                 }
-            })
+            },
+        )
     }
 }
 
 @Composable
 fun PlayTypeComponent(
-    playType: Int, onTypeChange: (Int) -> Unit
+    playType: Int,
+    onTypeChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         val types = listOf(
             stringResource(id = R.string.full_screen),
             stringResource(id = R.string.notification),
-            stringResource(id = R.string.just_notification)
+            stringResource(id = R.string.just_notification),
         )
 
-        types.forEach { item ->
+        types.forEachIndexed { index, item ->
             Row(
                 modifier = Modifier
-                    .clip(MaterialTheme.shapes.extraLarge)
-                    .padding(8.dp)
+                    .padding(vertical = 2.dp)
+                    .clip(shape = MaterialTheme.shapes.extraLarge)
                     .selectable(
-                        selected = types.indexOf(item) == playType, onClick = {
-                            onTypeChange(types.indexOf(item))
-                        }, role = Role.RadioButton
-                    ),
+                        selected = index == playType,
+                        onClick = {
+                            onTypeChange(index)
+                        },
+                        role = Role.RadioButton,
+                    )
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start
+                horizontalArrangement = Arrangement.Start,
             ) {
-                RadioButton(selected = types.indexOf(item) == playType, onClick = null)
+                RadioButton(selected = index == playType, onClick = null)
                 Text(
                     text = item,
                     style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(start = 8.dp)
+                    modifier = Modifier.padding(start = 8.dp),
                 )
             }
         }
@@ -158,10 +167,11 @@ fun AlertComponent(
     onCheck: () -> Unit,
     range: IntRange,
     minute: Int,
-    onMinute: (Int) -> Unit
+    onMinute: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val pendingConfirms = remember { mutableStateListOf<() -> Unit>() }
-    Column {
+    Column(modifier = modifier) {
         Text(
             modifier = Modifier
                 .padding(vertical = 2.dp, horizontal = 8.dp)
@@ -169,7 +179,7 @@ fun AlertComponent(
             text = title,
             fontWeight = FontWeight.SemiBold,
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
         )
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SettingSwitch(
@@ -178,14 +188,14 @@ fun AlertComponent(
                 title = togleTitle,
                 onClick = { onCheck() },
                 checkedIcon = Icons.Default.AlarmOn,
-                unCheckedIcon = Icons.Default.AlarmOff
+                unCheckedIcon = Icons.Default.AlarmOff,
             )
             NumberPicker(
                 modifier = Modifier.weight(1f),
                 range = range,
                 value = minute,
                 onValueChange = { onMinute(it) },
-                pendingConfirms = pendingConfirms
+                pendingConfirms = pendingConfirms,
             )
 
         }
@@ -193,59 +203,75 @@ fun AlertComponent(
 }
 
 @Composable
-fun VolumeComponent(enable: Boolean = true, volume: Int, updateVolume: (Int) -> Unit) {
+fun VolumeComponent(
+    volume: Int,
+    updateVolume: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    enable: Boolean = true,
+) {
     val context = LocalContext.current
     val audioManager = remember { context.getSystemService<AudioManager>() } ?: return
     val originalAlarmVolume = remember { audioManager.getStreamVolume(AudioManager.STREAM_ALARM) }
-    remember { audioManager.setStreamVolume(AudioManager.STREAM_ALARM, volume, 0) }
     val maxValue = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM) }
+    var innerVolume by remember { mutableIntStateOf(volume) }
+
+    LaunchedEffect(volume) {
+        innerVolume = volume.coerceIn(0, maxValue)
+        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, innerVolume, 0)
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             audioManager.setStreamVolume(AudioManager.STREAM_ALARM, originalAlarmVolume, 0)
         }
     }
-    var innerVolume by remember { mutableIntStateOf(volume) }
+
     Slider(
-        modifier = Modifier.padding(vertical = 4.dp, horizontal = 10.dp),
+        modifier = modifier.padding(vertical = 4.dp, horizontal = 10.dp),
         value = innerVolume.toFloat(),
-        steps = maxValue,
+        steps = (maxValue - 1).coerceAtLeast(0),
         valueRange = 0f..maxValue.toFloat(),
         enabled = enable,
         onValueChange = { value ->
             innerVolume = value.toInt()
             audioManager.setStreamVolume(AudioManager.STREAM_ALARM, innerVolume, 0)
         },
-        onValueChangeFinished = { updateVolume(innerVolume) })
+        onValueChangeFinished = { updateVolume(innerVolume) },
+    )
 }
 
 @Composable
 fun AthanSelector(
     title: String,
-    items: List<String>,
+    items: ImmutableList<String>,
     selectedItem: String,
-    onSelectChanged: (String) -> Unit
+    onSelectChanged: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val rotate = animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f, label = "", animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium
-        )
+        targetValue = if (expanded) 180f else 0f, label = "",
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium,
+        ),
     )
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Text(
             modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp),
             text = title,
             fontWeight = FontWeight.SemiBold,
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
         )
         ElevatedButton(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth(),
-            onClick = { expanded = true }) {
+            onClick = { expanded = true },
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 AnimatedContent(targetState = selectedItem) {
                     Text(text = it, fontWeight = FontWeight.SemiBold)
@@ -253,32 +279,37 @@ fun AthanSelector(
                 Icon(
                     modifier = Modifier.rotate(rotate.value),
                     imageVector = Icons.Default.ExpandCircleDown,
-                    contentDescription = ""
+                    contentDescription = "",
                 )
             }
             DropdownMenu(
                 shape = MaterialTheme.shapes.extraLarge,
                 expanded = expanded,
-                onDismissRequest = { expanded = false }) {
-                items.forEachIndexed { index, item ->
+                onDismissRequest = { expanded = false },
+            ) {
+                items.forEach { item ->
                     val name = if (item.split(".").first()
                             .isDigitsOnly()
                     ) stringResource(R.string.added_file, item) else item
-                    DropdownMenuItem(text = {
-                        Text(
-                            text = name,
-                            fontWeight = if (item == selectedItem) FontWeight.SemiBold else FontWeight.Normal
-                        )
-                    }, onClick = {
-                        onSelectChanged(item)
-                        expanded = false
-                    }, trailingIcon = {
-                        if (item == selectedItem) Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    })
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = name,
+                                fontWeight = if (item == selectedItem) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        },
+                        onClick = {
+                            onSelectChanged(item)
+                            expanded = false
+                        },
+                        trailingIcon = {
+                            if (item == selectedItem) Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                    )
                 }
             }
         }
@@ -287,21 +318,29 @@ fun AthanSelector(
 
 @Preview(locale = "fa")
 @Composable
-fun PrevAthanSelector() {
+private fun PrevAthanSelector() {
     AppTheme {
         Surface {
             AthanSelector(
                 title = stringResource(id = R.string.str_selectAthan),
-                items = listOf("athan1", "athan2", "athan3", "athan4", "athan5", "athan6"),
+                items = listOf(
+                    "athan1",
+                    "athan2",
+                    "athan3",
+                    "athan4",
+                    "athan5",
+                    "athan6",
+                ).toImmutableList(),
                 selectedItem = "athan3",
-                onSelectChanged = {})
+                onSelectChanged = {},
+            )
         }
     }
 }
 
 @Preview(locale = "fa")
 @Composable
-fun ComponentsPrev() {
+private fun ComponentsPrev() {
     AppTheme {
         Scaffold { paddingValues ->
             Surface(
@@ -315,14 +354,14 @@ fun ComponentsPrev() {
                         .fillMaxSize()
                         .padding(4.dp)
                         .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     SettingSwitch(
                         isChecked = true,
                         title = stringResource(id = R.string.enable_athan),
                         onClick = { },
                         checkedIcon = Icons.AutoMirrored.Default.VolumeUp,
-                        unCheckedIcon = Icons.AutoMirrored.Default.VolumeOff
+                        unCheckedIcon = Icons.AutoMirrored.Default.VolumeOff,
                     )
                     HorizontalDivider()
                     PlayTypeComponent(playType = 1, onTypeChange = {})
@@ -333,7 +372,7 @@ fun ComponentsPrev() {
                         title = stringResource(id = R.string.broadcast_prayer_after_adhan),
                         onClick = { },
                         checkedIcon = Icons.AutoMirrored.Default.VolumeUp,
-                        unCheckedIcon = Icons.AutoMirrored.Default.VolumeOff
+                        unCheckedIcon = Icons.AutoMirrored.Default.VolumeOff,
                     )
                     HorizontalDivider()
                     AlertComponent(
@@ -343,7 +382,8 @@ fun ComponentsPrev() {
                         onCheck = {},
                         range = 10..60,
                         minute = 15,
-                        onMinute = {})
+                        onMinute = {},
+                    )
                     HorizontalDivider()
                     AlertComponent(
                         title = stringResource(id = R.string.alarm_after),
@@ -352,7 +392,8 @@ fun ComponentsPrev() {
                         onCheck = {},
                         range = 10..60,
                         minute = 15,
-                        onMinute = {})
+                        onMinute = {},
+                    )
                     HorizontalDivider()
                     AlertComponent(
                         title = stringResource(id = R.string.silent_after),
@@ -361,21 +402,22 @@ fun ComponentsPrev() {
                         onCheck = {},
                         range = 10..60,
                         minute = 15,
-                        onMinute = {})
+                        onMinute = {},
+                    )
                     HorizontalDivider()
                     SettingSwitch(
                         isChecked = true,
                         title = stringResource(id = R.string.ascending_athan_volume),
                         onClick = { },
                         checkedIcon = Icons.Default.CheckCircleOutline,
-                        unCheckedIcon = Icons.Default.Close
+                        unCheckedIcon = Icons.Default.Close,
                     )
                     Text(
                         modifier = Modifier.fillMaxWidth(),
                         text = stringResource(id = R.string.enable_ascending_athan_volume),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
                     VolumeComponent(volume = 3, updateVolume = {})
                     HorizontalDivider()

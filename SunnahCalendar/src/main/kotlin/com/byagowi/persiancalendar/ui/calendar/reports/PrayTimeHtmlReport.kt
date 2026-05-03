@@ -40,19 +40,19 @@ import kotlinx.html.unsafe
 
 @CheckResult
 fun prayTimeHtmlReport(
-    resources: Resources, date: AbstractDate, context: Context, prayTimeProvider: PrayTimeProvider
+    resources: Resources, date: AbstractDate, context: Context, prayTimeProvider: PrayTimeProvider,
 ): String {
     return createHTML().html {
-        val coordinates = coordinates.value ?: return@html
+        val coordinates = coordinates ?: return@html
         val timeNames = listOf(
             PrayTime.FAJR,
             PrayTime.SUNRISE,
             PrayTime.DHUHR,
             PrayTime.ASR,
             PrayTime.MAGHRIB,
-            PrayTime.ISHA
+            PrayTime.ISHA,
         )
-        attributes["lang"] = language.value.language
+        attributes["lang"] = language.language
         attributes["dir"] = if (resources.isRtl) "rtl" else "ltr"
         head {
             meta(charset = "utf8")
@@ -71,11 +71,12 @@ fun prayTimeHtmlReport(
         body {
             h1 {
                 +listOfNotNull(
-                    cityName.value,
-                    language.value.my.format(date.monthName, numeral.value.format(date.year))
+                    cityName,
+                    language.my.format(date.monthName, numeral.format(date.year)),
                 ).joinToString(spacedComma)
             }
             table {
+                val prayTimeList = PrayTime.allTimes(calculationMethod.isJafari)
                 thead {
                     tr {
                         th { +resources.getString(R.string.day) }
@@ -83,25 +84,25 @@ fun prayTimeHtmlReport(
                     }
                 }
                 tbody {
-                    (0..<mainCalendar.getMonthLength(date.year, date.month)).forEach { day ->
+                    repeat(mainCalendar.getMonthLength(date.year, date.month)) { day ->
                         tr {
                             var prayTimes = coordinates.calculatePrayTimes(
                                 Jdn(
-                                    mainCalendar.createDate(date.year, date.month, day)
-                                ).toGregorianCalendar()
+                                    mainCalendar.createDate(date.year, date.month, day),
+                                ).toGregorianCalendar(),
                             )
                             prayTimes = prayTimeProvider.replace(
                                 prayTimes,
-                                Jdn(mainCalendar.createDate(date.year, date.month, day + 1))
+                                Jdn(mainCalendar.createDate(date.year, date.month, day + 1)),
                             )
-                            th { +numeral.value.format(day + 1) }
+                            th { +numeral.format(day + 1) }
                             timeNames.forEach {
                                 td { +prayTimes[it].toBasicFormatString() }
                             }
                         }
                     }
                 }
-                if (calculationMethod.value != language.value.preferredCalculationMethod) tfoot {
+                if (calculationMethod != language.preferredCalculationMethod) tfoot {
                     tr {
                         td {
                             colSpan = "10"

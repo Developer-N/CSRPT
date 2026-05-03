@@ -16,6 +16,7 @@ package com.byagowi.persiancalendar.ui.settings.interfacecalendar.calendarsorder
  * limitations under the License.
  */
 
+import android.annotation.SuppressLint
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -35,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +69,7 @@ private inline fun <T> List<T>.lastIndexOfIndexed(predicate: (Int, T) -> Boolean
 }
 
 private val animationSpec = spring<Float>(
-    stiffness = Spring.StiffnessMediumLow
+    stiffness = Spring.StiffnessMediumLow,
 )
 
 class ReorderableListState internal constructor(
@@ -75,7 +77,7 @@ class ReorderableListState internal constructor(
     spacing: Float = 0f,
     private val onMove: () -> Unit,
     private val onSettle: (fromIndex: Int, toIndex: Int) -> Unit,
-    coroutineScope: CoroutineScope
+    coroutineScope: CoroutineScope,
 ) {
     internal val itemIntervals = MutableList(listSize) { ItemInterval() }
     internal val itemOffsets = List(listSize) {
@@ -88,6 +90,7 @@ class ReorderableListState internal constructor(
             if (!isItemDragging(i).value) return@DraggableState
 
             coroutineScope.launch {
+                @SuppressLint("AnimatableSnapTo")
                 itemOffsets[i].snapTo(itemOffsets[i].targetValue + it)
             }
 
@@ -234,9 +237,9 @@ internal class ReorderableScopeImpl(
 }
 
 /**
- * A vertically list that can be reordered by dragging and dropping.
+ * A vertical list that can be reordered by dragging and dropping.
  *
- * @param list The list of items to display.
+ * @param items The list of items to display.
  * @param onSettle The function that is called when the list is reordered. This function is only called when the item is dropped.
  * @param verticalArrangement The vertical arrangement of the layout's children.
  * @param horizontalAlignment The horizontal alignment of the layout's children.
@@ -244,7 +247,7 @@ internal class ReorderableScopeImpl(
  */
 @Composable
 fun <T> ReorderableColumn(
-    list: List<T>,
+    items: SnapshotStateList<T>,
     onSettle: (fromIndex: Int, toIndex: Int) -> Unit,
     modifier: Modifier = Modifier,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
@@ -255,8 +258,8 @@ fun <T> ReorderableColumn(
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
     val spacing = with(density) { verticalArrangement.spacing.toPx() }
-    val reorderableListState = remember(list, spacing) {
-        ReorderableListState(list.size, spacing, onMove, onSettle, coroutineScope)
+    val reorderableListState = remember(items.toList(), spacing) {
+        ReorderableListState(items.size, spacing, onMove, onSettle, coroutineScope)
     }
 
     Column(
@@ -264,7 +267,7 @@ fun <T> ReorderableColumn(
         verticalArrangement = verticalArrangement,
         horizontalAlignment = horizontalAlignment,
     ) {
-        list.forEachIndexed { i, item ->
+        items.forEachIndexed { i, item ->
             val isDragging by reorderableListState.isItemDragging(i)
             val isAnimating by reorderableListState.isItemAnimating(i)
 
@@ -272,7 +275,7 @@ fun <T> ReorderableColumn(
                 modifier = Modifier
                     .onGloballyPositioned { cord ->
                         reorderableListState.itemIntervals[i] = ItemInterval(
-                            start = cord.positionInParent().y, size = cord.size.height
+                            start = cord.positionInParent().y, size = cord.size.height,
                         )
                     }
                     .graphicsLayer { translationY = reorderableListState.itemOffsets[i].value }

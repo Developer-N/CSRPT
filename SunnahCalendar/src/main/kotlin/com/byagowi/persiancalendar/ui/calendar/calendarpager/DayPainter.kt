@@ -5,6 +5,8 @@ import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
@@ -14,10 +16,8 @@ import androidx.core.content.res.ResourcesCompat
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.entities.Calendar
 import com.byagowi.persiancalendar.entities.Jdn
-import com.byagowi.persiancalendar.global.isHighTextContrastEnabled
 import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.mainCalendarNumeral
-import com.byagowi.persiancalendar.global.secondaryCalendar
 import com.byagowi.persiancalendar.global.showMoonInScorpio
 import com.byagowi.persiancalendar.ui.astronomy.Zodiac
 import com.byagowi.persiancalendar.ui.utils.dp
@@ -26,32 +26,43 @@ import com.byagowi.persiancalendar.utils.isMoonInScorpio
 import java.io.File
 import kotlin.math.min
 
-class DayPainter(
-    context: Context,
-    resources: Resources,
+class DayPainter private constructor(
     val width: Float,
     val height: Float,
+    private val paints: Paints,
     private val isRtl: Boolean,
-    colors: MonthColors,
-    fontFile: File? = null,
-    isBoldFont: Boolean = false,
-    isWidget: Boolean = false,
-    isYearView: Boolean = false,
-    selectedDayColor: Int? = null,
-    holidayCircleColor: Int? = null,
 ) {
-    private val paints = Paints(
-        resources, min(width, height), colors, isWidget, isYearView,
-        selectedDayColor, holidayCircleColor,
-        typeface = fontFile?.let(Typeface::createFromFile).let {
-            if (isBoldFont) Typeface.create(it, Typeface.BOLD) else it
-        },
-        isBoldFont = isBoldFont,
-        zodiacFont = ResourcesCompat.getFont(
-            context,
-            R.font.notosanssymbolsregularzodiacsubset
-        )
+    constructor(
+        context: Context,
+        resources: Resources,
+        width: Float,
+        height: Float,
+        isRtl: Boolean,
+        colors: MonthColors,
+        secondaryCalendar: Calendar?,
+        fontFile: File? = null,
+        isBoldFont: Boolean = false,
+        isWidget: Boolean = false,
+        isYearView: Boolean = false,
+        holidayCircleColor: Int? = null,
+    ) : this(
+        paints = Paints(
+            resources, secondaryCalendar, min(width, height), colors, isWidget, isYearView,
+            holidayCircleColor,
+            typeface = fontFile?.let(Typeface::createFromFile).let {
+                if (isBoldFont) Typeface.create(it, Typeface.BOLD) else it
+            },
+            isBoldFont = isBoldFont,
+            zodiacFont = ResourcesCompat.getFont(
+                context,
+                R.font.notosanssymbolsregularzodiacsubset,
+            ),
+        ),
+        width = width,
+        height = height,
+        isRtl = isRtl,
     )
+
     private var text = ""
     private var today = false
     private var dayIsSelected = false
@@ -64,10 +75,10 @@ class DayPainter(
     private var header = ""
 
     fun drawDay(canvas: Canvas) {
-        drawCircle(canvas) // background circle, if is needed
         drawText(canvas) // can be a day number, week day name abbr or week number of year
         drawIndicators(canvas) // whether a day has event or appointment
         drawHeader(canvas) // shift work header
+        drawCircle(canvas) // background circle, if is needed
     }
 
     private fun drawCircle(canvas: Canvas) {
@@ -79,14 +90,12 @@ class DayPainter(
                 it,
             )
         }
-        if (dayIsSelected) paints.selectedDayPaint?.let { selectedDayPaint ->
-            canvas.drawCircle(
-                width / 2,
-                height / 2,
-                min(width, height) / 2 - paints.circlePadding,
-                selectedDayPaint
-            )
-        }
+        if (dayIsSelected) canvas.drawCircle(
+            width / 2,
+            height / 2,
+            min(width, height) / 2 - paints.circlePadding,
+            if (holiday) paints.selectedDayPaintHoliday else paints.selectedDayPaint,
+        )
         if (today) canvas.drawCircle(
             width / 2,
             height / 2,
@@ -95,14 +104,14 @@ class DayPainter(
         )
     }
 
+    fun copy() = DayPainter(width = width, height = height, paints = paints, isRtl = isRtl)
+
     private val textBounds = Rect()
     private fun drawText(canvas: Canvas) {
         val textPaint = when {
-            jdn != null -> when {
-                holiday -> paints.dayOfMonthNumberTextHolidayPaint
-                dayIsSelected -> paints.dayOfMonthNumberTextSelectedPaint
-                else /*!dayIsSelected*/ -> paints.dayOfMonthNumberTextPaint
-            }
+            jdn != null -> if (holiday) {
+                paints.dayOfMonthNumberTextHolidayPaint
+            } else paints.dayOfMonthNumberTextPaint
 
             isWeekNumber -> paints.weekNumberTextPaint
             else -> paints.weekDayInitialsTextPaint
@@ -118,18 +127,12 @@ class DayPainter(
     private fun drawIndicators(canvas: Canvas) {
         val offsetDirection = if (isRtl) -1 else 1
         indicators.forEachIndexed { i, paint ->
-            val xOffset = paints.eventIndicatorsCentersDistance *
-                    (i - (indicators.size - 1) / 2f) * offsetDirection
+            val xOffset =
+                paints.eventIndicatorsCentersDistance * (i - (indicators.size - 1) / 2f) * offsetDirection
             canvas.drawCircle(
                 width / 2f + xOffset, height / 2 + paints.eventYOffset,
-                paints.eventIndicatorRadius, when {
-                    dayIsSelected -> paints.headerTextSelectedPaint
-                    // use textPaint for holiday event when a11y's high contrast is enabled
-                    isHighTextContrastEnabled.value && holiday && paint == paints.eventIndicatorPaint ->
-                        paints.dayOfMonthNumberTextHolidayPaint
-
-                    else -> paint
-                }
+                paints.eventIndicatorRadius,
+                paint,
             )
         }
     }
@@ -138,23 +141,23 @@ class DayPainter(
         // The logic has become tedious as it tries to renders with two different fonts…
         val spaceWidth = if (header.isNotEmpty() && isMoonInScorpio) width / 25f else 0f
         val headerWidth = if (header.isNotEmpty()) {
-            paints.headerTextSelectedPaint.measureText(header)
+            paints.headerTextPaint.measureText(header)
         } else 0f
-        val zodiacWidth = if (isMoonInScorpio) run {
-            paints.zodiacHeaderTextSelectedPaint.measureText(Zodiac.SCORPIO.symbol)
+        val zodiacWidth = if (isMoonInScorpio) {
+            paints.zodiacHeaderTextPaint.measureText(Zodiac.SCORPIO.symbol)
         } else 0f
         val lineWidth = headerWidth + zodiacWidth + spaceWidth
         if (header.isNotEmpty()) canvas.drawText(
             header,
             (width - lineWidth) / 2 + if (isRtl) -spaceWidth else zodiacWidth + spaceWidth,
             height / 2 + paints.headerYOffset,
-            if (dayIsSelected) paints.headerTextSelectedPaint else paints.headerTextPaint
+            paints.headerTextPaint,
         )
         if (isMoonInScorpio) canvas.drawText(
             Zodiac.SCORPIO.symbol,
             (width - lineWidth) / 2 + if (isRtl) headerWidth + spaceWidth else -spaceWidth,
             height / 2 + paints.headerScorpioYOffset,
-            if (dayIsSelected) paints.zodiacHeaderTextSelectedPaint else paints.zodiacHeaderTextPaint,
+            paints.zodiacHeaderTextPaint,
         )
     }
 
@@ -163,25 +166,26 @@ class DayPainter(
         hasEvent: Boolean = false, hasAppointment: Boolean = false, isHoliday: Boolean = false,
         jdn: Jdn? = null, header: String? = null, isWeekNumber: Boolean = false,
         secondaryCalendar: Calendar? = null,
-    ) {
+    ): DayPainter {
         this.text = text
         this.today = isToday
         this.dayIsSelected = isSelected
         this.holiday = isHoliday
         this.jdn = jdn
         this.isWeekNumber = isWeekNumber
-        this.isMoonInScorpio = showMoonInScorpio.value && jdn != null && isMoonInScorpio(jdn)
+        this.isMoonInScorpio = showMoonInScorpio && jdn != null && isMoonInScorpio(jdn)
         this.header = listOfNotNull(
             if (secondaryCalendar == null || jdn == null) null
             else getSecondaryCalendarNumeral(secondaryCalendar).format(
-                (jdn on secondaryCalendar).dayOfMonth
+                (jdn on secondaryCalendar).dayOfMonth,
             ),
             header,
         ).joinToString(" ")
         this.indicators = listOf(
             hasAppointment to paints.appointmentIndicatorPaint,
-            (hasEvent || (isHighTextContrastEnabled.value && holiday)) to paints.eventIndicatorPaint
+            hasEvent to paints.eventIndicatorPaint,
         ).mapNotNull { (condition, paint) -> paint.takeIf { condition } }
+        return this
     }
 
     fun setDayOfMonthItem(
@@ -201,11 +205,11 @@ class DayPainter(
 
 private class Paints(
     resources: Resources,
+    secondaryCalendar: Calendar?,
     diameter: Float,
     colors: MonthColors,
     isWidget: Boolean,
     isYearView: Boolean,
-    @ColorInt selectedDayColor: Int?,
     @ColorInt holidayCircleColor: Int?,
     typeface: Typeface?,
     zodiacFont: Typeface?,
@@ -213,43 +217,45 @@ private class Paints(
 ) {
     private val dp = resources.dp
     val circlePadding = .5f * dp
-    val isArabicScript = language.value.isArabicScript
+    val isArabicScript = language.isArabicScript
     val eventYOffset = diameter * 12 / 40
     val eventIndicatorRadius = diameter * 2 / 40
     private val eventIndicatorsGap = diameter * 2 / 40
     val eventIndicatorsCentersDistance = 2 * eventIndicatorRadius + eventIndicatorsGap
 
     private fun addShadowIfNeeded(paint: Paint) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             paint.setShadowLayer(1f, 1f, 1f, Color.BLACK)
+        }
     }
 
     val appointmentIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
         it.color = colors.appointments.toArgb()
         if (typeface != null) it.typeface = typeface
-        if (isBoldFont) it.isFakeBoldText = true
     }
     val eventIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
-        it.color = colors.eventIndicator.toArgb()
+        it.color = colors.contentColor.toArgb()
         if (typeface != null) it.typeface = typeface
     }
 
     val todayPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
         it.style = Paint.Style.STROKE
-        it.strokeWidth = (if (isBoldFont || isHighTextContrastEnabled.value) 3 else 1) * dp
-        it.color = colors.currentDay.toArgb()
+        it.strokeWidth = 1.5f * dp
+        it.color = colors.todayOutline.toArgb()
         if (typeface != null) it.typeface = typeface
     }
-    val selectedDayPaint = selectedDayColor?.let {
-        Paint(Paint.ANTI_ALIAS_FLAG).also {
-            it.style = Paint.Style.FILL
-            it.color = selectedDayColor
-            if (typeface != null) it.typeface = typeface
-        }
+    val selectedDayPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
+        it.color = colors.indicatorFill.toArgb()
+        it.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_OUT)
+        if (typeface != null) it.typeface = typeface
+    }
+    val selectedDayPaintHoliday = Paint(Paint.ANTI_ALIAS_FLAG).also {
+        it.color = colors.holidays.toArgb()
+        it.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_OUT)
+        if (typeface != null) it.typeface = typeface
     }
     val holidayPaint = holidayCircleColor?.let { color ->
         Paint(Paint.ANTI_ALIAS_FLAG).also {
-            it.style = Paint.Style.FILL
             it.color = color
         }
     }
@@ -288,27 +294,6 @@ private class Paints(
         if (typeface != null) it.typeface = typeface
     }
 
-    val dayOfMonthNumberTextSelectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
-        it.textAlign = Paint.Align.CENTER
-        it.textSize = textSize
-        it.color = colors.textDaySelected.toArgb()
-        if (isWidget) addShadowIfNeeded(it)
-        if (typeface != null) it.typeface = typeface
-    }
-
-    val headerTextSelectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
-        it.textSize = headerTextSize
-        it.color = colors.textDaySelected.toArgb()
-        if (isWidget) addShadowIfNeeded(it)
-        if (typeface != null) it.typeface = typeface
-    }
-    val zodiacHeaderTextSelectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
-        it.textSize = zodiacHeaderTextSize
-        it.color = colors.textDaySelected.toArgb()
-        if (isWidget) addShadowIfNeeded(it)
-        it.typeface = zodiacFont
-        if (isBoldFont) it.isFakeBoldText = true
-    }
     val headerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
         it.textSize = headerTextSize
         it.color = colors.colorTextDayName.toArgb()

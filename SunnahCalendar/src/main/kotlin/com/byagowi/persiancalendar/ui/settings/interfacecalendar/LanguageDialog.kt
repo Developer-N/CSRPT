@@ -12,8 +12,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,8 +32,11 @@ import com.byagowi.persiancalendar.utils.saveLanguage
 import java.util.TimeZone
 
 @Composable
-fun LanguageDialog(onDismissRequest: () -> Unit) {
-    val currentLanguage by language.collectAsState()
+fun LanguageDialog(
+    modifier: Modifier = Modifier,
+    onDismissRequest: () -> Unit,
+) {
+    val currentLanguage = language
     val context = LocalContext.current
     AppDialogWithLazyColumn(
         onDismissRequest = onDismissRequest,
@@ -43,6 +44,7 @@ fun LanguageDialog(onDismissRequest: () -> Unit) {
         dismissButton = {
             TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.cancel)) }
         },
+        modifier = modifier,
     ) {
         val languages = Language.entries.filter { it.code == "fa" }.let { languages ->
             if (TimeZone.getDefault().id in listOf(IRAN_TIMEZONE_ID, AFGHANISTAN_TIMEZONE_ID))
@@ -62,7 +64,7 @@ fun LanguageDialog(onDismissRequest: () -> Unit) {
                         if (item != currentLanguage) context.preferences.saveLanguage(item)
                         onDismissRequest()
                     }
-                    .padding(horizontal = SettingsHorizontalPaddingItem.dp)
+                    .padding(horizontal = SettingsHorizontalPaddingItem.dp),
             ) {
                 RadioButton(selected = item == currentLanguage, onClick = null)
                 Spacer(Modifier.width(SettingsHorizontalPaddingItem.dp))
@@ -74,4 +76,4 @@ fun LanguageDialog(onDismissRequest: () -> Unit) {
 
 @Preview
 @Composable
-private fun LanguagePreferenceDialogPreview() = LanguageDialog {}
+internal fun LanguagePreferenceDialogPreview() = LanguageDialog {}

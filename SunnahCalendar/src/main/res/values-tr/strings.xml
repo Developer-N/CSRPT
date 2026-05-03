@@ -11,7 +11,6 @@
     <string name="ordibehesht">Ordibehesht</string>
     <string name="farvardin">Farvardin</string>
     <string name="esfand">Esfand</string>
-    <string name="warn_if_events_not_set">Tercih edilen tatilleri ve etkinlikleri seçmek ve göstermek için “Ayarlar”ı ziyaret edin</string>
     <string name="wait_for_gps">Lütfen bekleyin… Bir dakika sonra yine hiçbir şey görünmüyorsa, diğer seçenekleri deneyin</string>
     <string name="customize_widget_summary">Daha belirgin hale getirmek için bildirim ve widget’larda ne gösterilmelidir</string>
     <string name="shift_work_starting_date_edit">%1$s, daha önce seçilen vardiyalı çalışma başlangıç günüdür.</string>
@@ -56,37 +55,29 @@
     <string name="safar">Safer</string>
     <string name="muharram">Muharrem</string>
     <string name="dey">Dey</string>
-    <string name="widget_customization_owghat_location">2x2’de namaz vakitlerinin konumu ve bildirim (ayarlanmışsa)</string>
-    <string name="widget_customization_owghat">2x2 pencerede namaz vakitleri ve bildirim (ayarlanmışsa)</string>
+    <string name="widget_customization_times_location">2x2’de namaz vakitlerinin konumu ve bildirim (ayarlanmışsa)</string>
+    <string name="widget_customization_times">2x2 pencerede namaz vakitleri ve bildirim (ayarlanmışsa)</string>
     <string name="widget_customization_non_holiday_events">2x2 widget ve bildirimde tatil dışı</string>
     <string name="widget_customization_other_calendars">1x4 ve 2x2 widget’lardaki diğer takvimler</string>
     <string name="view_source">Kaynağı Görüntüle</string>
     <string name="other_holidays">Diğer</string>
-    <string name="afghanistan_events">Afganistan (Farsça)</string>
-    <string name="iran_official_events">İran, resmi (Farsça)</string>
-    <string name="afghanistan_others">Diğer Afganistan Etkinlikleri</string>
-    <string name="afghanistan_holidays">Afganistan Tatilleri</string>
-    <string name="international">Uluslararası Etkinlikler (Farsça)</string>
-    <string name="iran_others">Diğer İran Etkinlikleri</string>
-    <string name="iran_ancient">Eski İran (Farsça)</string>
-    <string name="iran_holidays">İran Tatilleri</string>
     <string name="method_tehran">Jeofizik Enstitüsü, Tahran Üniversitesi</string>
-    <string name="method_karachi">İslami İlimler Üniversitesi, KARAÇİ</string>
-    <string name="method_makkah">Ummu’l-Kura Üniversitesi, MEKKE</string>
+    <string name="method_karachi">İslami İlimler Üniversitesi, Karaçi</string>
+    <string name="method_makkah">Ummu’l-Kura Üniversitesi, Mekke</string>
     <string name="method_egypt">Mısır Genel Araştırma Kurumu</string>
     <string name="method_isna">Kuzey Amerika İslam Cemiyeti</string>
     <string name="method_mwl">Dünya Müslüman Birliği</string>
-    <string name="method_jafari">Şia İsna Aşera, Leva Enstitüsü, KUM</string>
+    <string name="method_jafari">Şia İsna Aşera, Leva Enstitüsü, Kum</string>
     <string name="shift_work_night">Gece</string>
     <string name="shift_work_evening">Akşam</string>
     <string name="shift_work_off">Kapalı</string>
     <string name="shift_work_morning">Sabah</string>
     <string name="gregorian_calendar_short">Miladi</string>
-    <string name="islamic_calendar_short">Hicri</string>
-    <string name="shamsi_calendar_short">İran</string>
+    <string name="hijri_calendar_short">Hicri</string>
+    <string name="persian_calendar_short">İran</string>
     <string name="gregorian_calendar">Miladi Takvim</string>
-    <string name="islamic_calendar">Hicri Takvim</string>
-    <string name="shamsi_calendar">İran Takvimi</string>
+    <string name="hijri_calendar">Hicri Takvim</string>
+    <string name="persian_calendar">İran Takvimi</string>
     <string name="theme_black">Siyah</string>
     <string name="theme_aqua">Mavi</string>
     <string name="theme_modern">Modern</string>
@@ -156,9 +147,6 @@
     <string name="about_no_client">Kurulu e-posta istemcisi yok</string>
     <string name="about_email_sum">Uygulamanın yazarlarına kişisel e-posta gönder</string>
     <string name="about_send_mail">E-Posta</string>
-    <string name="about_report_bug_sum">Tercih edilen hata raporlama veya yeni özellik isteme, GitHub hesabına ihtiyaç duyar</string>
-    <string name="about_report_bug">GitHub’da hata bildir</string>
-    <string name="about_support_developers">Geliştirici Desteği</string>
     <string name="about_license_sum">İran Takviminde kullanılan GPLv3 Lisansını ve diğer lisans koşullarını kontrol edin.</string>
     <string name="about_license_title">Uygulama Lisansı</string>
     <string name="licenses">Lisans</string>
@@ -170,8 +158,6 @@
     <string name="athan_disabled_summary">Ezan alarmını kurmak için bir konum seç veya yukarıdaki koordinatları gir</string>
     <string name="athan_volume_summary">Alarmın sesini ayarla</string>
     <string name="athan_volume">Ezan Ses Seviyesi</string>
-    <string name="returned_to_default">Varsayılana döndürüldü</string>
-    <string name="default_athan_summary">Varsayılan ezana dön</string>
     <string name="default_athan">Varsayılan Ezan</string>
     <string name="custom_notification_is_set">Müezzin sesi ayarlandı</string>
     <string name="abdulbasit">Abdulbasıt Abdus Samed</string>
@@ -215,8 +201,8 @@
     <string name="widget_text_color">Widget Metin Rengi</string>
     <string name="showing_clock_in_24">24 Saat Göster</string>
     <string name="clock_in_24">24 Saatlik Sistem</string>
-    <string name="islamic_offset_summary">Hicri Takvimi Kendin Düzelt</string>
-    <string name="islamic_offset">Hicri Takvimi Düzenle</string>
+    <string name="hijri_offset_summary">Hicri Takvimi Kendin Düzelt</string>
+    <string name="hijri_offset">Hicri Takvimi Düzenle</string>
     <string name="week_ends_summary">Hafta sonu günlerini seç</string>
     <string name="week_ends">Haftasonu Günleri</string>
     <string name="week_start_summary">Haftanın ilk gününü seç</string>
@@ -243,7 +229,6 @@
     <string name="south">Güney</string>
     <string name="east">Doğu</string>
     <string name="north">Kuzey</string>
-    <string name="set_location">Güneş ve Ay konumu ve Kıble yönünü bulmak için ayarlarda konumu ayarlayın.</string>
     <string name="resume">Devam et</string>
     <string name="stop">Durdur</string>
     <string name="level">Düzey</string>
@@ -257,7 +242,7 @@
     <string name="select_year">Yıl Seç</string>
     <string name="year">Yıl</string>
     <string name="select_type_date">Tarih Türünü Seç</string>
-    <string name="spring_equinox">Yılın İlkbahar Gündönümü Zamanı (Ekinoks) %1$s: %2$s</string>
+    <string name="spring_equinox">Yılın İlkbahar Gündönümü Zamanı (Ekinoks) %1$s</string>
     <string name="midnight">Gece Yarısı</string>
     <string name="isha">Yatsı Ezanı</string>
     <string name="maghrib">Akşam Ezanı</string>
@@ -317,8 +302,6 @@
     <string name="date_converter">Tarih Dönüştürücü</string>
     <string name="converter">Dönüştürücü</string>
     <string name="calendar">Takvim</string>
-    <string name="update">Güncelle</string>
-    <string name="outdated_app">Eski bir sürüm kullandığınız için, tarih doğru olmayabilir</string>
     <string name="continue_button">Devam Et</string>
     <string name="cancel">İptal</string>
     <string name="more">Daha</string>
@@ -334,7 +317,6 @@
     <string name="code">tr</string>
     <string name="asr_hanafi_juristic">İkindi Hanefi Fıkıh Metodu</string>
     <string name="month_pray_times">Aylık namaz vakitleri</string>
-    <string name="nepal">Nepal</string>
     <string name="nepali_calendar">Nepal Takvimi</string>
     <string name="nepali_calendar_short">Nepalce</string>
     <string name="season">Mevsim</string>
@@ -364,7 +346,6 @@
     <string name="none">Hiçbiri</string>
     <string name="show_sun_and_moon_path_in_24_hours">24 Saatteki Güneş ve Ay Hareketlerini Göster</string>
     <string name="calculator">Hesap makinesi</string>
-    <string name="chinese_calendar">Çin Takvimi</string>
     <string name="chinese">Çin</string>
     <string name="enable_notification">Tarih bildirimini etkinleştirmek ister misiniz\?</string>
     <string name="tropical">Tropikal</string>
@@ -375,10 +356,6 @@
     <plurals name="weeks">
         <item quantity="one">%1$s hafta</item>
         <item quantity="other">%1$s hafta</item>
-    </plurals>
-    <plurals name="seconds">
-        <item quantity="one">%1$s saniye</item>
-        <item quantity="other">%1$s saniye</item>
     </plurals>
     <string name="qr_code">Kare Kod</string>
     <string name="color_gradient">Renk Eğimi</string>
@@ -397,14 +374,12 @@
     <string name="yes">Evet</string>
     <string name="sample_inputs">Örnek girdiler</string>
     <string name="year_view">Yıl görünümü</string>
-    <string name="exempt_app_battery_optimization">Bildirimin doğru çalışması için uygulamayı pil iyileştirmesi istisnasına eklemek ister misiniz?</string>
     <string name="save">Kaydet</string>
     <string name="holidays_in_red">Tatiller kırmızı renkte</string>
     <string name="add_widget">Widget ekle</string>
     <string name="nothing_scheduled">Planlanan bir şey yok</string>
     <string name="starting_date">Başlangıç tarihi</string>
     <string name="month_view">Ay görünümü</string>
-    <string name="daily_schedule">Günlük plan</string>
     <string name="vibration">Titreşim</string>
     <string name="schedule">Plan</string>
     <string name="print">Yazdır</string>
@@ -421,4 +396,5 @@
     <string name="pref_ui">Kullanıcı arayüzü</string>
     <string name="week">Hafta</string>
     <string name="bold_text">Kalın metin</string>
+    <string name="widget_text_size">Metin boyutu</string>
 </resources>

@@ -23,7 +23,7 @@ fun formatAsSeleucidDate(jdn: Jdn): String {
     // while one other source uses 321
     val year = julianYear + 311 + if (julianMonth > 9) 1 else 0
     val month = seleucidMonths[(julianMonth + 2) % 12]
-    return "${numeral.value.format(dayOfMonth)} $month ${numeral.value.format(year)}"
+    return "${numeral.format(dayOfMonth)} $month ${numeral.format(year)}"
 }
 // endregion
 
@@ -38,9 +38,19 @@ fun formatAsSeleucidDate(jdn: Jdn): String {
 fun formatAsYazdegerdDate(jdn: Jdn): String {
     // It needs one day offset to match with traditionally published calendars
     val daysSinceEpoch = (jdn.value - 1952063).toInt()
-    return numeral.value.format(daysSinceEpoch / 365 + 1) + "~ یزدگردی"
+    return numeral.format(daysSinceEpoch / 365 + 1) + "~ یزدگردی"
 }
 // endregion
 
+// سالنمای راستی
+// با شماره مجوز ۱۴۰۱/۱/۲۲۷۰۶ اداره فرهنگ استان تهران
+const val zoroastrianismYearOffset = 2359
+private const val madianOffset = 1321
+private const val achaemenidOffset = 1180
+const val jalaliOffset = -457
+// To get their current year, add the number to current Persian calendar year
+
 fun formatAsSeleucidAndYazdegerdDate(jdn: Jdn): String =
-    formatAsSeleucidDate(jdn) + " رومی" + persianDelimiter + formatAsYazdegerdDate(jdn)
+    formatAsSeleucidDate(jdn) + " رومی" + persianDelimiter + formatAsYazdegerdDate(jdn) // +
+//            persianDelimiter + numeral.format(jdn.toPersianDate().year + achaemenidOffset) + " هخامنشی" +
+//            persianDelimiter + numeral.format(jdn.toPersianDate().year + madianOffset) + " مادی"

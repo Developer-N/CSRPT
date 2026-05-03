@@ -72,7 +72,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/SplashScreenTheme"
-        tools:ignore="GoogleAppIndexingWarning">
+        tools:ignore="GoogleAppIndexingWarning,UnusedAttribute">
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -313,18 +313,17 @@
         </activity>
 
         <activity
-            android:name=".ui.settings.wallpaper.WallpaperSettingsActivity"
+            android:name=".ui.settings.wallpaper.WallpaperConfigurationActivity"
             android:configChanges="keyboardHidden|orientation|screenSize|screenLayout"
             android:exported="true"
             android:launchMode="singleTop"
             android:theme="@android:style/Theme.Material.Wallpaper.NoTitleBar" />
 
         <activity
-            android:name=".ui.settings.wallpaper.DreamSettingsActivity"
+            android:name=".ui.settings.wallpaper.ScreensaverConfigurationActivity"
             android:configChanges="keyboardHidden|orientation|screenSize|screenLayout"
             android:exported="true"
-            android:launchMode="singleTop"
-            android:theme="@android:style/Theme.Material.Wallpaper.NoTitleBar" />
+            android:launchMode="singleTop" />
 
         <receiver
             android:name=".Widget1x1"
@@ -507,12 +506,6 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/persiancalendar_provider_week_view" />
         </receiver>
-
-        <service
-            android:name=".service.ApplicationService"
-            android:enabled="true"
-            android:exported="false"
-            android:label="Calendar Service" />
 
         <service
             android:name=".service.AthanNotification"
@@ -1030,6 +1023,11 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <service
+            android:name="ir.namoo.quran.download.QuranDownloadProgressService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <service
             android:name="ir.namoo.religiousprayers.ui.athan.AthanPlayerService"

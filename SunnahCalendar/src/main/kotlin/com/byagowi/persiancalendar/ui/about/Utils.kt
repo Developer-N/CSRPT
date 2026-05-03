@@ -10,16 +10,7 @@ import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import com.byagowi.persiancalendar.BuildConfig
 import com.byagowi.persiancalendar.R
-import com.byagowi.persiancalendar.generated.credits
 import com.byagowi.persiancalendar.utils.logException
-
-fun getCreditsSections() = credits
-    .split(Regex("^-{4}$", RegexOption.MULTILINE))
-    .map {
-        val lines = it.trim().lines()
-        val parts = lines.first().split(" - ")
-        Triple(parts[0], parts.getOrNull(1), lines.drop(1).joinToString("\n").trim())
-    }
 
 fun appStandbyStatus(context: Context): String? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
@@ -32,7 +23,7 @@ fun appStandbyStatus(context: Context): String? {
             UsageStatsManager.STANDBY_BUCKET_FREQUENT to "FREQUENT",
             UsageStatsManager.STANDBY_BUCKET_RARE to "RARE",
             45 to "RESTRICTED",
-            50 to "NEVER"
+            50 to "NEVER",
         )[code] ?: code.toString())
     }.getOrNull()
 }
@@ -59,15 +50,15 @@ App Version Code: ${context.packageName} ${BuildConfig.VERSION_CODE} $bucket"""
     val selectorIntent = Intent(Intent.ACTION_SENDTO).apply {
         data = "mailto:$email?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}".toUri()
     }
-    val emailIntent = Intent(Intent.ACTION_SEND).apply {
-        putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
-        putExtra(Intent.EXTRA_SUBJECT, subject)
-        putExtra(Intent.EXTRA_TEXT, body)
-        selector = selectorIntent
+    val emailIntent = Intent(Intent.ACTION_SEND).also {
+        it.putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
+        it.putExtra(Intent.EXTRA_SUBJECT, subject)
+        it.putExtra(Intent.EXTRA_TEXT, body)
+        it.selector = selectorIntent
     }
     runCatching {
         context.startActivity(
-            Intent.createChooser(emailIntent, context.getString(R.string.about_send_mail))
+            Intent.createChooser(emailIntent, context.getString(R.string.about_send_mail)),
         )
     }.onFailure(logException).onFailure {
         Toast.makeText(context, R.string.about_no_client, Toast.LENGTH_SHORT).show()

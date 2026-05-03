@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -38,21 +40,24 @@ private fun BoxScope.ScrollShadowImpl(scrollState: ScrollState, top: Boolean) {
     // If max value is infinity the page isn't even initialized
     val height = if (scrollState.maxValue == Int.MAX_VALUE) 0.dp else animateDpAsState(
         targetValue = with(LocalDensity.current) {
-            (abs((scrollState.value - (if (top) 0 else scrollState.maxValue))) / 8).toDp()
-        }.coerceAtMost(8.dp),
-        label = "scroll shadow height",
+            remember {
+                derivedStateOf {
+                    (abs((scrollState.value - (if (top) 0 else scrollState.maxValue))) / 8).toDp()
+                        .coerceAtMost(8.dp)
+                }
+            }.value
+        },
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
     ).value
     ScrollShadowBar(top, height)
 }
 
-// It doesn't consider the amount unlike the non lazy one
+// It doesn't consider the amount unlike the non-lazy one
 @Composable
 private fun BoxScope.ScrollShadowImpl(listState: LazyListState, top: Boolean) {
     val needsShadow = if (top) listState.canScrollBackward else listState.canScrollForward
     val height = if (listState.canScrollBackward || listState.canScrollForward) animateDpAsState(
         targetValue = if (needsShadow) 8.dp else 0.dp,
-        label = "height",
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
     ).value else 0.dp
     ScrollShadowBar(top, height)

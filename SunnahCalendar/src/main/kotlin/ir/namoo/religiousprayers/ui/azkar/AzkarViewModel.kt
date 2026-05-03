@@ -1,46 +1,55 @@
 package ir.namoo.religiousprayers.ui.azkar
 
 import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.namoo.commons.DEFAULT_AZKAR_LANG
 import ir.namoo.commons.PREF_AZKAR_LANG
 import ir.namoo.religiousprayers.ui.azkar.data.AzkarChapter
 import ir.namoo.religiousprayers.ui.azkar.data.AzkarRepository
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import com.byagowi.persiancalendar.utils.logException
 import kotlinx.coroutines.launch
 
 class AzkarViewModel(
     private val azkarRepository: AzkarRepository,
-    private val prefs: SharedPreferences
+    private val prefs: SharedPreferences,
 ) : ViewModel() {
 
-    private val _isSearchBoxIsOpen = MutableStateFlow(false)
-    val isSearchBoxIsOpen = _isSearchBoxIsOpen.asStateFlow()
+    private val _isSearchBoxIsOpen = mutableStateOf(false)
+    val isSearchBoxIsOpen by _isSearchBoxIsOpen
 
     private val _chapters = mutableStateListOf<AzkarChapter>()
     val chapters = _chapters
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading = _isLoading.asStateFlow()
+    private val _isLoading = mutableStateOf(false)
+    val isLoading by _isLoading
+
+    private var hasLoaded = false
 
 
-    private val _azkarLang = MutableStateFlow(DEFAULT_AZKAR_LANG)
-    val azkarLang = _azkarLang.asStateFlow()
+    private val _azkarLang = mutableStateOf(DEFAULT_AZKAR_LANG)
+    val azkarLang by _azkarLang
 
 
-    private val _isFavShowing = MutableStateFlow(false)
-    val isFavShowing = _isFavShowing.asStateFlow()
+    private val _isFavShowing = mutableStateOf(false)
+    val isFavShowing by _isFavShowing
 
-    fun loadData() {
+    fun loadData(forceRefresh: Boolean = false) {
+        if (_isLoading.value || (hasLoaded && !forceRefresh)) return
         viewModelScope.launch {
             _isLoading.value = true
-            _chapters.clear()
-            _chapters.addAll(azkarRepository.getAzkarChapters())
-            _azkarLang.value = prefs.getString(PREF_AZKAR_LANG, DEFAULT_AZKAR_LANG)
-                ?: DEFAULT_AZKAR_LANG
+            runCatching {
+                _azkarLang.value = prefs.getString(PREF_AZKAR_LANG, DEFAULT_AZKAR_LANG)
+                    ?: DEFAULT_AZKAR_LANG
+                val chapters = azkarRepository.getAzkarChapters()
+                _chapters.clear()
+                _chapters.addAll(chapters)
+                hasLoaded = true
+            }.onFailure(logException)
             _isLoading.value = false
         }
     }
@@ -50,17 +59,23 @@ class AzkarViewModel(
     }
 
     fun updateAzkarChapter(azkarChapter: AzkarChapter) {
+        val index = chapters.indexOfFirst { it.id == azkarChapter.id }
+        if (index == -1) return
+
+        val updatedChapter = azkarChapter.copy(fav = if (azkarChapter.fav == 1) 0 else 1)
+        _chapters[index] = updatedChapter
         viewModelScope.launch {
-            _isLoading.value = true
-            val index = chapters.indexOf(azkarChapter)
-            _chapters[index] =
-                _chapters[index].copy(fav = if (azkarChapter.fav == 1) 0 else 1)
-            azkarRepository.updateAzkarChapter(azkarChapter.copy(fav = if (azkarChapter.fav == 1) 0 else 1))
+            runCatching {
+                azkarRepository.updateAzkarChapter(updatedChapter)
+            }.onFailure {
+                logException(it)
+                _chapters[index] = azkarChapter
+            }
         }
-        _isLoading.value = false
     }
 
     fun setLang(lang: String) {
+        prefs.edit { putString(PREF_AZKAR_LANG, lang) }
         _azkarLang.value = lang
     }
 

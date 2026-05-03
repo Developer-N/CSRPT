@@ -4,6 +4,7 @@
     tools:targetApi="25">
 
     <!-- It should be in sync with ShortcutActivity.kt -->
+
     <shortcut
         android:enabled="true"
         android:icon="@drawable/ic_quran"
@@ -36,12 +37,12 @@
     <shortcut
         android:enabled="true"
         android:icon="@drawable/hadeeth"
-        android:shortcutId="HADEETH_CHAPTERS"
+        android:shortcutId="HADEETH"
         android:shortcutLongLabel="@string/hadeeth"
         android:shortcutShortLabel="@string/hadeeth">
 
         <intent
-            android:action="HADEETH_CHAPTERS"
+            android:action="HADEETH"
             android:targetClass="com.byagowi.persiancalendar.ui.MainActivity"
             android:targetPackage="ir.namoo.religiousprayers" />
 

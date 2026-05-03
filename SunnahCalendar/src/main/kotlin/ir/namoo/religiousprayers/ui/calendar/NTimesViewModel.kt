@@ -1,7 +1,9 @@
 package ir.namoo.religiousprayers.ui.calendar
 
 import android.content.Context
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.byagowi.persiancalendar.R
@@ -18,6 +20,7 @@ import ir.namoo.commons.repository.DataState
 import ir.namoo.commons.repository.PrayTimeRepository
 import ir.namoo.commons.utils.isNetworkConnected
 import ir.namoo.religiousprayers.praytimeprovider.prayTimesFrom
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,8 +34,8 @@ class NTimesViewModel(
     private val prayTimeRepository: PrayTimeRepository,
 ) : ViewModel() {
 
-    private val _isTimesAvailableForDownload = MutableStateFlow(false)
-    val isTimesAvailableForDownload = _isTimesAvailableForDownload
+    private val _isTimesAvailableForDownload = mutableStateOf(false)
+    val isTimesAvailableForDownload by _isTimesAvailableForDownload
 
     private val _times = mutableStateListOf<TimesState>()
     val times = _times
@@ -45,14 +48,22 @@ class NTimesViewModel(
         PrayTime.ISHA
     )
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading = _isLoading.asStateFlow()
+    private val _isLoading = mutableStateOf(false)
+    val isLoading by _isLoading
+
+    private var downloadCheckJob: Job? = null
 
     fun load(context: Context, prayTimes: PrayTimes, isToday: Boolean) {
         viewModelScope.launch {
             _isLoading.value = true
             val clock = Clock(Date().toGregorianCalendar(forceLocalTime = true))
             val next = prayTimes.getNextPrayTime(clock)
+
+            // Fetch DB items once on IO thread instead of N times on Main thread
+            val allSettings = withContext(Dispatchers.IO) {
+                settings.athanSettingsDAO().getAllAthanSettings()
+            }
+
             _times.clear()
             timeNames.forEach { time ->
                 val position = when (time) {
@@ -77,7 +88,7 @@ class NTimesViewModel(
                         else ""
                 }
                 val isNext = rem.isNotEmpty()
-                val athanState = settings.athanSettingsDAO().getAllAthanSettings()[position].state
+                val athanState = allSettings.getOrNull(position)?.state ?: false
                 val timeState = TimesState(
                     position = position,
                     icon = when (time) {
@@ -97,45 +108,57 @@ class NTimesViewModel(
                 _times.add(timeState)
             }
             _isLoading.value = false
-            withContext(Dispatchers.IO) {
-                isTimeAvailableForDownload(context)
-            }
+            isTimeAvailableForDownload(context)
         }
 
     }
 
     fun changeTimeState(context: Context, time: TimesState) {
         viewModelScope.launch {
-            val index = _times.indexOf(time)
-            _times[index] = _times[index].copy(isActive = !time.isActive)
-            val setting = settings.athanSettingsDAO().getAllAthanSettings()[time.position]
-            setting.state = !setting.state
-            settings.athanSettingsDAO().update(setting)
-            scheduleAlarms(context)
+            val index = _times.indexOfFirst { it.position == time.position }
+            if (index != -1) {
+                _times[index] = _times[index].copy(isActive = !time.isActive)
+                withContext(Dispatchers.IO) {
+                    val allSettings = settings.athanSettingsDAO().getAllAthanSettings()
+                    val setting = allSettings.getOrNull(time.position)
+                    if (setting != null) {
+                        setting.state = !setting.state
+                        settings.athanSettingsDAO().update(setting)
+                    }
+                }
+                scheduleAlarms(context)
+            }
         }
     }
 
 
-    private suspend fun isTimeAvailableForDownload(context: Context) {
-        if (!isNetworkConnected(context) || prayTimesFrom.value != 0) {
+    private fun isTimeAvailableForDownload(context: Context) {
+        if (!isNetworkConnected(context) || prayTimesFrom != 0) {
             _isTimesAvailableForDownload.value = false
             return
         }
-        prayTimeRepository.getAddedCity().collectLatest { state ->
-            when (state) {
-                is DataState.Error ->
-                    _isTimesAvailableForDownload.value = false
 
-                DataState.Loading -> {}
-                is DataState.Success -> {
-                    val list = state.data
-                    val currentCity = cityName.value
-                    if (currentCity.isNullOrEmpty()) {
-                        _isTimesAvailableForDownload.value = false
-                        return@collectLatest
+        // Prevent launching multiple concurrent flow collections when load() is called repeatedly
+        downloadCheckJob?.cancel()
+        downloadCheckJob = viewModelScope.launch(Dispatchers.IO) {
+            prayTimeRepository.getAddedCity().collectLatest { state ->
+                withContext(Dispatchers.Main) { // Update Compose state on Main
+                    when (state) {
+                        is DataState.Error ->
+                            _isTimesAvailableForDownload.value = false
+
+                        DataState.Loading -> {}
+                        is DataState.Success -> {
+                            val list = state.data
+                            val currentCity = cityName
+                            if (currentCity.isNullOrEmpty()) {
+                                _isTimesAvailableForDownload.value = false
+                                return@withContext
+                            }
+                            _isTimesAvailableForDownload.value =
+                                list.any { cityModel -> cityModel.name == currentCity }
+                        }
                     }
-                    _isTimesAvailableForDownload.value =
-                        list.find { cityModel -> cityModel.name == currentCity } != null
                 }
             }
         }

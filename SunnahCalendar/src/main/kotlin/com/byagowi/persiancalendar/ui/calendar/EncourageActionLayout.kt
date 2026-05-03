@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -19,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -30,20 +32,20 @@ import com.byagowi.persiancalendar.ui.theme.animateColor
 
 @Composable
 fun ColumnScope.EncourageActionLayout(
-    modifier: Modifier = Modifier,
     header: String,
-    acceptButton: String = stringResource(R.string.settings),
+    modifier: Modifier = Modifier,
     hideOnAccept: Boolean = true,
+    acceptButton: String = stringResource(R.string.settings),
     discardAction: () -> Unit = {},
     acceptAction: () -> Unit,
 ) {
     var shown by rememberSaveable { mutableStateOf(true) }
-    this.AnimatedVisibility(modifier = modifier, visible = shown) {
+    AnimatedVisibility(modifier = modifier, visible = shown) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .semantics { this.isTraversalGroup = true }
+                .semantics { this.isTraversalGroup = true },
         ) {
             Text(
                 header,
@@ -52,14 +54,18 @@ fun ColumnScope.EncourageActionLayout(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(4.dp))
-            Row {
+            Row(
+                modifier = Modifier
+                    .sizeIn(maxWidth = 400.dp)
+                    .align(Alignment.CenterHorizontally),
+            ) {
                 OutlinedButton(
                     onClick = {
                         discardAction()
                         shown = false
                     },
                     Modifier.weight(1f),
-                ) { Text(stringResource(R.string.ignore)) }
+                ) { Text(stringResource(R.string.ignore), textAlign = TextAlign.Center) }
                 Spacer(Modifier.width(8.dp))
                 val defaultButtonColors = ButtonDefaults.buttonColors()
                 Button(
@@ -73,8 +79,8 @@ fun ColumnScope.EncourageActionLayout(
                         contentColor = animateColor(defaultButtonColors.contentColor).value,
                         disabledContainerColor = animateColor(defaultButtonColors.disabledContainerColor).value,
                         disabledContentColor = animateColor(defaultButtonColors.disabledContentColor).value,
-                    )
-                ) { Text(acceptButton) }
+                    ),
+                ) { Text(acceptButton, textAlign = TextAlign.Center) }
             }
         }
     }

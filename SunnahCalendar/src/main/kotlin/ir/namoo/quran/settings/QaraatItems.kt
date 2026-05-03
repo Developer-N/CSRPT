@@ -68,7 +68,6 @@ fun QaraatItems(viewModel: SettingViewModel = koinViewModel()) {
     val selectedPath by viewModel.selectedPath.collectAsState()
     val playNextSura by viewModel.playNextSura.collectAsState()
     val speed by viewModel.playerSpeed.collectAsState()
-    val numeral by numeral.collectAsState()
 
     val playTypeList = listOf(
         stringResource(id = R.string.arabic_translate),

@@ -1,6 +1,7 @@
 package com.byagowi.persiancalendar.utils
 
 import android.content.Context
+import android.content.res.Resources
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
@@ -10,9 +11,11 @@ import com.byagowi.persiancalendar.BuildConfig
 import com.byagowi.persiancalendar.IRAN_TIMEZONE_ID
 import com.byagowi.persiancalendar.LOG_TAG
 import com.byagowi.persiancalendar.R
+import com.byagowi.persiancalendar.entities.EarthPosition
 import com.byagowi.persiancalendar.global.asrMethod
 import com.byagowi.persiancalendar.global.calculationMethod
 import com.byagowi.persiancalendar.global.highLatitudesMethod
+import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.midnightMethod
 import io.github.cosinekitty.astronomy.Observer
 import io.github.persiancalendar.praytimes.AsrMethod
@@ -25,16 +28,16 @@ import java.util.GregorianCalendar
 import kotlin.math.abs
 
 // .split() turns an empty string into an array with an empty string which is undesirable
-// for our use so this filter any non empty string after split, its name rhymes with .filterNotNull
+// for our use so this filter any non-empty string after split, its name rhymes with .filterNotNull
 fun String.splitFilterNotEmpty(delim: String) = this.split(delim).filter { it.isNotEmpty() }
 
 fun Coordinates.calculatePrayTimes(calendar: GregorianCalendar = GregorianCalendar()): PrayTimes =
     calculatePrayTimes(
         calendar = calendar,
-        calculationMethod = calculationMethod.value,
-        asrMethod = asrMethod.value,
-        highLatitudesMethod = highLatitudesMethod.value,
-        midnightMethod = midnightMethod.value,
+        calculationMethod = calculationMethod,
+        asrMethod = asrMethod,
+        highLatitudesMethod = highLatitudesMethod,
+        midnightMethod = midnightMethod,
     )
 
 @VisibleForTesting
@@ -64,15 +67,24 @@ fun Coordinates.calculatePrayTimes(
 val Coordinates.isSouthernHemisphere get() = latitude < .0
 
 fun Coordinates.toObserver() = Observer(this.latitude, this.longitude, this.elevation)
+fun Coordinates.toEarthPosition() = EarthPosition(this.latitude, this.longitude)
 
 val logException = fun(e: Throwable) { Log.e(LOG_TAG, "Handled Exception", e) }
 fun showUnsupportedActionToast(context: Context) {
     Toast.makeText(context, R.string.not_supported_action, Toast.LENGTH_SHORT).show()
 }
 
-// Thee same order as https://praytimes.org/code/v2/js/examples/monthly.htm
-val CalculationMethod.titleStringId
-    @StringRes get(): Int = when (this) {
+// The same order as https://praytimes.org/
+fun CalculationMethod.title(resources: Resources): String {
+    if (language.isArabicScript) {
+        when (this) {
+            CalculationMethod.France -> return "مسلمانان فرانسه"
+            CalculationMethod.Russia -> return "ادارهٔ معنوی مسلمانان روسیه"
+            CalculationMethod.Singapore -> return "مالزی / سنگاپور"
+            else -> {}
+        }
+    }
+    val titleId = when (this) {
         CalculationMethod.MWL -> R.string.method_mwl
         CalculationMethod.ISNA -> R.string.method_isna
         CalculationMethod.Egypt -> R.string.method_egypt
@@ -80,7 +92,12 @@ val CalculationMethod.titleStringId
         CalculationMethod.Karachi -> R.string.method_karachi
         CalculationMethod.Jafari -> R.string.method_jafari
         CalculationMethod.Tehran -> R.string.method_tehran
+        CalculationMethod.France -> R.string.method_france
+        CalculationMethod.Russia -> R.string.method_russia
+        CalculationMethod.Singapore -> R.string.method_singapore
     }
+    return resources.getString(titleId)
+}
 
 // As "twilight may persist throughout the night during some months of the year" can happen in latitudes
 val Coordinates.isHighLatitude: Boolean get() = abs(latitude) > 48
@@ -99,3 +116,16 @@ inline val <T> T.debugAssertNotNull: T
 fun debugLog(vararg message: Any?) {
     if (BuildConfig.DEVELOPMENT) Log.d(LOG_TAG, message.joinToString(", "))
 }
+
+@Suppress("NOTHING_TO_INLINE")
+inline fun handleAngleWrapping(angleChange: Float, pi: Float = Math.PI.toFloat()): Float {
+    return when {
+        angleChange > pi -> 2 * pi - angleChange
+        angleChange < -pi -> 2 * pi + angleChange
+        else -> angleChange
+    }
+}
+
+@Suppress("NOTHING_TO_INLINE")
+inline fun handleAngleWrappingDegrees(angleChange: Float): Float =
+    handleAngleWrapping(angleChange, 180f)

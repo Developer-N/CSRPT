@@ -12,15 +12,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Done
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,51 +34,51 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.entities.Jdn
-import com.byagowi.persiancalendar.global.enabledCalendars
-import com.byagowi.persiancalendar.global.language
 import com.byagowi.persiancalendar.global.mainCalendar
 import com.byagowi.persiancalendar.global.spacedColon
-import com.byagowi.persiancalendar.ui.utils.JdnSaver
+import com.byagowi.persiancalendar.ui.utils.enabledCalendarsWithDefault
 import com.byagowi.persiancalendar.utils.calculateDaysDifference
-import kotlinx.coroutines.delay
 import kotlin.math.abs
-import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun DatePickerDialog(
     initialJdn: Jdn,
     onDismissRequest: () -> Unit,
+    today: Jdn,
+    modifier: Modifier = Modifier,
     onSuccess: (jdn: Jdn) -> Unit,
 ) {
-    var jdn by rememberSaveable(saver = JdnSaver) { mutableStateOf(initialJdn) }
-    var today by remember { mutableStateOf(Jdn.today()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30.seconds)
-            today = Jdn.today()
-        }
-    }
+    var jdn by rememberSaveable { mutableStateOf(initialJdn) }
     val pendingConfirms = remember { mutableStateListOf<() -> Unit>() }
     AppDialog(
+        modifier = modifier,
         onDismissRequest = onDismissRequest,
         confirmButton = {
             Row {
                 val title = stringResource(R.string.accept)
                 val anyPendingConfirm = pendingConfirms.isNotEmpty()
                 AnimatedVisibility(anyPendingConfirm) {
-                    AppIconButton(Icons.Default.Done, title) { pendingConfirms.forEach { it() } }
+                    AppIconButton(
+                        Icons.Default.Done,
+                        title,
+                    ) { pendingConfirms.forEach { it() } }
                 }
                 AnimatedVisibility(!anyPendingConfirm) {
-                    TextButton(onClick = {
-                        onDismissRequest()
-                        onSuccess(jdn)
-                    }) {
+                    TextButton(
+                        onClick = {
+                            onDismissRequest()
+                            onSuccess(jdn)
+                        },
+                    ) {
                         val description = stringResource(R.string.select_date)
                         Text(
                             title,
-                            modifier = Modifier.semantics { this.contentDescription = description }
+                            modifier = Modifier.semantics {
+                                this.contentDescription = description
+                            },
                         )
                     }
                 }
@@ -90,22 +90,24 @@ fun DatePickerDialog(
                     val description = stringResource(R.string.return_to_today)
                     Text(
                         stringResource(R.string.today),
-                        modifier = Modifier.semantics { this.contentDescription = description }
+                        modifier = Modifier.semantics { this.contentDescription = description },
                     )
                 }
             }
         },
     ) {
         var calendar by rememberSaveable { mutableStateOf(mainCalendar) }
-        val language by language.collectAsState()
-        CalendarsTypesPicker(
-            calendarsList = enabledCalendars.takeIf { it.size > 1 } ?: language.defaultCalendars,
-            current = calendar,
+        CalendarPicker(
+            modifier = Modifier.padding(top = 24.dp, bottom = 16.dp, start = 24.dp, end = 24.dp),
+            items = enabledCalendarsWithDefault,
+            backgroundColor = AlertDialogDefaults.containerColor,
+            value = calendar,
+            betterToUseShortCalendarName = true,
         ) { calendar = it }
 
-        DatePicker(calendar, pendingConfirms, jdn) { jdn = it }
+        DatePicker(today, calendar, pendingConfirms, jdn) { jdn = it }
         var showNumberEdit by remember { mutableStateOf(false) }
-        Crossfade(targetState = showNumberEdit, label = "edit toggle") { isInNumberEdit ->
+        Crossfade(targetState = showNumberEdit) { isInNumberEdit ->
             if (isInNumberEdit) NumberEdit(
                 dismissNumberEdit = { showNumberEdit = false },
                 initialValue = jdn - today,
@@ -126,13 +128,12 @@ fun DatePickerDialog(
                     transitionSpec = {
                         slideIntoContainer(
                             towards = AnimatedContentTransitionScope.SlideDirection.Up,
-                            animationSpec = tween(500)
+                            animationSpec = tween(500),
                         ) togetherWith slideOutOfContainer(
                             towards = AnimatedContentTransitionScope.SlideDirection.Up,
-                            animationSpec = tween(500)
+                            animationSpec = tween(500),
                         )
                     },
-                    label = "days distance",
                 ) { state ->
                     Box(
                         modifier = Modifier

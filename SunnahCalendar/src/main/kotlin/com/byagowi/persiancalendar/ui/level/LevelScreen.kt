@@ -1,32 +1,23 @@
 package com.byagowi.persiancalendar.ui.level
 
-import android.content.pm.ActivityInfo
-import android.view.Surface
-import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.safeGesturesPadding
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material.icons.Icons
@@ -42,8 +33,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,24 +43,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.app.ActivityCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_COMPASS
 import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_LEVEL
 import com.byagowi.persiancalendar.SHARED_CONTENT_KEY_STOP
 import com.byagowi.persiancalendar.global.language
+import com.byagowi.persiancalendar.ui.common.AngleDisplay
 import com.byagowi.persiancalendar.ui.common.AppBottomAppBar
 import com.byagowi.persiancalendar.ui.common.AppFloatingActionButton
 import com.byagowi.persiancalendar.ui.common.AppIconButton
@@ -76,73 +66,38 @@ import com.byagowi.persiancalendar.ui.common.NavigationNavigateUpIcon
 import com.byagowi.persiancalendar.ui.common.ScreenSurface
 import com.byagowi.persiancalendar.ui.common.StopButton
 import com.byagowi.persiancalendar.ui.theme.appTopAppBarColors
-import com.byagowi.persiancalendar.ui.theme.resolveAndroidCustomTypeface
 import com.byagowi.persiancalendar.ui.utils.ExtraLargeShapeCornerSize
-import com.byagowi.persiancalendar.ui.utils.SensorEventAnnouncer
 import com.byagowi.persiancalendar.ui.utils.appBoundsTransform
-import com.byagowi.persiancalendar.utils.debugLog
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.LevelScreen(
     navigateUp: () -> Unit,
     navigateToCompass: () -> Unit,
-    animatedContentScope: AnimatedContentScope,
+    modifier: Modifier = Modifier,
 ) {
     var isStopped by rememberSaveable { mutableStateOf(false) }
-    var orientationProvider by remember { mutableStateOf<OrientationProvider?>(null) }
-    val announcer = remember { SensorEventAnnouncer(R.string.level) }
     var cmInchFlip by rememberSaveable { mutableStateOf(false) }
     var isFullscreen by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val activity = LocalActivity.current
-
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        activity ?: return@DisposableEffect onDispose {}
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                debugLog("level: ON_RESUME")
-                // Rotation lock, https://stackoverflow.com/a/75984863
-                val destination = ActivityCompat.getDisplayOrDefault(activity).rotation
-                activity.requestedOrientation = when (destination) {
-                    Surface.ROTATION_180 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
-                    Surface.ROTATION_270 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
-                    Surface.ROTATION_0 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                    Surface.ROTATION_90 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                    else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                }
-                if (orientationProvider?.isListening == false && !isStopped) {
-                    orientationProvider?.startListening()
-                }
-            } else if (event == Lifecycle.Event.ON_PAUSE) {
-                debugLog("level: ON_PAUSE")
-                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                if (orientationProvider?.isListening == true) orientationProvider?.stopListening()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
     if (isFullscreen) DisposableEffect(Unit) {
         val window = activity?.window ?: return@DisposableEffect onDispose {}
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
         windowInsetsController.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
-
-        onDispose {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
-        }
+        onDispose { windowInsetsController.show(WindowInsetsCompat.Type.systemBars()) }
     }
 
-    Column {
-        this.AnimatedVisibility(visible = !isFullscreen) {
+    val angleToShow1 = remember { mutableFloatStateOf(0f) }
+    val angleToShow2 = remember { mutableFloatStateOf(0f) }
+    var showTwoAngles by remember { mutableStateOf(false) }
+
+    Column(modifier.then(if (isFullscreen) Modifier.keepScreenOn() else Modifier)) {
+        AnimatedVisibility(visible = !isFullscreen) {
             @OptIn(ExperimentalMaterial3Api::class) TopAppBar(
                 title = { Text(stringResource(R.string.level)) },
                 colors = appTopAppBarColors(),
@@ -150,10 +105,9 @@ fun SharedTransitionScope.LevelScreen(
                 actions = {
                     run {
                         val rotation by animateFloatAsState(
-                            if (cmInchFlip) 180f else 0f, label = "rotation",
+                            targetValue = if (cmInchFlip) 180f else 0f,
                             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                         )
-                        val language by language.collectAsState()
                         AppIconButton(
                             icon = Icons.Default.SyncAlt,
                             title = language.centimeter + " / " + language.inch,
@@ -169,123 +123,116 @@ fun SharedTransitionScope.LevelScreen(
         }
 
         val topCornersRoundness by animateDpAsState(
-            if (isFullscreen) 0.dp else ExtraLargeShapeCornerSize.dp,
-            animationSpec = tween(durationMillis = 500, easing = LinearEasing),
-            label = "corner",
+            targetValue = if (isFullscreen) 0.dp else ExtraLargeShapeCornerSize.dp,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
         )
+        var everWentFullscreen by remember { mutableStateOf(false) }
+        if (isFullscreen) everWentFullscreen = true
         ScreenSurface(
-            animatedContentScope = animatedContentScope,
             shape = MaterialTheme.shapes.large.copy(
                 topStart = CornerSize(topCornersRoundness),
                 topEnd = CornerSize(topCornersRoundness),
                 bottomStart = ZeroCornerSize,
                 bottomEnd = ZeroCornerSize,
             ),
+            disableSharedContent = everWentFullscreen,
         ) {
-            Box {
-                val typeface = resolveAndroidCustomTypeface()
-                Crossfade(targetState = cmInchFlip, label = "ruler") { state ->
-                    AndroidView(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (isFullscreen) Modifier.safeDrawingPadding()
-                                else Modifier.padding(top = topCornersRoundness)
-                            ),
-                        factory = ::RulerView,
-                        update = {
-                            it.cmInchFlip = state
-                            it.setFont(typeface)
-                        },
-                    )
-                }
-                Column {
-                    AndroidView(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .padding(horizontal = 24.dp)
-                            .then(if (isFullscreen) Modifier.safeDrawingPadding() else Modifier)
-                            .sharedBounds(
-                                rememberSharedContentState(key = SHARED_CONTENT_KEY_LEVEL),
-                                animatedVisibilityScope = animatedContentScope,
-                                boundsTransform = appBoundsTransform,
-                            ),
-                        factory = {
-                            val levelView = LevelView(it)
-                            activity?.let { activity ->
-                                orientationProvider = OrientationProvider(activity, levelView)
-                            }
-                            levelView
-                        },
-                        update = update@{ levelView ->
-                            val provider = orientationProvider ?: return@update
-                            if (isStopped && provider.isListening) {
-                                levelView.onIsLevel = {}
-                                provider.stopListening()
-                            } else if (!provider.isListening) {
-                                levelView.onIsLevel =
-                                    { isLevel -> announcer.check(context, isLevel) }
-                                provider.startListening()
-                            }
-                        },
-                    )
-                    this.AnimatedVisibility(visible = !isFullscreen) {
-                        AppBottomAppBar {
-                            AppIconButton(
-                                icon = Icons.Default.Explore,
-                                title = stringResource(R.string.compass),
-                                modifier = Modifier.sharedBounds(
-                                    rememberSharedContentState(key = SHARED_CONTENT_KEY_COMPASS),
-                                    animatedVisibilityScope = animatedContentScope,
-                                    boundsTransform = appBoundsTransform,
-                                ),
-                                onClick = navigateToCompass,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Box(
-                                Modifier.sharedElement(
-                                    rememberSharedContentState(SHARED_CONTENT_KEY_STOP),
-                                    animatedVisibilityScope = animatedContentScope,
-                                    boundsTransform = appBoundsTransform,
-                                )
-                            ) { StopButton(isStopped) { isStopped = it } }
-                        }
-                    }
-                }
-
-                var bottomWindowInset by remember { mutableStateOf(0.dp) }
-                if (!isFullscreen) bottomWindowInset = with(LocalDensity.current) {
-                    WindowInsets.systemBars.getBottom(this).toDp()
-                }
-
-                if (isFullscreen) Box(
+            Crossfade(targetState = cmInchFlip) { cmInchFlip ->
+                RulerView(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 24.dp, bottom = bottomWindowInset + 16.dp),
-                ) { StopButton(isStopped) { isStopped = it } }
-
-                ShrinkingFloatingActionButton(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .safeGesturesPadding()
-                        .padding(top = 32.dp),
-                    isVisible = isFullscreen,
-                    action = { isFullscreen = false },
-                    icon = Icons.Default.FullscreenExit,
-                    title = stringResource(R.string.exit_full_screen),
+                        .fillMaxSize()
+                        .then(
+                            if (isFullscreen) Modifier.safeDrawingPadding()
+                            else Modifier.padding(top = topCornersRoundness),
+                        ),
+                    cmInchFlip = cmInchFlip,
+                    isFullscreen = isFullscreen,
                 )
             }
+            AppBottomAppBar(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                hideContainer = isFullscreen,
+                overlay = { Angles(showTwoAngles, angleToShow1, angleToShow2) },
+            ) {
+                Crossfade(isFullscreen) {
+                    if (!it) AppIconButton(
+                        icon = Icons.Default.Explore,
+                        title = stringResource(R.string.compass),
+                        modifier = Modifier.sharedBounds(
+                            sharedContentState = rememberSharedContentState(
+                                key = SHARED_CONTENT_KEY_COMPASS,
+                            ),
+                            animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                            boundsTransform = appBoundsTransform,
+                        ),
+                        onClick = navigateToCompass,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.sharedElement(
+                        sharedContentState = rememberSharedContentState(
+                            key = SHARED_CONTENT_KEY_STOP,
+                        ),
+                        animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        boundsTransform = appBoundsTransform,
+                    ),
+                ) { StopButton(isStopped) { isStopped = it } }
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 52.dp, vertical = 58.dp)
+            .sharedBounds(
+                sharedContentState = rememberSharedContentState(key = SHARED_CONTENT_KEY_LEVEL),
+                animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                boundsTransform = appBoundsTransform,
+            ),
+    ) { Level(isStopped, angleToShow1, angleToShow2) { showTwoAngles = it } }
+
+    Box(Modifier.fillMaxSize()) {
+        ShrinkingFloatingActionButton(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 72.dp),
+            isVisible = isFullscreen,
+            action = { isFullscreen = false },
+            icon = Icons.Default.FullscreenExit,
+            title = stringResource(R.string.exit_full_screen),
+        )
+    }
+}
+
+@Composable
+private fun Angles(
+    showTwoAngles: Boolean,
+    angleToShow1: MutableFloatState,
+    angleToShow2: MutableFloatState,
+) {
+    val context = LocalContext.current
+    val angleDisplay = remember { AngleDisplay(context) }
+    Crossfade(showTwoAngles) { showTwoAngles ->
+        Canvas(Modifier.fillMaxSize()) {
+            val canvas = this.drawContext.canvas.nativeCanvas
+            angleDisplay.updatePlacement(center.x.roundToInt(), center.y.roundToInt())
+            if (!showTwoAngles) angleDisplay.draw(canvas, angleToShow1.floatValue)
+            else angleDisplay.draw(canvas, angleToShow1.floatValue, angleToShow2.floatValue)
         }
     }
 }
 
 @Composable
 private fun ShrinkingFloatingActionButton(
-    modifier: Modifier,
     isVisible: Boolean,
     action: () -> Unit,
     icon: ImageVector,
     title: String,
+    modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
         visible = isVisible,
@@ -305,7 +252,7 @@ private fun ShrinkingFloatingActionButton(
                     delay(3.5.seconds)
                     showLabel = false
                 }
-                this.AnimatedVisibility(showLabel) { Text(title) }
+                AnimatedVisibility(showLabel) { Text(title) }
             }
         }
     }

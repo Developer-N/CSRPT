@@ -19,15 +19,13 @@
  */
 package com.byagowi.persiancalendar.ui.level
 
-import android.content.Context
+import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.util.AttributeSet
-import android.view.View
+import androidx.compose.runtime.MutableFloatState
 import androidx.core.graphics.withRotation
 import com.byagowi.persiancalendar.R
-import com.byagowi.persiancalendar.ui.common.AngleDisplay
 import com.byagowi.persiancalendar.ui.utils.dp
 import kotlin.math.PI
 import kotlin.math.abs
@@ -38,9 +36,13 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-class LevelView(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
-
-    private val angleDisplay = AngleDisplay(context)
+class LevelView(
+    resources: Resources,
+    private val angleToShow1: MutableFloatState,
+    private val angleToShow2: MutableFloatState,
+    private val setShowTwoAngles: (Boolean) -> Unit,
+    val invalidate: () -> Unit,
+) {
     private val infoPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
         it.color = Color.BLACK
     }
@@ -48,8 +50,6 @@ class LevelView(context: Context, attrs: AttributeSet? = null) : View(context, a
     /**
      * Dimensions
      */
-    private var canvasWidth = 0
-    private var canvasHeight = 0
     private var minLevelX = 0
     private var maxLevelX = 0
     private var levelWidth = 0
@@ -83,8 +83,6 @@ class LevelView(context: Context, attrs: AttributeSet? = null) : View(context, a
     private var orientation: Orientation? = null
     private var lastTime: Long = 0
     private var lastTimeShowAngle: Long = 0
-    private var angleToShow1 = 0f
-    private var angleToShow2 = 0f
     private var angleX = 0.0
     private var angleY = 0.0
     private var speedX = 0.0
@@ -103,15 +101,15 @@ class LevelView(context: Context, attrs: AttributeSet? = null) : View(context, a
     private val marker2D = resources.getDrawable(R.drawable.marker_2d, null)
 
     /**
-     * Ajustement de la vitesse
+     * Speed adjustment
      */
     private var viscosityValue = 1.0
-    private var firstTime = true
 
     private fun onOrientationChange(newOrientation: Orientation) {
         orientation = newOrientation
-        middleX = canvasWidth / 2
-        middleY = canvasHeight / 2 - angleDisplay.displayGap
+        setShowTwoAngles(newOrientation == Orientation.LANDING)
+        middleX = width / 2
+        middleY = height / 2
         when (newOrientation) {
             Orientation.LANDING -> {
                 levelWidth = levelMaxDimension
@@ -119,7 +117,7 @@ class LevelView(context: Context, attrs: AttributeSet? = null) : View(context, a
             }
 
             Orientation.TOP, Orientation.BOTTOM, Orientation.LEFT, Orientation.RIGHT -> {
-                levelWidth = canvasWidth - 2 * angleDisplay.displayGap
+                levelWidth = width
                 levelHeight = (levelWidth * LEVEL_ASPECT_RATIO).toInt()
             }
         }
@@ -129,7 +127,7 @@ class LevelView(context: Context, attrs: AttributeSet? = null) : View(context, a
         minLevelY = middleY - levelHeight / 2
         maxLevelY = middleY + levelHeight / 2
 
-        // bubble
+        // Bubble
         halfBubbleWidth = (levelWidth * BUBBLE_WIDTH / 2).toInt()
         halfBubbleHeight = (halfBubbleWidth * BUBBLE_ASPECT_RATIO).toInt()
         val bubbleWidth = 2 * halfBubbleWidth
@@ -137,35 +135,26 @@ class LevelView(context: Context, attrs: AttributeSet? = null) : View(context, a
         maxBubble = (maxLevelY - bubbleHeight * BUBBLE_CROPPING).toInt()
         minBubble = maxBubble - bubbleHeight
 
-        // display
-        val displayY = when (newOrientation) {
-            Orientation.LEFT, Orientation.RIGHT ->
-                (canvasHeight - canvasWidth) / 2 + canvasWidth - angleDisplay.displayGap
-
-            else -> canvasHeight
-        }
-        angleDisplay.updatePlacement(middleX, displayY)
-
-        // marker
+        // Marker
         halfMarkerGap = (levelWidth * MARKER_GAP / 2).toInt()
 
-        // autres
+        // Others
         levelMinusBubbleWidth = levelWidth - bubbleWidth - 2 * levelBorderWidth
         levelMinusBubbleHeight = levelHeight - bubbleHeight - 2 * levelBorderWidth
 
-        // positionnement
+        // Positioning
         level1D.setBounds(minLevelX, minLevelY, maxLevelX, maxLevelY)
         level2D.setBounds(minLevelX, minLevelY, maxLevelX, maxLevelY)
         marker2D.setBounds(
             middleX - halfMarkerGap - markerThickness,
             middleY - halfMarkerGap - markerThickness,
             middleX + halfMarkerGap + markerThickness,
-            middleY + halfMarkerGap + markerThickness
+            middleY + halfMarkerGap + markerThickness,
         )
     }
 
     fun setOrientation(
-        newOrientation: Orientation, newPitch: Float, newRoll: Float, newBalance: Float
+        newOrientation: Orientation, newPitch: Float, newRoll: Float, newBalance: Float,
     ) {
         if (orientation == null || orientation != newOrientation) {
             onOrientationChange(newOrientation)
@@ -198,15 +187,15 @@ class LevelView(context: Context, attrs: AttributeSet? = null) : View(context, a
 
             else -> Unit
         }
-        // correction des angles affiches
+        // Correction of displayed angles
         angle1 = angle1.coerceAtMost(99.9f)
         angle2 = angle2.coerceAtMost(99.9f)
-        // correction des angles aberrants
-        // pour ne pas que la bulle sorte de l'ecran
+        // Correction of aberrant angles
+        // to prevent the bubble from going off the screen
         angleX = angleX.coerceIn(-1.0, 1.0)
         angleY = angleY.coerceIn(-1.0, 1.0)
-        // correction des angles a plat
-        // la bulle ne doit pas sortir du niveau
+        // Correction of flat angles
+        // the bubble must not go outside the level
         if (orientation == Orientation.LANDING && angleX != 0.0 && angleY != 0.0) {
             val n = hypot(angleX, angleY)
             val teta = acos(abs(angleX) / n)
@@ -220,32 +209,29 @@ class LevelView(context: Context, attrs: AttributeSet? = null) : View(context, a
 
     var onIsLevel = fun(_: Boolean) {}
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        canvasWidth = w
-        canvasHeight = h
+    var width = 0
+    var height = 0
+    fun updateSize(width: Int, height: Int) {
+        this.width = width
+        this.height = height
         levelMaxDimension = min(
-            min(h, w) - 2 * angleDisplay.displayGap,
-            max(h, w) - 2 * (sensorGap + 3 * angleDisplay.displayGap + angleDisplay.lcdHeight)
+            min(height, width),
+            max(height, width) - 2 * sensorGap,
         )
-        angleDisplay.updatePlacement(canvasWidth / 2, canvasHeight)
         onOrientationChange(orientation ?: Orientation.LANDING)
+        invalidate()
     }
 
-    public override fun onDraw(canvas: Canvas) {
-        if (firstTime) {
-            setOrientation(Orientation.LANDING, 0f, 0f, 0f)
-            firstTime = false
-        }
+    fun draw(canvas: Canvas) {
         val orientation = orientation ?: return
 
-        // update physics
+        // Update physics
         val currentTime = System.currentTimeMillis()
         val timeDiff = (currentTime - lastTime) / 1000.0
         lastTime = currentTime
         if (currentTime - lastTimeShowAngle > 500) {
-            angleToShow1 = angle1
-            angleToShow2 = angle2
+            angleToShow1.floatValue = angle1
+            angleToShow2.floatValue = angle2
             lastTimeShowAngle = currentTime
         }
         val posX = orientation.reverse * (2 * x - minLevelX - maxLevelX) / levelMinusBubbleWidth
@@ -264,9 +250,9 @@ class LevelView(context: Context, attrs: AttributeSet? = null) : View(context, a
             }
         }
         x += speedX * timeDiff
-        // en cas de latence elevee
-        // si la bubble a trop deviee
-        // elle est replacee correctement
+        // In case of high latency
+        // if the bubble has deviated too much
+        // it is repositioned correctly
         if (orientation == Orientation.LANDING) {
             if (hypot(middleX - x, middleY - y) > levelMaxDimension / 2 - halfBubbleWidth) {
                 x = (angleX * levelMinusBubbleWidth + minLevelX + maxLevelX) / 2
@@ -282,55 +268,51 @@ class LevelView(context: Context, attrs: AttributeSet? = null) : View(context, a
                 (x - halfBubbleWidth).toInt(),
                 (y - halfBubbleHeight).toInt(),
                 (x + halfBubbleWidth).toInt(),
-                (y + halfBubbleHeight).toInt()
+                (y + halfBubbleHeight).toInt(),
             )
             level2D.draw(canvas)
             bubble2D.draw(canvas)
             marker2D.draw(canvas)
             canvas.drawLine(
                 minLevelX.toFloat(), middleY.toFloat(),
-                (middleX - halfMarkerGap).toFloat(), middleY.toFloat(), infoPaint
+                (middleX - halfMarkerGap).toFloat(), middleY.toFloat(), infoPaint,
             )
             canvas.drawLine(
                 (middleX + halfMarkerGap).toFloat(), middleY.toFloat(),
-                maxLevelX.toFloat(), middleY.toFloat(), infoPaint
+                maxLevelX.toFloat(), middleY.toFloat(), infoPaint,
             )
             canvas.drawLine(
                 middleX.toFloat(), minLevelY.toFloat(),
-                middleX.toFloat(), (middleY - halfMarkerGap).toFloat(), infoPaint
+                middleX.toFloat(), (middleY - halfMarkerGap).toFloat(), infoPaint,
             )
             canvas.drawLine(
                 middleX.toFloat(), (middleY + halfMarkerGap).toFloat(),
-                middleX.toFloat(), maxLevelY.toFloat(), infoPaint
+                middleX.toFloat(), maxLevelY.toFloat(), infoPaint,
             )
-
-            angleDisplay.draw(canvas, angleToShow1, offsetXFactor = -1)
-            angleDisplay.draw(canvas, angleToShow2, offsetXFactor = 1)
         } else canvas.withRotation(
-            orientation.rotation.toFloat(), middleX.toFloat(), middleY.toFloat()
+            orientation.rotation.toFloat(), middleX.toFloat(), middleY.toFloat(),
         ) {
-            angleDisplay.draw(canvas, angleToShow1)
-            // level
+            // Level
             level1D.draw(canvas)
-            // bubble
+            // Bubble
             canvas.clipRect(
                 minLevelX + levelBorderWidth, minLevelY + levelBorderHeight,
-                maxLevelX - levelBorderWidth, maxLevelY - levelBorderHeight
+                maxLevelX - levelBorderWidth, maxLevelY - levelBorderHeight,
             )
             bubble1D.setBounds(
                 (x - halfBubbleWidth).toInt(), minBubble,
-                (x + halfBubbleWidth).toInt(), maxBubble
+                (x + halfBubbleWidth).toInt(), maxBubble,
             )
             bubble1D.draw(canvas)
-            // marker
+            // Marker
             marker1D.setBounds(
                 middleX - halfMarkerGap - markerThickness, minLevelY,
-                middleX - halfMarkerGap, maxLevelY
+                middleX - halfMarkerGap, maxLevelY,
             )
             marker1D.draw(canvas)
             marker1D.setBounds(
                 middleX + halfMarkerGap, minLevelY,
-                middleX + halfMarkerGap + markerThickness, maxLevelY
+                middleX + halfMarkerGap + markerThickness, maxLevelY,
             )
             marker1D.draw(canvas)
         }

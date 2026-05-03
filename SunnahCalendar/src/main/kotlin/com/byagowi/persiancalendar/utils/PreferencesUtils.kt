@@ -9,10 +9,10 @@ import com.byagowi.persiancalendar.PREF_ALTITUDE
 import com.byagowi.persiancalendar.PREF_APP_LANGUAGE
 import com.byagowi.persiancalendar.PREF_ASR_HANAFI_JURISTIC
 import com.byagowi.persiancalendar.PREF_ATHAN_VOLUME
-import com.byagowi.persiancalendar.PREF_DISMISSED_OWGHAT
+import com.byagowi.persiancalendar.PREF_DISMISSED_TIMES
 import com.byagowi.persiancalendar.PREF_GEOCODED_CITYNAME
+import com.byagowi.persiancalendar.PREF_HIJRI_OFFSET_SET_DATE
 import com.byagowi.persiancalendar.PREF_HOLIDAY_TYPES
-import com.byagowi.persiancalendar.PREF_ISLAMIC_OFFSET_SET_DATE
 import com.byagowi.persiancalendar.PREF_LATITUDE
 import com.byagowi.persiancalendar.PREF_LOCAL_NUMERAL
 import com.byagowi.persiancalendar.PREF_LONGITUDE
@@ -26,7 +26,6 @@ import com.byagowi.persiancalendar.entities.CityItem
 import com.byagowi.persiancalendar.entities.EventsRepository
 import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.entities.Language
-import com.byagowi.persiancalendar.global.overrideCoordinatesGlobalVariable
 import io.github.persiancalendar.praytimes.Coordinates
 import java.util.Locale
 
@@ -45,18 +44,18 @@ fun SharedPreferences.getJdnOrNull(key: String): Jdn? =
 
 // Ignore offset if it isn't set in less than month ago
 val SharedPreferences.isIslamicOffsetExpired
-    get() = getJdnOrNull(PREF_ISLAMIC_OFFSET_SET_DATE)?.let { Jdn.today() - it > 30 } != false
+    get() = getJdnOrNull(PREF_HIJRI_OFFSET_SET_DATE)?.let { Jdn.today() - it > 30 } != false
 
 val SharedPreferences.athanVolume: Int get() = getInt(PREF_ATHAN_VOLUME, DEFAULT_ATHAN_VOLUME)
 
 fun SharedPreferences.saveCity(city: CityItem) = edit {
     listOf(PREF_GEOCODED_CITYNAME, PREF_LATITUDE, PREF_LONGITUDE, PREF_ALTITUDE).forEach(::remove)
-    if (city.key == "CUSTOM") putBoolean(PREF_DISMISSED_OWGHAT, true)
+    if (city.key == "CUSTOM") putBoolean(PREF_DISMISSED_TIMES, true)
     putString(PREF_SELECTED_LOCATION, city.key)
 }
 
 fun SharedPreferences.saveLocation(
-    coordinates: Coordinates, cityName: String, countryCode: String = "IR"
+    coordinates: Coordinates, cityName: String, countryCode: String = "IR",
 ) {
     edit {
         putString(PREF_LATITUDE, "%f".format(Locale.ENGLISH, coordinates.latitude))
@@ -67,7 +66,6 @@ fun SharedPreferences.saveLocation(
         putString(PREF_GEOCODED_CITYNAME, cityName)
         putString(PREF_SELECTED_LOCATION, DEFAULT_CITY)
     }
-    overrideCoordinatesGlobalVariable(coordinates)
 }
 
 // Preferences changes be applied automatically when user requests a language change
@@ -80,21 +78,23 @@ fun SharedPreferences.saveLanguage(language: Language) = edit {
             val enabledHolidays = EventsRepository(this@saveLanguage, language, emptySet())
             if (enabledHolidays.isEmpty || enabledHolidays.onlyIranHolidaysIsEnabled) putStringSet(
                 PREF_HOLIDAY_TYPES,
-                EventsRepository.afghanistanDefault
+                EventsRepository.afghanistanDefault,
             )
         }
 
-        language.isIranExclusive -> {
+        language.isIranExclusive || language.isUserAbleToReadPersian -> {
             val enabledHolidays = EventsRepository(this@saveLanguage, language, emptySet())
             if (enabledHolidays.isEmpty || enabledHolidays.onlyAfghanistanHolidaysIsEnabled) putStringSet(
                 PREF_HOLIDAY_TYPES,
-                EventsRepository.iranDefault
+                EventsRepository.iranDefault,
             )
         }
 
         language.isNepali -> {
             putStringSet(PREF_HOLIDAY_TYPES, EventsRepository.nepalDefault)
         }
+
+        else -> putStringSet(PREF_HOLIDAY_TYPES, emptySet())
     }
 
     putString(PREF_MAIN_CALENDAR_KEY, language.defaultCalendars[0].name)

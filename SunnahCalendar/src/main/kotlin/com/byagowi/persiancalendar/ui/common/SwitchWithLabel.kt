@@ -1,5 +1,6 @@
 package com.byagowi.persiancalendar.ui.common
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -21,32 +22,34 @@ import com.byagowi.persiancalendar.ui.utils.performLongPress
 fun SwitchWithLabel(
     label: String,
     checked: Boolean,
+    modifier: Modifier = Modifier,
+    useUncheckedBorderColorForChecked: Boolean = false,
     labelBeforeSwitch: Boolean = false,
     onValueChange: (Boolean) -> Unit,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     Row(
-        Modifier.toggleable(
+        modifier.toggleable(
             value = checked,
             indication = ripple(bounded = false),
             interactionSource = null,
-            role = Role.Switch
+            role = Role.Switch,
         ) { hapticFeedback.performLongPress(); onValueChange(it) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (labelBeforeSwitch) {
-            Text(label)
+            Crossfade(targetState = label) { Text(it) }
             Spacer(Modifier.width(8.dp))
         }
         Switch(
             checked = checked,
             onCheckedChange = null,
             modifier = Modifier.minimumInteractiveComponentSize(),
-            colors = appSwitchColors(),
+            colors = appSwitchColors(useUncheckedBorderColorForChecked),
         )
         if (!labelBeforeSwitch) {
             Spacer(Modifier.width(8.dp))
-            Text(label)
+            Crossfade(targetState = label) { Text(it) }
         }
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownloadDone
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -25,7 +26,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,9 +44,8 @@ fun QuranDownloadItem(
     state: QuranDownloadItemState,
     onDownload: () -> Unit,
     onDelete: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
 ) {
-    val numeral by numeral.collectAsState()
     val progress by animateFloatAsState(targetValue = state.progress, label = "progress")
     ElevatedCard(
         modifier = modifier
@@ -81,33 +80,36 @@ fun QuranDownloadItem(
                 }
             }
             AnimatedVisibility(
-                visible = !state.isDownloading && !state.isChecking,
+                visible = !state.isDownloading && !state.isChecking && !state.isQueued,
                 enter = expandHorizontally(),
-                exit = shrinkHorizontally()
+                exit = shrinkHorizontally(),
             ) {
                 IconButton(
                     onClick = onDownload,
                     enabled = !state.isDownloaded,
-                    colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                    colors = IconButtonDefaults.iconButtonColors(
+                        contentColor = if (state.isFailed) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.primary,
+                    ),
                 ) {
                     Icon(
                         imageVector = if (state.isDownloaded) Icons.Filled.FileDownloadDone else Icons.Filled.CloudDownload,
-                        contentDescription = stringResource(id = R.string.download)
+                        contentDescription = stringResource(id = R.string.download),
                     )
                 }
             }
             AnimatedVisibility(
-                visible = state.isDownloading,
+                visible = state.isDownloading || state.isQueued,
                 enter = expandHorizontally(),
-                exit = shrinkHorizontally()
+                exit = shrinkHorizontally(),
             ) {
                 IconButton(
                     onClick = onCancel,
-                    colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.StopCircle,
-                        contentDescription = stringResource(id = R.string.download)
+                        contentDescription = stringResource(id = R.string.cancel),
                     )
                 }
             }
@@ -119,31 +121,51 @@ fun QuranDownloadItem(
                 CircularProgressIndicator(
                     modifier = Modifier.size(32.dp),
                     strokeCap = StrokeCap.Round,
-                    strokeWidth = 4.dp
+                    strokeWidth = 4.dp,
                 )
+            }
+            AnimatedVisibility(
+                visible = state.isQueued,
+                enter = expandHorizontally(),
+                exit = shrinkHorizontally(),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Filled.Schedule,
+                        contentDescription = stringResource(id = R.string.download_queued),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        modifier = Modifier.padding(start = 4.dp),
+                        text = stringResource(id = R.string.download_queued),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
             AnimatedVisibility(
                 visible = state.isDownloading,
                 enter = expandHorizontally(),
-                exit = shrinkHorizontally()
+                exit = shrinkHorizontally(),
             ) {
                 Box(modifier = Modifier.size(34.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(34.dp),
                         progress = { progress },
                         strokeCap = StrokeCap.Round,
-                        strokeWidth = 2.dp
+                        strokeWidth = 2.dp,
                     )
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
                             lineHeight = 8.sp,
                             text = numeral.format((progress * 100).toInt()) + "%",
                             fontSize = 8.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
                         )
                         val text =
                             if (state.totalSize / 1024 / 1024 < 1)
@@ -154,7 +176,7 @@ fun QuranDownloadItem(
                             text = text,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }

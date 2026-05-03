@@ -37,41 +37,44 @@ fun NAthanActivityContent(
     title: String,
     subtitle: String,
     background: String?,
-    stop: () -> Unit
+    stop: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    Scaffold(topBar = {
-        TopAppBar(
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        modifier = Modifier
-                            .padding(4.dp),
-                        text = title,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        modifier = Modifier
-                            .alpha(AppBlendAlpha)
-                            .padding(4.dp)
-                            .basicMarquee(),
-                        text = subtitle,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            },
-            actions = {
-                IconButton(onClick = stop) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = null)
-                }
-            },
-            colors = appTopAppBarColors()
-        )
-    }) { padding ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            modifier = modifier
+                                .padding(4.dp),
+                            text = title,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            modifier = Modifier
+                                .alpha(AppBlendAlpha)
+                                .padding(4.dp)
+                                .basicMarquee(),
+                            text = subtitle,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = stop) {
+                        Icon(imageVector = Icons.Default.Close, contentDescription = null)
+                    }
+                },
+                colors = appTopAppBarColors(),
+            )
+        },
+    ) { padding ->
         Surface(
             modifier = Modifier
                 .fillMaxSize()
@@ -84,7 +87,7 @@ fun NAthanActivityContent(
                 placeholder = painterResource(R.drawable.adhan_background),
                 error = painterResource(R.drawable.adhan_background),
                 contentDescription = stringResource(R.string.athan_background),
-                contentScale = ContentScale.FillBounds
+                contentScale = ContentScale.FillBounds,
             )
         }
     }

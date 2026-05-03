@@ -11,7 +11,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,16 +35,19 @@ import com.byagowi.persiancalendar.utils.saveCity
 import com.byagowi.persiancalendar.utils.sortCityNames
 
 @Composable
-fun LocationDialog(onDismissRequest: () -> Unit) {
+fun LocationDialog(
+    modifier: Modifier = Modifier,
+    onDismissRequest: () -> Unit,
+) {
     var showProvincesDialog by rememberSaveable { mutableStateOf(false) }
     if (showProvincesDialog) return ProvincesDialog(
         onDismissRequest = onDismissRequest,
-        navigateUp = { showProvincesDialog = false }
+        navigateUp = { showProvincesDialog = false },
     )
     val cities = remember { citiesStore.values.sortCityNames }
-    val language by language.collectAsState()
     val context = LocalContext.current
     AppDialogWithLazyColumn(
+        modifier = modifier,
         onDismissRequest = onDismissRequest,
         title = { Text(stringResource(R.string.location)) },
         confirmButton = if (language.isIranExclusive) ({
@@ -73,10 +75,10 @@ fun LocationDialog(onDismissRequest: () -> Unit) {
                         append(" ")
                         withStyle(
                             LocalTextStyle.current.toSpanStyle().copy(
-                                color = LocalContentColor.current.copy(alpha = .5f)
-                            )
+                                color = LocalContentColor.current.copy(alpha = .5f),
+                            ),
                         ) { append(language.getCountryName(city)) }
-                    }
+                    },
                 )
             }
         }
@@ -85,4 +87,4 @@ fun LocationDialog(onDismissRequest: () -> Unit) {
 
 @Preview
 @Composable
-private fun LocationPreferenceDialogPreview() = LocationDialog {}
+internal fun LocationPreferenceDialogPreview() = LocationDialog {}

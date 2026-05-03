@@ -58,7 +58,6 @@ import java.util.Calendar
 @Composable
 fun DonateDialog(onDismiss: () -> Unit, copyCardNumber: () -> Unit) {
     val context = LocalContext.current
-    val numeral by numeral.collectAsState()
     val activity = LocalActivity.current as ComponentActivity
     val scrollState = rememberScrollState()
     val clipboardManager = LocalClipboard.current

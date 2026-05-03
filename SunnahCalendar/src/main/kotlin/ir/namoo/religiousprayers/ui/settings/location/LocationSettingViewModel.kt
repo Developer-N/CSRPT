@@ -20,6 +20,7 @@ import ir.namoo.commons.model.CityModel
 import ir.namoo.commons.model.ProvinceModel
 import ir.namoo.commons.repository.DataState
 import ir.namoo.commons.repository.PrayTimeRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +33,8 @@ class LocationSettingViewModel(
     private val repository: PrayTimeRepository,
     private val locationTracker: LocationTracker
 ) : ViewModel() {
+    private var loadJob: Job? = null
+    private var locationJob: Job? = null
 
     private val _provinceList = MutableStateFlow(emptyList<ProvinceModel>())
     val provinceList = _provinceList.asStateFlow()
@@ -64,7 +67,8 @@ class LocationSettingViewModel(
     val location = _location.asStateFlow()
 
     fun loadData(context: Context) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _isLoading.value = true
             _cityName.value = context.preferences.getString(PREF_GEOCODED_CITYNAME, "") ?: ""
             _latitude.value = context.preferences.getString(PREF_LATITUDE, "0.0") ?: "0.0"
@@ -73,21 +77,13 @@ class LocationSettingViewModel(
             repository.getAndUpdateCities().collectLatest { status ->
                 when (status) {
                     is DataState.Error -> {
-                        val allCities = repository.getLocalCityList()
-                        _selectedProvince.value =
-                            provinceList.value.find { p -> allCities.find { c -> c.name == cityName.value }?.provinceId == p.id }
-                        _cityList.value = allCities
-                        _selectedCity.value = cityList.value.find { it.name == cityName.value }
+                        applyCitySelection(repository.getLocalCityList())
                         _isLoading.value = false
                     }
 
                     DataState.Loading -> _isLoading.value = true
                     is DataState.Success -> {
-                        val allCities = status.data
-                        _selectedProvince.value =
-                            provinceList.value.find { p -> allCities.find { c -> c.name == cityName.value }?.provinceId == p.id }
-                        _cityList.value = allCities
-                        _selectedCity.value = cityList.value.find { it.name == cityName.value }
+                        applyCitySelection(status.data)
                         _isLoading.value = false
                     }
                 }
@@ -96,53 +92,50 @@ class LocationSettingViewModel(
         }
     }
 
-    fun updateCityInfo(cityName: String, latitude: String, longitude: String) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _cityName.value = cityName
-            _latitude.value = latitude
-            _longitude.value = longitude
-            _isLoading.value = false
-        }
+    private fun applyCitySelection(allCities: List<CityModel>) {
+        val matchedCity = allCities.firstOrNull { it.name == cityName.value }
+        _selectedProvince.value = provinceList.value.firstOrNull { it.id == matchedCity?.provinceId }
+        _cityList.value = allCities
+        _selectedCity.value = matchedCity
     }
 
-    fun saveCityInfo(context: Context) {
-        viewModelScope.launch {
-            _isLoading.value = true
+    fun updateCityInfo(cityName: String, latitude: String, longitude: String) {
+        _cityName.value = cityName
+        _latitude.value = latitude
+        _longitude.value = longitude
+    }
+
+    fun saveCityInfo(context: Context, onSaved: () -> Unit = {}) {
+        runCatching {
             context.preferences.edit {
                 putString(PREF_GEOCODED_CITYNAME, cityName.value)
                 putString(PREF_LATITUDE, latitude.value)
                 putString(PREF_LONGITUDE, longitude.value)
             }
-            _isLoading.value = false
-        }
+            onSaved()
+        }.onFailure(logException)
     }
 
     fun updateSelectedProvince(province: ProvinceModel?) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _selectedProvince.value = province
-            province?.let { p ->
-                updateSelectedCity(_cityList.value.filter { it.provinceId == p.id }
-                    .minBy { it.name })
-            }
-            _isLoading.value = false
+        _selectedProvince.value = province
+        val firstCityInProvince = province?.let { selected ->
+            _cityList.value
+                .filter { it.provinceId == selected.id }
+                .minByOrNull { it.name }
         }
+        updateSelectedCity(firstCityInProvince)
     }
 
     fun updateSelectedCity(city: CityModel?) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _selectedCity.value = city
-            city?.let {
-                updateCityInfo(it.name, it.latitude.toString(), it.longitude.toString())
-            }
-            _isLoading.value = false
+        _selectedCity.value = city
+        city?.let {
+            updateCityInfo(it.name, it.latitude.toString(), it.longitude.toString())
         }
     }
 
     fun getCurrentLocation(context: Context) {
-        viewModelScope.launch {
+        locationJob?.cancel()
+        locationJob = viewModelScope.launch {
             locationTracker.getCurrentLocation().collect {
                 when (it) {
                     is LocationResult.Error -> {
@@ -160,21 +153,22 @@ class LocationSettingViewModel(
                                 _latitude.value = l.latitude.toString()
                                 _longitude.value = l.longitude.toString()
 
-                                val geocoder = Geocoder(context, language.value.asSystemLocale())
+                                val geocoder = Geocoder(context, language.asSystemLocale())
 
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) geocoder.getFromLocation(
                                     l.latitude, l.longitude, 1
                                 ) { address ->
                                     _cityName.value = address.first()?.friendlyName ?: ""
+                                    _isLoading.value = false
                                 }
                                 else {
                                     @Suppress("DEPRECATION") val address =
                                         geocoder.getFromLocation(l.latitude, l.longitude, 1)
                                     _cityName.value = address?.first()?.friendlyName ?: ""
+                                    _isLoading.value = false
                                 }
                             }
                         }.onFailure(logException)
-                        _isLoading.value = false
                     }
                 }
             }

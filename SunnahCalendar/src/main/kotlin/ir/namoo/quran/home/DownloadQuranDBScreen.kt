@@ -1,3 +1,5 @@
+@file:Suppress("ModifierParameter")
+
 package ir.namoo.quran.home
 
 import androidx.compose.animation.AnimatedVisibility
@@ -46,16 +48,13 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun DownloadQuranDBScreen(
     checkFile: () -> Unit,
+    modifier: Modifier = Modifier,
     viewModel: QuranDownloadViewModel = koinViewModel()
 ) {
-    val numeral by numeral.collectAsState()
-    val p by viewModel.progress.collectAsState()
-    val isDownloading by viewModel.isDownloading.collectAsState()
-    val isUnzipping by viewModel.isUnzipping.collectAsState()
-    val message by viewModel.message.collectAsState()
-    val progress by animateFloatAsState(targetValue = p, label = "progress")
-    val totalSize by viewModel.totalSize.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
+    val progress by animateFloatAsState(targetValue = uiState.progress, label = "progress")
     val context = LocalContext.current
+    val networkErrorMessage = stringResource(id = R.string.network_error_message)
 
     Scaffold(topBar = {
         TopAppBar(
@@ -67,7 +66,7 @@ fun DownloadQuranDBScreen(
         )
     }) { paddingValues ->
         Surface(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
                 .padding(top = paddingValues.calculateTopPadding()),
             shape = materialCornerExtraLargeTop()
@@ -103,10 +102,10 @@ fun DownloadQuranDBScreen(
                                 if (isNetworkConnected(context)) {
                                     viewModel.download(context, checkFile)
                                 } else {
-                                    context.toastMessage(context.getString(R.string.network_error_message))
+                                    context.toastMessage(networkErrorMessage)
                                 }
                             },
-                            enabled = !isDownloading
+                            enabled = !uiState.isRunning
                         ) {
                             Text(
                                 modifier = Modifier.padding(4.dp),
@@ -119,12 +118,12 @@ fun DownloadQuranDBScreen(
                                 contentDescription = stringResource(id = R.string.download)
                             )
                         }
-                        AnimatedVisibility(visible = isDownloading) {
+                        AnimatedVisibility(visible = uiState.isRunning) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                if (isUnzipping || progress == 0f) LinearProgressIndicator(
+                                if (uiState.stage == QuranDownloadStage.Installing || progress == 0f) LinearProgressIndicator(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(4.dp)
@@ -150,32 +149,33 @@ fun DownloadQuranDBScreen(
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
-                                        Text(
-                                            text = numeral.format(
-                                                stringResource(
-                                                    R.string.megabyte,
-                                                    totalSize / 1024 / 1024
-                                                )
-                                            ),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
+                                        if (uiState.totalSize > 0L) {
+                                            Text(
+                                                text = numeral.format(
+                                                    stringResource(
+                                                        R.string.megabyte,
+                                                        uiState.totalSize / 1024 / 1024
+                                                    )
+                                                ),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
                                     }
+                                }
+                                AnimatedVisibility(visible = uiState.message.isNotBlank()) {
+                                    Text(
+                                        modifier = Modifier.padding(top = 4.dp),
+                                        text = uiState.message,
+                                        textAlign = TextAlign.Center,
+                                        fontSize = 14.sp,
+                                    )
                                 }
                             }
                         }
-                        AnimatedVisibility(visible = isUnzipping) {
-                            LinearProgressIndicator(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(4.dp)
-                                    .height(10.dp),
-                                strokeCap = StrokeCap.Round
-                            )
-                        }
-                        AnimatedVisibility(visible = message.isNotBlank()) {
+                        AnimatedVisibility(visible = !uiState.isRunning && !uiState.errorMessage.isNullOrBlank()) {
                             Text(
-                                text = message,
+                                text = uiState.errorMessage.orEmpty(),
                                 textAlign = TextAlign.Center,
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.error

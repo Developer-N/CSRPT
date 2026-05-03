@@ -11,11 +11,11 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.view.View
 import android.widget.RemoteViews
@@ -42,264 +42,353 @@ import ir.namoo.commons.model.AthanSettingsDB
 import ir.namoo.commons.utils.getAthanUri
 import ir.namoo.commons.utils.getDefaultDOAUri
 import ir.namoo.religiousprayers.praytimeprovider.PrayTimeProvider
-import kotlinx.coroutines.runBlocking
+import io.github.persiancalendar.praytimes.PrayTimes
 import org.koin.android.ext.android.get
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private const val ACTION_STOP = "ir.namoo.religiousprayers.ACTION_STOP"
+private const val STOP_CHECK_INTERVAL_SECONDS = 5
+private const val INITIAL_STOP_DELAY_SECONDS = 10
+private const val MAX_PLAYBACK_SECONDS = 360
+private const val SHORT_PLAYBACK_SECONDS = 30
+private const val MAX_BFAJR_RETRIES = 5
+private const val MIN_ASCENDING_VOLUME = 1
+private const val BEFORE_FAJR_KEY = "BFAJR"
 
 class NAthanNotification : Service() {
     private val prayTimeProvider: PrayTimeProvider = get()
-    val athanSettingsDB: AthanSettingsDB = get()
+    private val athanSettingsDB: AthanSettingsDB = get()
     private val notificationId = if (BuildConfig.DEVELOPMENT) Random.nextInt(2000, 4000) else 3000
     private var notificationManager: NotificationManager? = null
     private var setting: AthanSetting? = null
-
-    private val ascendingVolumeStep = 6
-    private var currentVolumeSteps = 1
     private val handler = Handler(Looper.getMainLooper())
     private var ringtone: Ringtone? = null
     private var alreadyStopped = false
     private var spentSeconds = 0
     private var originalVolume = -1
-    private var isDoaPlayed = false
+    private var shouldPlayDua = false
+    private var hasPlayedDua = false
     private var doaPlayer: MediaPlayer? = null
     private var stopAtHalfMinute = false
-    private var prayerKey: String? = null
-    private val preventPhoneCallIntervention = PreventPhoneCallIntervention(::onDestroy)
+    private var prayerKey = ""
+    private var targetAlarmVolume = MIN_ASCENDING_VOLUME
+    private var currentVolumeSteps = MIN_ASCENDING_VOLUME
+    private val preventPhoneCallIntervention = PreventPhoneCallIntervention(::stopSelf)
     private var bFajrCount = 0
     private val stopTask = object : Runnable {
         override fun run() = runCatching {
-            spentSeconds += 5
-            if (ringtone == null || ringtone?.isPlaying == false || spentSeconds > 360 || (stopAtHalfMinute && spentSeconds > 30)) {
-                if (prayerKey == "BFAJR" && bFajrCount < 5 && ringtone?.isPlaying == false) {
-                    ringtone?.play()
+            spentSeconds += STOP_CHECK_INTERVAL_SECONDS
+            val currentRingtone = ringtone
+            val ringtoneStopped = currentRingtone == null || currentRingtone.isPlaying == false
+            if (ringtoneStopped || spentSeconds > MAX_PLAYBACK_SECONDS ||
+                (stopAtHalfMinute && spentSeconds > SHORT_PLAYBACK_SECONDS)
+            ) {
+                if (prayerKey == BEFORE_FAJR_KEY && bFajrCount < MAX_BFAJR_RETRIES && currentRingtone?.isPlaying == false) {
+                    currentRingtone.play()
                     bFajrCount++
-                    handler.postDelayed(this, 5.seconds.inWholeMilliseconds)
-                } else if (!isDoaPlayed) playDoa() else {
-                    //Do Nothing
-                }
+                    handler.postDelayed(this, STOP_CHECK_INTERVAL_SECONDS.seconds.inWholeMilliseconds)
+                } else if (shouldPlayDua && !hasPlayedDua) playDoa()
+                else stopSelf()
             } else {
-                handler.postDelayed(
-                    this, 5.seconds.inWholeMilliseconds
-                )
+                handler.postDelayed(this, STOP_CHECK_INTERVAL_SECONDS.seconds.inWholeMilliseconds)
             }
         }.onFailure(logException).let {}
     }
+
     private val ascendVolume = object : Runnable {
         override fun run() {
-            currentVolumeSteps++
-            getSystemService<AudioManager>()?.setStreamVolume(
-                AudioManager.STREAM_ALARM, currentVolumeSteps, 0
-            )
-            handler.postDelayed(this, TimeUnit.SECONDS.toMillis(ascendingVolumeStep.toLong()))
-            if (currentVolumeSteps == 10) handler.removeCallbacks(this)
+            val audioManager = getSystemService<AudioManager>() ?: return
+            if (currentVolumeSteps >= targetAlarmVolume) return
+            currentVolumeSteps = (currentVolumeSteps + 1).coerceAtMost(targetAlarmVolume)
+            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, currentVolumeSteps, 0)
+            if (currentVolumeSteps < targetAlarmVolume) {
+                handler.postDelayed(this, TimeUnit.SECONDS.toMillis(6))
+            }
         }
     }
 
     override fun onBind(intent: Intent): IBinder? = null
 
-    @Suppress("Deprecation")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         intent ?: return START_NOT_STICKY
         applyAppLanguage(this)
-        runCatching {
-            val telephonyManager = getSystemService<TelephonyManager>()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                telephonyManager?.registerTelephonyCallback(
-                    mainExecutor,
-                    object : TelephonyCallback(), TelephonyCallback.CallStateListener {
-                        override fun onCallStateChanged(state: Int) {
-                            when (state) {
-                                TelephonyManager.CALL_STATE_IDLE -> {}
-                                else -> stopSelf()
-                            }
-                        }
-                    })
-            } else if (telephonyManager?.callState != TelephonyManager.CALL_STATE_IDLE) stopSelf()
-            else {
-                //do nothing
-            }
-        }.onFailure(logException)
-        if (intent.action?.equals(ACTION_STOP) == true) {
+
+        if (intent.action == ACTION_STOP) {
             stopSelf()
-            return super.onStartCommand(intent, flags, startId)
-        } else {
-            applyAppLanguage(this)
-
-            val notificationChannelId = notificationId.toString()
-
-            prayerKey = intent.getStringExtra(KEY_EXTRA_PRAYER) ?: ""
-
-            notificationManager = getSystemService()
-            runBlocking {
-                setting = athanSettingsDB.athanSettingsDAO().getAllAthanSettings()
-                    .find { prayerKey?.contains(it.athanKey) == true }
-                    ?: return@runBlocking super.onStartCommand(intent, flags, startId)
-                val soundUri = getAthanUri(setting, prayerKey, applicationContext)
-                if (prayerKey?.startsWith("B") == true || (prayerKey?.startsWith("A") == true && prayerKey != PrayTime.ASR.name) || setting?.playDoa == false) isDoaPlayed =
-                    true
-                runCatching {
-                    // ensure custom reminder sounds play well
-                    grantUriPermission(
-                        "com.android.systemui", soundUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                }.onFailure(logException)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val notificationChannel = NotificationChannel(
-                    notificationChannelId,
-                    getString(R.string.athan),
-                    NotificationManager.IMPORTANCE_HIGH
-                ).also {
-                    it.description = getString(R.string.athan)
-                    it.enableLights(true)
-                    it.lightColor = Color.GREEN
-                    it.vibrationPattern = LongArray(2) { 500 }
-                    it.enableVibration(true)
-                    it.setBypassDnd(prayerKey == PrayTime.FAJR.name || prayerKey == "B${PrayTime.FAJR.name}")
-                }
-                notificationManager?.createNotificationChannel(notificationChannel)
-            }
-
-
-            val cityName = cityName.value
-            val prayTimeName = prayerKey?.let { getStringForKey(it) } ?: "-"
-            val title = if (cityName == null) prayTimeName
-            else "$prayTimeName$spacedComma${getString(R.string.in_city_time, cityName)}"
-
-            var prayTimes = coordinates.value?.calculatePrayTimes() ?: return super.onStartCommand(
-                intent, flags, startId
-            )
-            prayTimes = prayTimeProvider.replace(prayTimes, Jdn.today())
-            val subtitle = when (prayerKey) {
-                PrayTime.FAJR.name -> listOf(PrayTime.SUNRISE, PrayTime.DHUHR)
-                PrayTime.DHUHR.name -> listOf(PrayTime.ASR, PrayTime.MAGHRIB)
-                PrayTime.ASR.name -> listOf(PrayTime.MAGHRIB, PrayTime.ISHA)
-                PrayTime.MAGHRIB.name -> listOf(PrayTime.ISHA)
-                PrayTime.ISHA.name -> listOf()
-                else -> listOf()
-            }.joinToString(" - ") {
-                getString(it.stringRes)
-                "${getString(it.stringRes)}: ${Clock(prayTimes[it].value).toFormattedString()}"
-            }
-
-            val stopIntent = Intent(this, NAthanNotification::class.java).apply {
-                action = ACTION_STOP
-            }
-            val stop = PendingIntent.getService(
-                this, 0, stopIntent, if (Build.VERSION.SDK_INT > Build.VERSION_CODES.M) {
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                } else PendingIntent.FLAG_UPDATE_CURRENT
-            )
-
-            val notificationBuilder = NotificationCompat.Builder(this, notificationChannelId)
-            notificationBuilder.setOngoing(true).setAutoCancel(true)
-                .setWhen(System.currentTimeMillis())
-                .setSilent(setting?.playType != 2)//silent if not just notification
-                .setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(subtitle)
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .addAction(R.drawable.ic_stop, getString(R.string.close), stop)
-
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                val cv = RemoteViews(applicationContext?.packageName, R.layout.custom_notification)
-                cv.setDirection(R.id.custom_notification_root, this.resources)
-                cv.setTextViewText(R.id.title, title)
-                if (subtitle.isEmpty()) {
-                    cv.setViewVisibility(R.id.body, View.GONE)
-                } else {
-                    cv.setTextViewText(R.id.body, subtitle)
-                }
-
-                notificationBuilder.setCustomContentView(cv)
-                    .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-            }
-
-            notificationManager?.notify(notificationId, notificationBuilder.build())
-
-            preventPhoneCallIntervention.startListener(this)
-            //########################################################## Play Athan
-            if (setting?.playType == 1) {
-                val isFajr = prayerKey == PrayTime.FAJR.name
-                var goMute = false
-
-                getSystemService<AudioManager>()?.let { audioManager ->
-                    originalVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
-                    audioManager.setStreamVolume(
-                        AudioManager.STREAM_ALARM, setting?.athanVolume ?: 1, 0
-                    )
-                    // Mute if system alarm is set to lowest, ringer mode is silent/vibration and it isn't Fajr
-                    if (originalVolume == 1 && !isFajr && audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL) goMute =
-                        true
-                }
-                if (!goMute) runCatching {
-                    val athanUri = getAthanUri(setting, prayerKey, this)
-                    runCatching {
-                        MediaPlayer.create(this, athanUri).duration.milliseconds
-                    }.onFailure(logException)
-                        .onSuccess { if (it < 30.seconds) stopAtHalfMinute = true }
-                    ringtone =
-                        RingtoneManager.getRingtone(this, getAthanUri(setting, prayerKey, this))
-                            .also {
-                                it.audioAttributes = AudioAttributes.Builder()
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                    .setUsage(AudioAttributes.USAGE_ALARM).build()
-                                it.play()
-                            }
-                }.onFailure(logException)
-                handler.postDelayed(stopTask, 10.seconds.inWholeMilliseconds)
-                if (setting?.isAscending == true) handler.post(ascendVolume)
-
-            }
-            return START_STICKY
+            return START_NOT_STICKY
         }
+
+        if (hasActiveCall()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        resetForNewStart()
+
+        prayerKey = intent.getStringExtra(KEY_EXTRA_PRAYER).orEmpty()
+        val currentSetting = findSetting(prayerKey) ?: run {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        setting = currentSetting
+        shouldPlayDua = shouldPlayDuaFor(prayerKey, currentSetting)
+        notificationManager = getSystemService()
+
+        val soundUri = getAthanUri(currentSetting, prayerKey, applicationContext)
+        grantNotificationSoundPermission(soundUri)
+        val notificationChannelId = ensureNotificationChannel()
+
+        val prayTimes = loadPrayTimes() ?: run {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val title = buildTitle()
+        val subtitle = buildSubtitle(prayTimes)
+        showNotification(notificationChannelId, title, subtitle, currentSetting.playType)
+
+        preventPhoneCallIntervention.startListener(this)
+        if (currentSetting.playType == 1) startAthanPlayback(currentSetting)
+
+        return START_STICKY
     }
 
     override fun onDestroy() {
         notificationManager?.cancel(notificationId)
-        if (originalVolume != -1) getSystemService<AudioManager>()?.setStreamVolume(
-            AudioManager.STREAM_ALARM, originalVolume, 0
-        )
-        if (alreadyStopped) return
+        if (alreadyStopped) {
+            super.onDestroy()
+            return
+        }
         alreadyStopped = true
-
-        ringtone?.stop()
         preventPhoneCallIntervention.stopListener()
-        runCatching {
-            doaPlayer?.let { doaPlayer ->
-                doaPlayer.stop()
-                doaPlayer.release()
-            }
-        }.onFailure(logException)
-
-        if (setting?.isAscending == true) handler.removeCallbacks(ascendVolume)
         handler.removeCallbacks(stopTask)
+        handler.removeCallbacks(ascendVolume)
+        restoreAlarmVolume()
+        stopRingtone()
+        releaseDoaPlayer()
         update(this, true)
         super.onDestroy()
     }
 
     private fun playDoa() {
-        isDoaPlayed = true
-        if (setting?.playDoa == true)//play doa
-            doaPlayer = MediaPlayer().apply {
-                runCatching {
-                    setDataSource(
-                        this@NAthanNotification, getDefaultDOAUri(this@NAthanNotification)
-                    )
-                    setAudioAttributes(
-                        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
-                    )
-                    prepare()
-                }.onFailure(logException)
-                start()
+        if (!shouldPlayDua || hasPlayedDua) {
+            stopSelf()
+            return
+        }
+        hasPlayedDua = true
+        releaseDoaPlayer()
+        doaPlayer = MediaPlayer().apply {
+            setOnCompletionListener { stopSelf() }
+            setOnErrorListener { _, _, _ ->
+                stopSelf()
+                true
             }
+            runCatching {
+                setDataSource(this@NAthanNotification, getDefaultDOAUri(this@NAthanNotification))
+                setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+                )
+                prepare()
+                start()
+            }.onFailure(logException).onFailure { stopSelf() }
+        }
+    }
+
+    private fun resetForNewStart() {
+        alreadyStopped = false
+        spentSeconds = 0
+        bFajrCount = 0
+        shouldPlayDua = false
+        hasPlayedDua = false
+        stopAtHalfMinute = false
+        targetAlarmVolume = MIN_ASCENDING_VOLUME
+        currentVolumeSteps = MIN_ASCENDING_VOLUME
+        handler.removeCallbacks(stopTask)
+        handler.removeCallbacks(ascendVolume)
+        preventPhoneCallIntervention.stopListener()
+        stopRingtone()
+        releaseDoaPlayer()
+        restoreAlarmVolume()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hasActiveCall(): Boolean = runCatching {
+        getSystemService<TelephonyManager>()?.callState?.let {
+            it != TelephonyManager.CALL_STATE_IDLE
+        } ?: false
+    }.onFailure(logException).getOrDefault(false)
+
+    private fun findSetting(prayerKey: String): AthanSetting? =
+        athanSettingsDB.athanSettingsDAO().getAllAthanSettings().find { prayerKey.contains(it.athanKey) }
+
+    private fun shouldPlayDuaFor(prayerKey: String, setting: AthanSetting): Boolean =
+        setting.playDoa && !prayerKey.startsWith("B") &&
+            !(prayerKey.startsWith("A") && prayerKey != PrayTime.ASR.name)
+
+    private fun grantNotificationSoundPermission(soundUri: Uri) {
+        runCatching {
+            grantUriPermission(
+                "com.android.systemui",
+                soundUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }.onFailure(logException)
+    }
+
+    private fun ensureNotificationChannel(): String {
+        val notificationChannelId = notificationId.toString()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val notificationChannel = NotificationChannel(
+                notificationChannelId,
+                getString(R.string.athan),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).also {
+                it.description = getString(R.string.athan)
+                it.enableLights(true)
+                it.lightColor = Color.GREEN
+                it.vibrationPattern = LongArray(2) { 500 }
+                it.enableVibration(true)
+                it.setBypassDnd(prayerKey == PrayTime.FAJR.name || prayerKey == BEFORE_FAJR_KEY)
+            }
+            notificationManager?.createNotificationChannel(notificationChannel)
+        }
+        return notificationChannelId
+    }
+
+    private fun loadPrayTimes(): PrayTimes? = coordinates?.calculatePrayTimes()?.let {
+        prayTimeProvider.replace(it, Jdn.today())
+    }
+
+    private fun buildTitle(): String {
+        val prayTimeName = getStringForKey(prayerKey).ifBlank { "-" }
+        return cityName?.let { "$prayTimeName$spacedComma${getString(R.string.in_city_time, it)}" }
+            ?: prayTimeName
+    }
+
+    private fun buildSubtitle(prayTimes: PrayTimes): String = upcomingTimesFor(prayerKey).joinToString(" - ") {
+        "${getString(it.stringRes)}: ${Clock(prayTimes[it].value).toFormattedString()}"
+    }
+
+    private fun upcomingTimesFor(prayerKey: String): List<PrayTime> = when (prayerKey) {
+        PrayTime.FAJR.name -> listOf(PrayTime.SUNRISE, PrayTime.DHUHR)
+        PrayTime.DHUHR.name -> listOf(PrayTime.ASR, PrayTime.MAGHRIB)
+        PrayTime.ASR.name -> listOf(PrayTime.MAGHRIB, PrayTime.ISHA)
+        PrayTime.MAGHRIB.name -> listOf(PrayTime.ISHA)
+        else -> emptyList()
+    }
+
+    private fun showNotification(
+        notificationChannelId: String,
+        title: String,
+        subtitle: String,
+        playType: Int,
+    ) {
+        val stopIntent = Intent(this, NAthanNotification::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            0,
+            stopIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        val notificationBuilder = NotificationCompat.Builder(this, notificationChannelId)
+            .setOngoing(true)
+            .setAutoCancel(true)
+            .setWhen(System.currentTimeMillis())
+            .setSilent(playType != 2)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(subtitle)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .addAction(R.drawable.ic_stop, getString(R.string.close), stopPendingIntent)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val contentView = RemoteViews(applicationContext.packageName, R.layout.custom_notification)
+            contentView.setDirection(R.id.custom_notification_root, resources)
+            contentView.setTextViewText(R.id.title, title)
+            if (subtitle.isEmpty()) {
+                contentView.setViewVisibility(R.id.body, View.GONE)
+            } else {
+                contentView.setTextViewText(R.id.body, subtitle)
+            }
+            notificationBuilder.setCustomContentView(contentView)
+                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+        }
+
+        notificationManager?.notify(notificationId, notificationBuilder.build())
+    }
+
+    private fun startAthanPlayback(currentSetting: AthanSetting) {
+        val audioManager = getSystemService<AudioManager>()
+        val goMute = audioManager?.let { manager ->
+            originalVolume = manager.getStreamVolume(AudioManager.STREAM_ALARM)
+            targetAlarmVolume = currentSetting.athanVolume.coerceIn(
+                0,
+                manager.getStreamMaxVolume(AudioManager.STREAM_ALARM),
+            )
+            currentVolumeSteps = if (currentSetting.isAscending) {
+                MIN_ASCENDING_VOLUME.coerceAtMost(targetAlarmVolume)
+            } else targetAlarmVolume
+            manager.setStreamVolume(AudioManager.STREAM_ALARM, currentVolumeSteps, 0)
+            originalVolume == 1 && prayerKey != PrayTime.FAJR.name &&
+                manager.ringerMode != AudioManager.RINGER_MODE_NORMAL
+        } ?: false
+
+        if (!goMute) {
+            runCatching {
+                val athanUri = getAthanUri(currentSetting, prayerKey, this)
+                stopAtHalfMinute = isShortPlayback(athanUri)
+                ringtone = RingtoneManager.getRingtone(this, athanUri)?.also {
+                    it.audioAttributes = AudioAttributes.Builder()
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .build()
+                    it.play()
+                }
+            }.onFailure(logException)
+        }
+
+        handler.postDelayed(stopTask, INITIAL_STOP_DELAY_SECONDS.seconds.inWholeMilliseconds)
+        if (currentSetting.isAscending) handler.post(ascendVolume)
+    }
+
+    private fun isShortPlayback(uri: Uri): Boolean {
+        var player: MediaPlayer? = null
+        return runCatching {
+            player = MediaPlayer.create(this, uri)
+            (player?.duration?.milliseconds ?: Duration.INFINITE) < SHORT_PLAYBACK_SECONDS.seconds
+        }.onFailure(logException).getOrDefault(false).also {
+            runCatching { player?.release() }.onFailure(logException)
+        }
+    }
+
+    private fun stopRingtone() {
+        runCatching { ringtone?.stop() }.onFailure(logException)
+        ringtone = null
+    }
+
+    private fun releaseDoaPlayer() {
+        runCatching {
+            doaPlayer?.stop()
+        }.onFailure(logException)
+        runCatching {
+            doaPlayer?.release()
+        }.onFailure(logException)
+        doaPlayer = null
+    }
+
+    private fun restoreAlarmVolume() {
+        if (originalVolume == -1) return
+        getSystemService<AudioManager>()?.setStreamVolume(AudioManager.STREAM_ALARM, originalVolume, 0)
+        originalVolume = -1
     }
 
 }//end of class NAthanNotification

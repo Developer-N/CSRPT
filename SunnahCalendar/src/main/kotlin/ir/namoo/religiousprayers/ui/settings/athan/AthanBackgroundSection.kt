@@ -43,10 +43,10 @@ import java.io.InputStream
 
 @Composable
 fun AthanBackgroundSection(
-    modifier: Modifier = Modifier,
     backgroundUri: String?,
     id: Int,
-    onSelectBackground: (String?) -> Unit
+    modifier: Modifier = Modifier,
+    onSelectBackground: (String?) -> Unit,
 ) {
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(

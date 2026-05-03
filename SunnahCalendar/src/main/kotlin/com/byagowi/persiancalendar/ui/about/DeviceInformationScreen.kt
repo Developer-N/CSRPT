@@ -14,8 +14,6 @@ import android.os.Build
 import android.view.InputDevice
 import android.view.RoundedCorner
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,10 +23,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.cutoutPath
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.mandatorySystemGestures
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeGestures
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.waterfall
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -58,7 +69,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.toSvg
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -89,6 +100,8 @@ import com.byagowi.persiancalendar.ui.utils.openHtmlInBrowser
 import com.byagowi.persiancalendar.ui.utils.shareTextFile
 import com.byagowi.persiancalendar.utils.logException
 import com.byagowi.persiancalendar.utils.showUnsupportedActionToast
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.html.body
 import kotlinx.html.h1
 import kotlinx.html.head
@@ -106,18 +119,41 @@ import kotlinx.html.unsafe
 import java.util.Locale
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 fun SharedTransitionScope.DeviceInformationScreen(
+    modifier: Modifier = Modifier,
     navigateUp: () -> Unit,
-    animatedContentScope: AnimatedContentScope,
 ) {
     val scrollBehavior = exitUntilCollapsedScrollBehavior()
-    Column(modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)) {
+    Column(modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection)) {
         val context = LocalContext.current
         val primaryColor = MaterialTheme.colorScheme.primary
         val activity = LocalActivity.current
+        val insets = listOf(
+            "captionBar" to WindowInsets.captionBar,
+            "displayCutout" to WindowInsets.displayCutout,
+            "ime" to WindowInsets.ime,
+            "mandatorySystemGestures" to WindowInsets.mandatorySystemGestures,
+            "navigationBars" to WindowInsets.navigationBars,
+            "statusBars" to WindowInsets.statusBars,
+            "systemBars" to WindowInsets.systemBars,
+            "systemGestures" to WindowInsets.systemGestures,
+            "tappableElement" to WindowInsets.tappableElement,
+            "waterfall" to WindowInsets.waterfall,
+            "safeDrawing" to WindowInsets.safeDrawing,
+            "safeGestures" to WindowInsets.safeGestures,
+            "safeContent" to WindowInsets.safeContent,
+        ).joinToString("\n") {
+            if (it.second.toString().startsWith(it.first)) "${it.second}" else {
+                "${it.first}: ${it.second}"
+            }
+        } + "\ncutoutPath: " + WindowInsets.cutoutPath?.toSvg(false)
         val items = remember(primaryColor) {
-            createItemsList(activity ?: return@remember emptyList(), primaryColor)
+            createItemsList(
+                activity ?: return@remember emptyList(),
+                primaryColor,
+                insets,
+            ).toImmutableList()
         }
         LargeTopAppBar(
             scrollBehavior = scrollBehavior,
@@ -125,7 +161,7 @@ fun SharedTransitionScope.DeviceInformationScreen(
             colors = appTopAppBarColors(),
             navigationIcon = { NavigationNavigateUpIcon(navigateUp) },
             actions = {
-                ShareActionButton(animatedContentScope) {
+                ShareActionButton {
                     context.shareTextFile(generateHtmlReport(items), "device.html", "text/html")
                 }
                 AppIconButton(
@@ -139,57 +175,55 @@ fun SharedTransitionScope.DeviceInformationScreen(
                     runCatching {
                         context.startActivity(
                             Intent(Intent.ACTION_MAIN).setClassName(
-                                "com.android.systemui", "com.android.systemui.egg.MLandActivity"
-                            ).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                "com.android.systemui", "com.android.systemui.egg.MLandActivity",
+                            ).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         )
                     }.onFailure(logException).onFailure { showUnsupportedActionToast(context) }
                 }
             },
         )
-        ScreenSurface(animatedContentScope) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Box {
-                    val listState = rememberLazyListState()
-                    LazyColumn(
-                        state = listState,
-                        contentPadding = WindowInsets.safeDrawing.only(
-                            sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-                        ).asPaddingValues(),
-                    ) {
-                        item {
-                            Box(
-                                Modifier
-                                    .padding(top = 16.dp)
-                                    .semantics(mergeDescendants = true) { hideFromAccessibility() }
-                                    .clearAndSetSemantics {},
-                            ) { OverviewTopBar(Modifier.padding(horizontal = 16.dp)) }
-                        }
-                        itemsIndexed(items) { i, item ->
-                            if (i > 0) HorizontalDivider(
-                                Modifier.padding(horizontal = 20.dp),
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = .5f)
-                            )
-                            Column(Modifier.padding(vertical = 4.dp, horizontal = 24.dp)) {
-                                Text(item.title, fontWeight = FontWeight.Bold)
-                                Row {
-                                    SelectionContainer {
-                                        when (val content = item.content) {
-                                            is AnnotatedString -> Text(content)
-                                            else -> Text(content.toString())
-                                        }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            ScreenSurface {
+                val listState = rememberLazyListState()
+                LazyColumn(
+                    state = listState,
+                    contentPadding = WindowInsets.safeDrawing.only(
+                        sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
+                    ).asPaddingValues(),
+                ) {
+                    item {
+                        Box(
+                            Modifier
+                                .padding(top = 16.dp)
+                                .semantics(mergeDescendants = true) { hideFromAccessibility() }
+                                .clearAndSetSemantics {},
+                        ) { OverviewTopBar(Modifier.padding(horizontal = 16.dp)) }
+                    }
+                    itemsIndexed(items) { i, item ->
+                        if (i > 0) HorizontalDivider(
+                            Modifier.padding(horizontal = 20.dp),
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = .5f),
+                        )
+                        Column(Modifier.padding(vertical = 4.dp, horizontal = 24.dp)) {
+                            Text(item.title, fontWeight = FontWeight.Bold)
+                            Row {
+                                SelectionContainer {
+                                    when (val content = item.content) {
+                                        is AnnotatedString -> Text(content)
+                                        else -> Text(content.toString())
                                     }
-                                    Spacer(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxWidth(),
-                                    )
-                                    Text(item.version)
                                 }
+                                Spacer(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                )
+                                Text(item.version)
                             }
                         }
                     }
-                    ScrollShadow(listState)
                 }
+                ScrollShadow(listState)
             }
         }
     }
@@ -201,28 +235,28 @@ private fun OverviewTopBar(modifier: Modifier = Modifier) {
     if (showScheduleDialog) ScheduleAlarm { showScheduleDialog = false }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
         val keyItems = remember {
-            listOf<Triple<ImageVector, String, (Activity) -> Unit>>(
+            persistentListOf(
                 Triple(Icons.Default.Android, Build.VERSION.RELEASE) { showScheduleDialog = true },
                 Triple(
-                    Icons.Default.Settings, "API " + Build.VERSION.SDK_INT, ::showSensorTestDialog
-                ),
-                Triple(
-                    Icons.Default.Motorcycle, Build.SUPPORTED_ABIS[0], ::showInputDeviceTestDialog
-                ),
-                Triple(
-                    Icons.Default.PermDeviceInformation, Build.MODEL, ::showColorPickerDialog
-                ),
+                    Icons.Default.Settings,
+                    "API " + Build.VERSION.SDK_INT,
+                ) { showScheduleDialog = true },
+                Triple(Icons.Default.Motorcycle, Build.SUPPORTED_ABIS[0]) {
+                    showScheduleDialog = true
+                },
+                Triple(Icons.Default.PermDeviceInformation, Build.MODEL) {
+                    showScheduleDialog = true
+                },
             )
         }
         var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
         keyItems.forEachIndexed { i, (icon, title, action) ->
-            val activity = LocalActivity.current
-            val clickHandler = remember { createEasterEggClickHandler(action) }
+            val clickHandler = createEasterEggClickHandler(action)
             NavigationRailItem(
                 selected = i == selectedIndex,
                 onClick = {
                     selectedIndex = i
-                    clickHandler(activity)
+                    clickHandler()
                 },
                 label = { Text(title) },
                 icon = {
@@ -238,26 +272,26 @@ private fun OverviewTopBar(modifier: Modifier = Modifier) {
 }
 
 // https://stackoverflow.com/a/52557989
-//fun <T> T.circularRevealFromMiddle() where T : View?, T : CircularRevealWidget {
-//    post {
-//        val viewWidth = width
-//        val viewHeight = height
-//        val diagonal = hypot(viewWidth.toDouble(), viewHeight.toDouble()).toInt()
-//        AnimatorSet().also {
-//            it.playTogether(
-//                CircularRevealCompat.createCircularReveal(
-//                    this, viewWidth / 2f, viewHeight / 2f, 10f, diagonal / 2f
-//                ),
-//                ObjectAnimator.ofArgb(
-//                    this,
-//                    CircularRevealWidget.CircularRevealScrimColorProperty.CIRCULAR_REVEAL_SCRIM_COLOR,
-//                    Color.GRAY, Color.TRANSPARENT
-//                )
-//            )
-//            it.duration = resources.getInteger(android.R.integer.config_longAnimTime).toLong()
-//        }.start()
-//    }
-//}
+// fun <T> T.circularRevealFromMiddle() where T : View?, T : CircularRevealWidget {
+//     post {
+//         val viewWidth = width
+//         val viewHeight = height
+//         val diagonal = hypot(viewWidth.toDouble(), viewHeight.toDouble()).toInt()
+//         AnimatorSet().also {
+//             it.playTogether(
+//                 CircularRevealCompat.createCircularReveal(
+//                     this, viewWidth / 2f, viewHeight / 2f, 10f, diagonal / 2f
+//                 ),
+//                 ObjectAnimator.ofArgb(
+//                     this,
+//                     CircularRevealWidget.CircularRevealScrimColorProperty.CIRCULAR_REVEAL_SCRIM_COLOR,
+//                     Color.GRAY, Color.TRANSPARENT
+//                 )
+//             )
+//             it.duration = resources.getInteger(android.R.integer.config_longAnimTime).toLong()
+//         }.start()
+//     }
+// }
 
 // @Language("AGSL")
 // private const val demoRuntimeShader = """
@@ -283,51 +317,51 @@ private fun OverviewTopBar(modifier: Modifier = Modifier) {
 // }
 // """
 
-//class CheckerBoard(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
-//    private val checkerBoard = createCheckerRoundedBoard(40f, 8f, Color.parseColor("#100A0A0A"))
-//    // private val startTime = System.nanoTime()
-//    // private val shader by lazy(LazyThreadSafetyMode.NONE) {
-//    //     runCatching {
-//    //         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@runCatching null
-//    //         RuntimeShader(demoRuntimeShader).also {
-//    //             val width = context.resources?.displayMetrics?.widthPixels?.toFloat() ?: 800f
-//    //             val height = context.resources?.displayMetrics?.heightPixels?.toFloat() ?: 800f
-//    //             it.setFloatUniform("iResolution", width, height)
-//    //         }
-//    //     }.onFailure(logException).getOrNull().debugAssertNotNull
-//    // }
-//    // private val shaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
-//    //     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-//    //         it.shader = shader
-//    //     }
-//    // }
+// class CheckerBoard(context: Context) : View(context) {
+//     private val checkerBoard = createCheckerRoundedBoard(40f, 8f, Color.parseColor("#100A0A0A"))
+//     // private val startTime = System.nanoTime()
+//     // private val shader by lazy(LazyThreadSafetyMode.NONE) {
+//     //     runCatching {
+//     //         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@runCatching null
+//     //         RuntimeShader(demoRuntimeShader).also {
+//     //             val width = context.resources?.displayMetrics?.widthPixels?.toFloat() ?: 800f
+//     //             val height = context.resources?.displayMetrics?.heightPixels?.toFloat() ?: 800f
+//     //             it.setFloatUniform("iResolution", width, height)
+//     //         }
+//     //     }.onFailure(logException).getOrNull().debugAssertNotNull
+//     // }
+//     // private val shaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
+//     //     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+//     //         it.shader = shader
+//     //     }
+//     // }
 //
-//    override fun onDraw(canvas: Canvas) {
-//        // if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-//        //     shader?.setFloatUniform("iTime", (System.nanoTime() - startTime) / 1e9f)
-//        //     canvas.drawPaint(shaderPaint)
-//        //     invalidate()
-//        // } else
-//        canvas.drawPaint(checkerBoard)
-//    }
-//}
+//     override fun onDraw(canvas: Canvas) {
+//         // if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+//         //     shader?.setFloatUniform("iTime", (System.nanoTime() - startTime) / 1e9f)
+//         //     canvas.drawPaint(shaderPaint)
+//         //     invalidate()
+//         // } else
+//         canvas.drawPaint(checkerBoard)
+//     }
+// }
 
 // https://stackoverflow.com/a/58471997
-//@Suppress("SameParameterValue")
-//private fun createCheckerRoundedBoard(
-//    tileSize: Float, r: Float, @ColorInt color: Int
-//) = Paint(Paint.ANTI_ALIAS_FLAG).also { paint ->
-//    val tileSize2x = tileSize.toInt() * 2
-//    val fill = Paint(Paint.ANTI_ALIAS_FLAG).also {
-//        it.style = Paint.Style.FILL
-//        it.color = color
-//    }
-//    val bitmap = createBitmap(tileSize2x, tileSize2x).applyCanvas {
-//        drawRoundRect(0f, 0f, tileSize, tileSize, r, r, fill)
-//        drawRoundRect(tileSize, tileSize, tileSize * 2f, tileSize * 2f, r, r, fill)
-//    }
-//    paint.shader = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-//}
+// @Suppress("SameParameterValue")
+// private fun createCheckerRoundedBoard(
+//     tileSize: Float, r: Float, @ColorInt color: Int
+// ) = Paint(Paint.ANTI_ALIAS_FLAG).also { paint ->
+//     val tileSize2x = tileSize.toInt() * 2
+//     val fill = Paint(Paint.ANTI_ALIAS_FLAG).also {
+//         it.style = Paint.Style.FILL
+//         it.color = color
+//     }
+//     val bitmap = createBitmap(tileSize2x, tileSize2x).applyCanvas {
+//         drawRoundRect(0f, 0f, tileSize, tileSize, r, r, fill)
+//         drawRoundRect(tileSize, tileSize, tileSize * 2f, tileSize * 2f, r, r, fill)
+//     }
+//     paint.shader = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+// }
 
 // https://stackoverflow.com/a/68822715
 // instead android.text.format.Formatter.formatShortFileSize() to control its locale
@@ -340,7 +374,7 @@ private fun humanReadableByteCountBin(bytes: Long): String = when {
 
 private data class Item(val title: String, val content: CharSequence?, val version: String = "")
 
-private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
+private fun createItemsList(activity: Activity, primaryColor: Color, insets: String) = listOf(
     Item("CPU Instructions Sets", Build.SUPPORTED_ABIS.joinToString(", ")),
     Item(
         "Android Version",
@@ -355,7 +389,7 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
             "%d*%d pixels".format(
                 Locale.ENGLISH,
                 activity.resources?.displayMetrics?.widthPixels ?: 0,
-                activity.resources?.displayMetrics?.heightPixels ?: 0
+                activity.resources?.displayMetrics?.heightPixels ?: 0,
             )
         },
         "%.1fHz".format(
@@ -363,7 +397,10 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
             ActivityCompat.getDisplayOrDefault(activity).refreshRate,
         ),
     ),
-    Item("DPI", activity.resources?.displayMetrics?.densityDpi?.toString()),
+    Item(
+        "DPI",
+        "${activity.resources?.displayMetrics?.densityDpi}, xdpi: ${activity.resources?.displayMetrics?.xdpi}, ydpi: ${activity.resources?.displayMetrics?.ydpi}",
+    ),
     Item("Available Processors", Runtime.getRuntime()?.availableProcessors()?.toString()),
     Item("Instruction Architecture", Build.DEVICE),
     Item("Manufacturer", Build.MANUFACTURER),
@@ -384,11 +421,15 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
         "RAM",
         buildString {
             val activityManager = activity.getSystemService<ActivityManager>()
-            appendLine(humanReadableByteCountBin(ActivityManager.MemoryInfo().also {
-                activityManager?.getMemoryInfo(it)
-            }.totalMem))
+            appendLine(
+                humanReadableByteCountBin(
+                    ActivityManager.MemoryInfo().also {
+                        activityManager?.getMemoryInfo(it)
+                    }.totalMem,
+                ),
+            )
             append("Is Low Ram Device: ${activityManager?.isLowRamDevice}")
-        }
+        },
     ),
     Item(
         "Battery",
@@ -398,7 +439,7 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
                 "Charge Counter" to BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER,
                 "Current Avg" to BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE,
                 "Current Now" to BatteryManager.BATTERY_PROPERTY_CURRENT_NOW,
-                "Energy Counter" to BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER
+                "Energy Counter" to BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER,
             ).map { (title: String, id: Int) -> "$title: ${it.getLongProperty(id)}" }
         }?.joinToString("\n"),
     ),
@@ -414,10 +455,11 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
                 "Safe Inset Right" to cutout.safeInsetRight,
                 "Safe Inset Bottom" to cutout.safeInsetBottom,
                 "Safe Inset Left" to cutout.safeInsetLeft,
-                "Rects" to cutout.boundingRects.joinToString(",")
+                "Rects" to cutout.boundingRects.joinToString(","),
             ).joinToString("\n") { (key, value) -> "$key: $value" }
         } else "None",
     ),
+    Item("Insets", insets),
     Item(
         "Display Rounded Corners",
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) run {
@@ -458,7 +500,7 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
                     |Initiating Package Signing Info: $initiatingPackageSigningInfo
                     |Installer Package Name: ${
                         @Suppress("DEPRECATION") activity.packageManager?.getInstallerPackageName(
-                            activity.packageName
+                            activity.packageName,
                         ).orEmpty()
                     }
                     """.trimMargin("|").trim()
@@ -471,19 +513,19 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
     Item(
         "Sensors",
         activity.getSystemService<SensorManager>()?.getSensorList(Sensor.TYPE_ALL)
-            ?.joinToString("\n")
+            ?.joinToString("\n"),
     ),
     Item("Input Device", InputDevice.getDeviceIds().map(InputDevice::getDevice).joinToString()),
     Item(
-        "System Features", activity.packageManager?.systemAvailableFeatures?.joinToString("\n")
+        "System Features", activity.packageManager?.systemAvailableFeatures?.joinToString("\n"),
     ),
 ) + (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) listOf(
     Item(
         "Is Cross Window Blur Enabled",
-        activity.window?.windowManager?.isCrossWindowBlurEnabled.toString()
-    )
+        activity.window?.windowManager?.isCrossWindowBlurEnabled.toString(),
+    ),
 ) else emptyList()) + (runCatching {
-    // Quick Kung-fu to create a gl context, https://stackoverflow.com/a/27092070
+    // Quick kung fu to create a gl context, https://stackoverflow.com/a/27092070
     val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
     val versions = IntArray(2)
     EGL14.eglInitialize(display, versions, 0, versions, 1)
@@ -496,7 +538,7 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
         EGL14.EGL_OPENGL_ES2_BIT,
         EGL14.EGL_SURFACE_TYPE,
         EGL14.EGL_PBUFFER_BIT,
-        EGL14.EGL_NONE
+        EGL14.EGL_NONE,
     )
     val configs = arrayOfNulls<EGLConfig?>(1)
     val configsCount = IntArray(1)
@@ -506,16 +548,17 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
             display,
             configs[0],
             intArrayOf(EGL14.EGL_WIDTH, 64, EGL14.EGL_HEIGHT, 64, EGL14.EGL_NONE),
-            0
+            0,
         )
         EGL14.eglMakeCurrent(
-            display, surf, surf, EGL14.eglCreateContext(
+            display, surf, surf,
+            EGL14.eglCreateContext(
                 display,
                 configs[0],
                 EGL14.EGL_NO_CONTEXT,
                 intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE),
-                0
-            )
+                0,
+            ),
         )
     }
     listOf(
@@ -524,7 +567,7 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
             (listOf(
                 "GL_VERSION" to GLES20.GL_VERSION,
                 "GL_RENDERER" to GLES20.GL_RENDERER,
-                "GL_VENDOR" to GLES20.GL_VENDOR
+                "GL_VENDOR" to GLES20.GL_VENDOR,
             ).map { (title: String, id: Int) -> "$title: ${GLES20.glGetString(id)}" } + listOf(
                 "GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS" to GLES20.GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS,
                 "GL_MAX_CUBE_MAP_TEXTURE_SIZE" to GLES20.GL_MAX_CUBE_MAP_TEXTURE_SIZE,
@@ -536,7 +579,7 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
                 "GL_MAX_VERTEX_ATTRIBS" to GLES20.GL_MAX_VERTEX_ATTRIBS,
                 "GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS" to GLES20.GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS,
                 "GL_MAX_VERTEX_UNIFORM_VECTORS" to GLES20.GL_MAX_VERTEX_UNIFORM_VECTORS,
-                "GL_MAX_VIEWPORT_DIMS" to GLES20.GL_MAX_VIEWPORT_DIMS
+                "GL_MAX_VIEWPORT_DIMS" to GLES20.GL_MAX_VIEWPORT_DIMS,
             ).map { (title: String, id: Int) ->
                 val intBuffer = IntArray(1)
                 GLES10.glGetIntegerv(id, intBuffer, 0)
@@ -555,15 +598,15 @@ private fun createItemsList(activity: Activity, primaryColor: Color) = listOf(
                         LinkAnnotation.Url(
                             url = it.replace(
                                 regex,
-                                "https://www.khronos.org/registry/OpenGL/extensions/$1/$1_$2.txt"
+                                "https://www.khronos.org/registry/OpenGL/extensions/$1/$1_$2.txt",
                             ),
                             styles = TextLinkStyles(
                                 SpanStyle(
                                     color = primaryColor,
                                     textDecoration = TextDecoration.Underline,
-                                )
+                                ),
                             ),
-                        )
+                        ),
                     ) { append(it) }
                 }
             },

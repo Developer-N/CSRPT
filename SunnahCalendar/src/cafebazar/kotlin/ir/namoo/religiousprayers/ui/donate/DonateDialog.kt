@@ -27,7 +27,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,8 +59,7 @@ import java.util.Calendar
 @Composable
 fun DonateDialog(onDismiss: () -> Unit, copyCardNumber: () -> Unit) {
     val context = LocalContext.current
-    val numeral by numeral.collectAsState()
-    val activity = LocalActivity.current as ComponentActivity
+    val activity = LocalActivity.current as? ComponentActivity
     val scrollState = rememberScrollState()
     val clipboardManager = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -213,10 +211,11 @@ fun DonateDialog(onDismiss: () -> Unit, copyCardNumber: () -> Unit) {
 
 private fun purchase(
     context: Context,
-    activity: ComponentActivity,
+    activity: ComponentActivity?,
     productID: String,
     payment: Payment
 ) {
+    activity ?: return
     val purchaseRequest = PurchaseRequest(
         productId = productID,
         payload = "PAYLOAD"

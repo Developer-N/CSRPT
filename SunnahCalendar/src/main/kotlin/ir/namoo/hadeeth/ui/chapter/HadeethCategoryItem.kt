@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,12 +22,9 @@ import ir.namoo.hadeeth.repository.CategoryEntity
 
 @Composable
 fun HadeethCategoryItem(
-    category: CategoryEntity,
-    onItemClicked: (String) -> Unit,
-    modifier: Modifier = Modifier
+    category: CategoryEntity, onItemClicked: (String) -> Unit, modifier: Modifier = Modifier
 ) {
     val hadeethsCount by animateFloatAsState(targetValue = category.hadeethsCount.toFloat())
-    val numeral by numeral.collectAsState()
     Column(
         modifier = modifier
             .fillMaxWidth()

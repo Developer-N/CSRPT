@@ -34,7 +34,7 @@ class AzkarRepository(private val azkarDB: AzkarDB) {
     suspend fun updateAzkarChapter(azkarChapter: AzkarChapter) {
         runCatching {
             azkarDB.azkarDao().updateAzkarChapter(azkarChapter)
-        }.onFailure { logException }
+        }.onFailure(logException)
     }
 
 }

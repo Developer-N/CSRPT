@@ -1,60 +1,65 @@
 [versions]
-agp = "8.13.1"
+agp = "9.2.0"
 android-test = "1.7.0"
 android-test-runner = "1.7.0"
-androidx-activity = "1.12.0"
-androidx-core = "1.17.0"
-androidx-navigation = "2.9.6"
+androidx-activity = "1.13.0"
+androidx-core = "1.18.0"
 androidx-test-ext-junit = "1.3.0"
 astronomy = "61dc07020aaa6885d2c7f688a4d82beaf6edb9ef" # is equal to v2.1.19
-browser = "1.9.0"
-compose-bom = "2025.11.01"
+browser = "1.10.0"
+compose-bom = "2026.04.01"
 coroutines = "1.10.2"
-datastore = "1.2.0"
-dynamicanimation = "1.1.0"
+datastore = "1.2.1"
+espresso = "3.7.0"
 junit = "4.13.2"
-junit-runner = "1.14.1"
-junit5 = "6.0.1"
-kotlin = "2.2.21"
-kotlinpoet = "2.2.0"
+junit-runner = "1.14.4"
+junit5 = "6.0.3"
+kotlin = "2.3.21"
+kotlinpoet = "2.3.0"
+kotlinx-collections-immutable = "0.4.0"
 kotlinx-html-jvm = "0.12.0"
-kotlinx-serialization-json = "1.9.0"
+kotlinx-serialization = "1.11.0"
 lifecycle = "2.10.0"
+nav3-core = "1.1.1"
 openlocationcode = "1.0.4"
 persiancalendar-calculator = "64d264a2c4c9eff6e7c060c3ff0bff0b15879f0e"
-persiancalendar-calendar = "652d510f7075daf0ca66a778287d87205196b34d"
-persiancalendar-praytimes = "57299c1efd720d61467dfaf5d86b0ef785117fa8"
+persiancalendar-calendar = "6e54d1ce5044bf751ed1c0ef8faa9c4a95b55ee3"
+persiancalendar-praytimes = "619fd6fa2b61fea91f266b7c6d37dba48a6138df"
 persiancalendar-qr = "58da9a077e1acc2ba80b43635533117fea462c7b"
-work-manager = "2.11.0"
-watchface-complications-data-source-ktx = "1.2.1"
-wear-compose = "1.5.5"
-wear-protolayout = "1.3.0"
-wear-tiles = "1.5.0"
+slack-compose-lint-checks = "1.4.2"
+work-manager = "2.11.2"
+watchface-complications-data-source-ktx = "1.3.0"
+wear-compose = "1.6.1"
+wear-protolayout = "1.4.0"
+wear-tiles = "1.6.0"
 wear-tooling-preview = "1.0.0"
+lint = "32.2.0"
+spotless = "8.4.0"
 
 gms = "4.4.4"
-firebase-bom = "34.6.0"
+firebase-bom = "34.12.0"
 firebase-pref = "2.0.2"
-crashlytics = "3.0.6"
+crashlytics = "3.0.7"
 
-ksp = "2.3.0"
+ksp = "2.3.7"
 room = "2.8.4"
-multidex = "2.0.1"
 
-koin-bom = "4.1.1"
-ktor = "3.3.3"
+koin-bom = "4.2.1"
+ktor = "3.4.3"
 logback = "3.0.0"
-landscapist-bom = "2.6.1"
-media = "1.8.0"
+landscapist-bom = "2.9.7"
+media = "1.10.0"
 gms-location = "21.3.0"
 appcompanist-permissions = "0.37.3"
 poolakey = "2.2.0"
 myket-billing-client = "1.18"
-coil = "3.3.0"
+coil = "3.4.0"
 
 [libraries]
 activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "androidx-activity" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidx-core" }
+androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "nav3-core" }
+androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-ui", version.ref = "nav3-core" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-test-ext-junit" }
 astronomy = { group = "com.github.cosinekitty", name = "astronomy", version.ref = "astronomy" }
 browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
@@ -63,24 +68,25 @@ compose-activity = { group = "androidx.activity", name = "activity-compose", ver
 compose-animation = { group = "androidx.compose.animation", name = "animation-graphics-android" }
 compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3" }
-compose-navigation = { group = "androidx.navigation", name = "navigation-compose", version.ref = "androidx-navigation" }
 compose-runtime = { group = "androidx.compose.runtime", name = "runtime" }
 compose-ui = { group = "androidx.compose.ui", name = "ui" }
 compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
-dynamicanimation = { group = "androidx.dynamicanimation", name = "dynamicanimation", version.ref = "dynamicanimation" }
+espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 junit-jupiter-api = { group = "org.junit.jupiter", name = "junit-jupiter-api", version.ref = "junit5" }
 junit-jupiter-engine = { group = "org.junit.jupiter", name = "junit-jupiter-engine", version.ref = "junit5" }
 junit-jupiter-params = { group = "org.junit.jupiter", name = "junit-jupiter-params", version.ref = "junit5" }
 junit-platform-runner = { group = "org.junit.platform", name = "junit-platform-runner", version.ref = "junit-runner" }
 kotlinpoet = { group = "com.squareup", name = "kotlinpoet", version.ref = "kotlinpoet" }
+kotlinx-collections-immutable = { group = "org.jetbrains.kotlinx", name = "kotlinx-collections-immutable", version.ref = "kotlinx-collections-immutable" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-html-jvm = { group = "org.jetbrains.kotlinx", name = "kotlinx-html-jvm", version.ref = "kotlinx-html-jvm" }
-kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization-json" }
+kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycle" }
 lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 lifecycle-service = { group = "androidx.lifecycle", name = "lifecycle-service", version.ref = "lifecycle" }
@@ -89,6 +95,7 @@ persiancalendar-calculator = { group = "com.github.persian-calendar", name = "ca
 persiancalendar-calendar = { group = "com.github.persian-calendar", name = "calendar", version.ref = "persiancalendar-calendar" }
 persiancalendar-praytimes = { group = "com.github.persian-calendar", name = "praytimes", version.ref = "persiancalendar-praytimes" }
 persiancalendar-qr = { group = "com.github.persian-calendar", name = "qr", version.ref = "persiancalendar-qr" }
+slack-compose-lint-checks = { group = "com.slack.lint.compose", name = "compose-lint-checks", version.ref = "slack-compose-lint-checks" }
 test-core-ktx = { group = "androidx.test", name = "core-ktx", version.ref = "android-test" }
 test-rules = { group = "androidx.test", name = "rules", version.ref = "android-test" }
 test-runner = { group = "androidx.test", name = "runner", version.ref = "android-test-runner" }
@@ -97,12 +104,14 @@ wear-tooling-preview = { group = "androidx.wear", name = "wear-tooling-preview",
 wear-watchface-complications-data-source-ktx = { group = "androidx.wear.watchface", name = "watchface-complications-data-source-ktx", version.ref = "watchface-complications-data-source-ktx" }
 wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-foundation", version.ref = "wear-compose" }
 wear-compose-material3 = { group = "androidx.wear.compose", name = "compose-material3", version.ref = "wear-compose" }
-wear-compose-navigation = { group = "androidx.wear.compose", name = "compose-navigation", version.ref = "wear-compose" }
+wear-compose-navigation3 = { group = "androidx.wear.compose", name = "compose-navigation3", version.ref = "wear-compose" }
 wear-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 wear-protolayout-material3 = { group = "androidx.wear.protolayout", name = "protolayout-material3", version.ref = "wear-protolayout" }
 wear-tiles = { group = "androidx.wear.tiles", name = "tiles", version.ref = "wear-tiles" }
+lint-api = { group = "com.android.tools.lint", name = "lint-api", version.ref = "lint" }
+lint-checks = { group = "com.android.tools.lint", name = "lint-checks", version.ref = "lint" }
+lint-tests = { group = "com.android.tools.lint", name = "lint-tests", version.ref = "lint" }
 
-multidex = { group = "androidx.multidex", name = "multidex", version.ref = "multidex" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-paging = { group = "androidx.room", name = "room-paging", version.ref = "room" }
@@ -150,17 +159,17 @@ firebase-inappmessaging = { group = "com.google.firebase", name = "firebase-inap
 
 [plugins]
 com-android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-plugin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 kotlin-plugin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 
 google-gms = { id = "com.google.gms.google-services", version.ref = "gms" }
 firebase-pref = { id = "com.google.firebase.firebase-perf", version.ref = "firebase-pref" }
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "crashlytics" }
-kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 
 [bundles]
 lifecycle = ["lifecycle-runtime-ktx", "lifecycle-service"]

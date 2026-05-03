@@ -7,11 +7,9 @@ data class MonthColors(
     val contentColor: Color,
     val appointments: Color,
     val holidays: Color,
-    val eventIndicator: Color,
-    val currentDay: Color,
-    val textDaySelected: Color,
-    val indicator: Color,
-    val holidaysCircle: Color,
+    val todayOutline: Color,
+    val indicatorFill: Color,
+    val holidaysFill: Color,
 ) {
     val colorTextDayName = contentColor.copy(alpha = AppBlendAlpha)
 }

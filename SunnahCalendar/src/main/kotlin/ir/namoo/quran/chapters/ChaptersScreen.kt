@@ -1,11 +1,11 @@
+@file:Suppress("ModifierParameter")
+
 package ir.namoo.quran.chapters
 
 import android.annotation.SuppressLint
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -75,7 +75,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.text.isDigitsOnly
-import androidx.navigation.NavHostController
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.ui.common.AppDropdownMenuItem
@@ -85,7 +84,11 @@ import com.byagowi.persiancalendar.ui.common.ScrollShadow
 import com.byagowi.persiancalendar.ui.common.ThreeDotsDropdownMenu
 import com.byagowi.persiancalendar.ui.theme.appTopAppBarColors
 import com.byagowi.persiancalendar.ui.utils.materialCornerExtraLargeTop
-import ir.namoo.quran.utils.chapterException
+import ir.namoo.quran.chapters.data.ChapterEntity
+import ir.namoo.quran.db.LastVisitedEntity
+import ir.namoo.quran.db.LastVisitedPageEntity
+import ir.namoo.quran.home.Screen
+import ir.namoo.quran.sura.data.QuranEntity
 import ir.namoo.quran.utils.getWordsForSearch
 import ir.namoo.religiousprayers.ui.shared.NothingFoundUIElement
 import ir.namoo.religiousprayers.ui.shared.SearchAppBar
@@ -95,44 +98,39 @@ import org.koin.androidx.compose.koinViewModel
 import java.io.File
 
 @SuppressLint("SdCardPath")
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.ChaptersScreen(
-    animatedContentScope: AnimatedContentScope,
-    openDrawer: () -> Unit,
-    navController: NavHostController,
+    openNavigationRail: () -> Unit,
+    navigateToSura: (Screen.Sura) -> Unit,
     checkDBFile: () -> Unit,
-    viewModel: ChapterViewModel = koinViewModel()
+    modifier: Modifier = Modifier,
+    viewModel: ChapterViewModel = koinViewModel(),
 ) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val numeral by numeral.collectAsState()
     LaunchedEffect(key1 = Unit) {
         viewModel.loadData()
     }
 
-    val isLoading by viewModel.isLoading.collectAsState()
-    val chapters = viewModel.chapterList
-    val qcfChapters = viewModel.qcfChapters
-    val lastVisitedList = viewModel.lastVisitedList
-    val lastVisitedPages = viewModel.lastVisitedPages
-    val pageType by viewModel.pageType.collectAsState()
-    val isFavShowing by viewModel.isFavShowing.collectAsState()
-    val bookmarkedVerse by viewModel.bookmarkedVerse.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
+    val chapters = uiState.chapterList
+    val qcfChapters = uiState.qcfChapters
+    val lastVisitedList = uiState.lastVisitedList
+    val lastVisitedPages = uiState.lastVisitedPages
 
     var isSearchBarOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    val filteredChapters by remember {
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isDigitsOnly() && searchQuery.isNotEmpty()) {
+            delay(1000)
+            listState.animateScrollToItem(searchQuery.toInt() - 1)
+        }
+    }
+    val filteredChapters: List<ChapterEntity> by remember(searchQuery, chapters) {
         derivedStateOf {
             when {
                 searchQuery.isEmpty() -> chapters
-                searchQuery.isDigitsOnly() -> {
-                    if (searchQuery.isNotEmpty()) scope.launch {
-                        delay(1000)
-                        listState.animateScrollToItem(searchQuery.toInt() - 1)
-                    }
-                    chapters
-                }
+                searchQuery.isDigitsOnly() -> chapters
 
                 searchQuery.startsWith("fav") -> chapters.filter { it.fav == 1 }
                 searchQuery == "default" -> chapters.sortedBy { it.sura }
@@ -145,103 +143,108 @@ fun SharedTransitionScope.ChaptersScreen(
         }
     }
 
-    Scaffold(topBar = {
-        AnimatedVisibility(
-            visible = !isSearchBarOpen, enter = expandVertically(), exit = shrinkVertically()
-        ) {
-            DefaultAppBar(
-                animatedContentScope = animatedContentScope,
-                openDrawer = openDrawer,
-                isFavShowing = isFavShowing,
-                onShowBookmarkClick = { show ->
-                    searchQuery = if (show) "fav" else ""
-                    viewModel.showFav(show)
-                },
-                query = searchQuery,
-                onQuery = { searchQuery = it },
-                scrollToTop = {
-                    scope.launch {
-                        delay(1000)
-                        listState.animateScrollToItem(0)
-                    }
-                },
-                openSearchBar = {
-                    if (isFavShowing) viewModel.showFav(false)
-                    if (searchQuery.isNotEmpty()) searchQuery = ""
-                    if (listState.firstVisibleItemIndex > 1) scope.launch {
-                        listState.animateScrollToItem(0)
-                    }
-                    isSearchBarOpen = true
-                },
-                navigateToPage = {
-                    viewModel.navigateToPage(it, navController)
-                },
-                navigateToJuz = {
-                    viewModel.navigateToJuz(it, navController)
-                },
-                navigateToHizb = {
-                    viewModel.navigateToHizb(it, navController)
-                })
-        }
-        AnimatedVisibility(
-            visible = isSearchBarOpen, enter = expandVertically(), exit = shrinkVertically()
-        ) {
-            SearchAppBar(
-                query = searchQuery,
-                updateQuery = { searchQuery = it },
-                closeSearchBar = { isSearchBarOpen = false })
-        }
-    }) { paddingValues ->
+    Scaffold(
+        topBar = {
+            AnimatedVisibility(
+                visible = !isSearchBarOpen, enter = expandVertically(), exit = shrinkVertically(),
+            ) {
+                DefaultAppBar(
+                    openNavigationRail = openNavigationRail,
+                    isFavShowing = uiState.isFavShowing,
+                    onShowBookmarkClick = { show ->
+                        searchQuery = if (show) "fav" else ""
+                        viewModel.showFav(show)
+                    },
+                    query = searchQuery,
+                    onQuery = { searchQuery = it },
+                    scrollToTop = {
+                        scope.launch {
+                            delay(1000)
+                            listState.animateScrollToItem(0)
+                        }
+                    },
+                    openSearchBar = {
+                        if (uiState.isFavShowing) viewModel.showFav(false)
+                        if (searchQuery.isNotEmpty()) searchQuery = ""
+                        if (listState.firstVisibleItemIndex > 1) scope.launch {
+                            listState.animateScrollToItem(0)
+                        }
+                        isSearchBarOpen = true
+                    },
+                    navigateToPage = {
+                        viewModel.navigateToPage(it, navigateToSura)
+                    },
+                    navigateToJuz = {
+                        viewModel.navigateToJuz(it, navigateToSura)
+                    },
+                    navigateToHizb = {
+                        viewModel.navigateToHizb(it, navigateToSura)
+                    },
+                )
+            }
+            AnimatedVisibility(
+                visible = isSearchBarOpen, enter = expandVertically(), exit = shrinkVertically(),
+            ) {
+                SearchAppBar(
+                    query = searchQuery,
+                    updateQuery = { searchQuery = it },
+                    closeSearchBar = { isSearchBarOpen = false },
+                )
+            }
+        },
+    ) { paddingValues ->
         Surface(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
                 .padding(top = paddingValues.calculateTopPadding()),
-            shape = materialCornerExtraLargeTop()
+            shape = materialCornerExtraLargeTop(),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(4.dp)
-                    .padding(bottom = paddingValues.calculateBottomPadding())
+                    .padding(bottom = paddingValues.calculateBottomPadding()),
             ) {
-                AnimatedVisibility(visible = isLoading) {
+                AnimatedVisibility(visible = uiState.isLoading) {
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp, horizontal = 16.dp),
-                        strokeCap = StrokeCap.Round
+                        strokeCap = StrokeCap.Round,
                     )
                 }
-                AnimatedVisibility(visible = chapters.isNotEmpty() && !isFavShowing && !isSearchBarOpen) {
+                AnimatedVisibility(visible = chapters.isNotEmpty() && !uiState.isFavShowing && !isSearchBarOpen) {
                     LazyRow(
-                        modifier = Modifier.fillMaxWidth(), state = rememberLazyListState().apply {
-                            scope.launch {
-                                animateScrollToItem(0)
-                            }
-                        }) {
-                        bookmarkedVerse?.let { verse ->
+                        modifier = Modifier.fillMaxWidth(),
+                        state = rememberLazyListState(),
+                    ) {
+                        uiState.bookmarkedVerse?.let { verse: QuranEntity ->
                             item {
                                 ElevatedButton(
                                     modifier = Modifier.padding(horizontal = 2.dp),
-                                    onClick = { navController.navigate("sura/${verse.surahID}/${verse.verseID}") }) {
+                                    onClick = {
+                                        navigateToSura(Screen.Sura(verse.surahID, verse.verseID))
+                                    },
+                                ) {
                                     Icon(
-                                        imageVector = Icons.Default.Book, contentDescription = ""
+                                        imageVector = Icons.Default.Book, contentDescription = "",
                                     )
-                                    AnimatedContent(targetState = verse) { v ->
+                                    AnimatedContent(targetState = verse, label = "bookmarkedVerse") { v: QuranEntity ->
                                         Text(
                                             text = chapters.find { it.sura == v.surahID }?.nameArabic + (" " + stringResource(
-                                                id = R.string.aya
+                                                id = R.string.aya,
                                             ) + " " + numeral.format(v.verseID)),
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = MaterialTheme.typography.bodyMedium.fontSize
+                                            fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                                         )
                                     }
                                 }
                             }
                         }
-                        if (pageType == 0 && lastVisitedList.isNotEmpty()) items(
+                        if (uiState.pageType == 0 && lastVisitedList.isNotEmpty()) items(
                             items = lastVisitedList,
-                            key = { it.id }) { last ->
+                            key = { last: LastVisitedEntity -> last.id },
+                        ) { last: LastVisitedEntity ->
                             ElevatedButton(
                                 modifier = Modifier
                                     .padding(horizontal = 2.dp)
@@ -250,24 +253,28 @@ fun SharedTransitionScope.ChaptersScreen(
                                         fadeOutSpec = null,
                                         placementSpec = spring(
                                             dampingRatio = Spring.DampingRatioMediumBouncy,
-                                            stiffness = Spring.StiffnessLow
-                                        )
+                                            stiffness = Spring.StiffnessLow,
+                                        ),
                                     ),
-                                onClick = { navController.navigate("sura/${last.suraID}/${last.ayaID}") }) {
+                                onClick = {
+                                    navigateToSura(Screen.Sura(last.suraID, last.ayaID))
+                                },
+                            ) {
                                 Text(
                                     text = chapters.find { it.sura == last.suraID }?.nameArabic + (" " + stringResource(
-                                        id = R.string.aya
+                                        id = R.string.aya,
                                     ) + " " + numeral.format(
-                                        last.ayaID
+                                        last.ayaID,
                                     )),
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize
+                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                                 )
                             }
                         }
-                        else if (pageType == 1 && lastVisitedPages.isNotEmpty()) items(
+                        else if (uiState.pageType == 1 && lastVisitedPages.isNotEmpty()) items(
                             items = lastVisitedPages,
-                            key = { it.id }) { page ->
+                            key = { page: LastVisitedPageEntity -> page.id },
+                        ) { page: LastVisitedPageEntity ->
                             ElevatedButton(
                                 modifier = Modifier
                                     .padding(horizontal = 2.dp)
@@ -276,55 +283,59 @@ fun SharedTransitionScope.ChaptersScreen(
                                         fadeOutSpec = null,
                                         placementSpec = spring(
                                             dampingRatio = Spring.DampingRatioMediumBouncy,
-                                            stiffness = Spring.StiffnessLow
-                                        )
-                                    ), onClick = {
-                                    viewModel.navigateToPage(page.page, navController)
-                                }) {
+                                            stiffness = Spring.StiffnessLow,
+                                        ),
+                                    ),
+                                onClick = {
+                                    viewModel.navigateToPage(page.page, navigateToSura)
+                                },
+                            ) {
                                 Text(
                                     text = numeral.format(stringResource(R.string.page) + " ${page.page}"),
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize
+                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                                 )
                             }
                         }
                     }
                 }
-                AnimatedVisibility(visible = !isLoading && searchQuery.isEmpty() && chapters.isEmpty()) {
+                AnimatedVisibility(visible = !uiState.isLoading && searchQuery.isEmpty() && chapters.isEmpty()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         val context = LocalContext.current
-                        Button(onClick = {
-                            File("/data/data/${context.packageName}/databases/quran_v3.db").let {
-                                if (it.exists()) it.delete()
-                            }
-                            File("/data/data/${context.packageName}/databases/quran_v3.db-shm").let {
-                                if (it.exists()) it.delete()
-                            }
-                            File("/data/data/${context.packageName}/databases/quran_v3.db-wal").let {
-                                if (it.exists()) it.delete()
-                            }
-                            checkDBFile()
-                        }) {
+                        Button(
+                            onClick = {
+                                File("/data/data/${context.packageName}/databases/quran_v3.db").let {
+                                    if (it.exists()) it.delete()
+                                }
+                                File("/data/data/${context.packageName}/databases/quran_v3.db-shm").let {
+                                    if (it.exists()) it.delete()
+                                }
+                                File("/data/data/${context.packageName}/databases/quran_v3.db-wal").let {
+                                    if (it.exists()) it.delete()
+                                }
+                                checkDBFile()
+                            },
+                        ) {
                             Text(
                                 text = stringResource(id = R.string.load_quran_chapter_error),
                                 textAlign = TextAlign.Center,
-                                fontSize = 18.sp
+                                fontSize = 18.sp,
                             )
                         }
 
-                        chapterException?.let {
+                        uiState.loadError?.let { error: Throwable ->
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Text(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(4.dp),
-                                    text = it.message + "\n" + it.toString()
+                                    text = error.message + "\n" + error,
                                 )
                             }
                         }
@@ -332,13 +343,16 @@ fun SharedTransitionScope.ChaptersScreen(
                 }
                 LazyColumn(state = listState) {
                     if (filteredChapters.isNotEmpty() && qcfChapters.isNotEmpty()) itemsIndexed(
-                        filteredChapters, key = { _, chapter -> chapter.sura }) { index, chapter ->
+                        items = filteredChapters,
+                        key = { _: Int, chapter: ChapterEntity -> chapter.sura },
+                    ) { index: Int, chapter: ChapterEntity ->
                         QuranChapterItem(
                             modifier = Modifier.animateItem(
-                                fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(
+                                fadeInSpec = null, fadeOutSpec = null,
+                                placementSpec = spring(
                                     dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessLow
-                                )
+                                    stiffness = Spring.StiffnessLow,
+                                ),
                             ),
                             chapter = chapter,
                             rowID = index + 1,
@@ -349,8 +363,9 @@ fun SharedTransitionScope.ChaptersScreen(
                                 viewModel.updateFav(chapter)
                             },
                             cardClick = {
-                                navController.navigate("sura/${chapter.sura}/1")
-                            })
+                                navigateToSura(Screen.Sura(chapter.sura, 1))
+                            },
+                        )
                     }
                     else if (searchQuery.isNotEmpty()) item {
                         NothingFoundUIElement()
@@ -359,17 +374,20 @@ fun SharedTransitionScope.ChaptersScreen(
             }
         }
     }
-    BackHandler(enabled = isSearchBarOpen) {
-        isSearchBarOpen = false
-        if (searchQuery.isNotEmpty()) searchQuery = ""
+    PredictiveBackHandler(enabled = isSearchBarOpen) { progress ->
+        runCatching {
+            progress.collect { }
+        }.onSuccess {
+            isSearchBarOpen = false
+            if (searchQuery.isNotEmpty()) searchQuery = ""
+        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedTransitionScope.DefaultAppBar(
-    animatedContentScope: AnimatedContentScope,
-    openDrawer: () -> Unit,
+    openNavigationRail: () -> Unit,
     isFavShowing: Boolean,
     onShowBookmarkClick: (Boolean) -> Unit,
     query: String,
@@ -378,115 +396,135 @@ fun SharedTransitionScope.DefaultAppBar(
     openSearchBar: () -> Unit,
     navigateToPage: (Int) -> Unit,
     navigateToJuz: (Int) -> Unit,
-    navigateToHizb: (Int) -> Unit
+    navigateToHizb: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     var showSortDialog by remember { mutableStateOf(false) }
     var showGoToPageDialog by remember { mutableStateOf(false) }
     var showGoToJuzDialog by remember { mutableStateOf(false) }
     var showGoToHizbDialog by remember { mutableStateOf(false) }
-    val numeral by numeral.collectAsState()
-    TopAppBar(title = {
-        Text(text = stringResource(id = R.string.chapter))
-    }, navigationIcon = {
-        NavigationOpenNavigationRailIcon(animatedContentScope, openDrawer)
-    }, colors = appTopAppBarColors(), actions = {
-        // Favorite
-        AnimatedContent(
-            targetState = isFavShowing, transitionSpec = {
-                if (isFavShowing) slideInHorizontally(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    )
-                ) { -it } togetherWith slideOutHorizontally { it }
-                else slideInHorizontally(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    )
-                ) { it } togetherWith slideOutHorizontally { -it }
-            }) {
-            AppIconButton(
-                icon = if (it) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                title = stringResource(id = R.string.favorite)
-            ) {
-                onShowBookmarkClick(!isFavShowing)
-            }
-        }
-        //Search
-        AppIconButton(
-            icon = Icons.Filled.Search, title = stringResource(id = R.string.search)
-        ) {
-            openSearchBar()
-        }
-        //More ...
-        ThreeDotsDropdownMenu(animatedContentScope) { closeMenu ->
-            //Chapter Sort
-            AppDropdownMenuItem(
-                text = { Text(text = stringResource(id = R.string.sort_order)) },
-                onClick = {
-                    showSortDialog = true
-                    closeMenu()
+    TopAppBar(
+        modifier = modifier,
+        title = {
+            Text(text = stringResource(id = R.string.chapter))
+        },
+        navigationIcon = {
+            NavigationOpenNavigationRailIcon(openNavigationRail)
+        },
+        colors = appTopAppBarColors(),
+        actions = {
+            // Favorite
+            AnimatedContent(
+                targetState = isFavShowing,
+                transitionSpec = {
+                    if (isFavShowing) slideInHorizontally(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                    ) { -it } togetherWith slideOutHorizontally { it }
+                    else slideInHorizontally(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                    ) { it } togetherWith slideOutHorizontally { -it }
                 },
-                trailingIcon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Default.Sort,
-                        contentDescription = "",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                })
+            ) {
+                AppIconButton(
+                    icon = if (it) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    title = stringResource(id = R.string.favorite),
+                ) {
+                    onShowBookmarkClick(!isFavShowing)
+                }
+            }
+            //Search
+            AppIconButton(
+                icon = Icons.Filled.Search, title = stringResource(id = R.string.search),
+            ) {
+                openSearchBar()
+            }
+            //More ...
+            ThreeDotsDropdownMenu { closeMenu ->
+                //Chapter Sort
+                AppDropdownMenuItem(
+                    text = { Text(text = stringResource(id = R.string.sort_order)) },
+                    onClick = {
+                        showSortDialog = true
+                        closeMenu()
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Default.Sort,
+                            contentDescription = "",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                )
 
-            //Go to Page
-            AppDropdownMenuItem(text = {
-                Text(text = stringResource(id = R.string.go_to_page))
-            }, onClick = {
-                showGoToPageDialog = true
-                closeMenu()
-            }, trailingIcon = {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Default.Shortcut,
-                    contentDescription = "",
-                    tint = MaterialTheme.colorScheme.primary
+                //Go to Page
+                AppDropdownMenuItem(
+                    text = {
+                        Text(text = stringResource(id = R.string.go_to_page))
+                    },
+                    onClick = {
+                        showGoToPageDialog = true
+                        closeMenu()
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Default.Shortcut,
+                            contentDescription = "",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
                 )
-            })
-            //Go to Juz
-            AppDropdownMenuItem(text = {
-                Text(text = stringResource(id = R.string.go_to_juz))
-            }, onClick = {
-                showGoToJuzDialog = true
-                closeMenu()
-            }, trailingIcon = {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Default.Shortcut,
-                    contentDescription = "",
-                    tint = MaterialTheme.colorScheme.primary
+                //Go to Juz
+                AppDropdownMenuItem(
+                    text = {
+                        Text(text = stringResource(id = R.string.go_to_juz))
+                    },
+                    onClick = {
+                        showGoToJuzDialog = true
+                        closeMenu()
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Default.Shortcut,
+                            contentDescription = "",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
                 )
-            })
-            //Go to hizb
-            AppDropdownMenuItem(text = {
-                Text(text = stringResource(id = R.string.go_to_hizb))
-            }, onClick = {
-                showGoToHizbDialog = true
-                closeMenu()
-            }, trailingIcon = {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Default.Shortcut,
-                    contentDescription = "",
-                    tint = MaterialTheme.colorScheme.primary
+                //Go to hizb
+                AppDropdownMenuItem(
+                    text = {
+                        Text(text = stringResource(id = R.string.go_to_hizb))
+                    },
+                    onClick = {
+                        showGoToHizbDialog = true
+                        closeMenu()
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Default.Shortcut,
+                            contentDescription = "",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
                 )
-            })
-        }
+            }
 
-    })
+        },
+    )
     //SortDialog
     if (showSortDialog) {
         val sortList = arrayOf(
-            context.getString(R.string.default_sort),
-            context.getString(R.string.alphabet_sort),
-            context.getString(R.string.revelation_sort),
-            context.getString(R.string.aya_inc_sort),
-            context.getString(R.string.aya_dec_sort)
+            stringResource(R.string.default_sort),
+            stringResource(R.string.alphabet_sort),
+            stringResource(R.string.revelation_sort),
+            stringResource(R.string.aya_inc_sort),
+            stringResource(R.string.aya_dec_sort),
         )
         AlertDialog(
             onDismissRequest = { showSortDialog = false },
@@ -498,50 +536,53 @@ fun SharedTransitionScope.DefaultAppBar(
             text = {
                 LazyColumn {
                     itemsIndexed(items = sortList, key = { index, _ -> index }) { index, item ->
-                        TextButton(modifier = Modifier.fillMaxWidth(), onClick = {
-                            showSortDialog = false
-                            when (index) {
-                                0 -> onQuery("default")
-                                1 -> onQuery("alphabet")
-                                2 -> onQuery("revelation")
-                                3 -> onQuery("ayaIncrease")
-                                4 -> onQuery("ayaDecrease")
-                            }
-                            scrollToTop()
-                        }) {
+                        TextButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                showSortDialog = false
+                                when (index) {
+                                    0 -> onQuery("default")
+                                    1 -> onQuery("alphabet")
+                                    2 -> onQuery("revelation")
+                                    3 -> onQuery("ayaIncrease")
+                                    4 -> onQuery("ayaDecrease")
+                                }
+                                scrollToTop()
+                            },
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     modifier = Modifier,
                                     text = item,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 when (query) {
                                     "" -> if (index == 0) Icon(
-                                        imageVector = Icons.Default.Check, contentDescription = ""
+                                        imageVector = Icons.Default.Check, contentDescription = "",
                                     )
 
                                     "default" -> if (index == 0) Icon(
-                                        imageVector = Icons.Default.Check, contentDescription = ""
+                                        imageVector = Icons.Default.Check, contentDescription = "",
                                     )
 
                                     "alphabet" -> if (index == 1) Icon(
-                                        imageVector = Icons.Default.Check, contentDescription = ""
+                                        imageVector = Icons.Default.Check, contentDescription = "",
                                     )
 
                                     "revelation" -> if (index == 2) Icon(
-                                        imageVector = Icons.Default.Check, contentDescription = ""
+                                        imageVector = Icons.Default.Check, contentDescription = "",
                                     )
 
                                     "ayaIncrease" -> if (index == 3) Icon(
-                                        imageVector = Icons.Default.Check, contentDescription = ""
+                                        imageVector = Icons.Default.Check, contentDescription = "",
                                     )
 
                                     "ayaDecrease" -> if (index == 4) Icon(
-                                        imageVector = Icons.Default.Check, contentDescription = ""
+                                        imageVector = Icons.Default.Check, contentDescription = "",
                                     )
 
                                     else -> Unit
@@ -554,7 +595,8 @@ fun SharedTransitionScope.DefaultAppBar(
             title = { Text(text = stringResource(id = R.string.chapter_sort_dialog_title)) },
             icon = {
                 Icon(imageVector = Icons.AutoMirrored.Default.Sort, contentDescription = "")
-            })
+            },
+        )
     }
 
     //GoToPage Dialog
@@ -562,50 +604,63 @@ fun SharedTransitionScope.DefaultAppBar(
         var pageNumber by remember { mutableStateOf("") }
         var isCorrectPage by remember { mutableStateOf(false) }
 
-        AlertDialog(onDismissRequest = { showGoToPageDialog = false }, title = {
-            Text(text = stringResource(id = R.string.select_page))
-        }, confirmButton = {
-            TextButton(onClick = {
-                showGoToPageDialog = false
-                navigateToPage(pageNumber.toInt())
-            }, enabled = isCorrectPage) {
-                Text(
-                    text = stringResource(id = R.string.go_to_page),
-                    fontWeight = FontWeight.SemiBold
+        AlertDialog(
+            onDismissRequest = { showGoToPageDialog = false },
+            title = {
+                Text(text = stringResource(id = R.string.select_page))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showGoToPageDialog = false
+                        navigateToPage(pageNumber.toInt())
+                    },
+                    enabled = isCorrectPage,
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.go_to_page),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGoToPageDialog = false }) {
+                    Text(
+                        text = stringResource(id = R.string.cancel),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
+            text = {
+                TextField(
+                    value = pageNumber,
+                    onValueChange = {
+                        pageNumber = it
+                        isCorrectPage =
+                            pageNumber.isNotEmpty() && pageNumber.isDigitsOnly() && pageNumber.toInt() > 0 && pageNumber.toInt() <= 604
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    label = { Text(text = stringResource(id = R.string.page)) },
+                    isError = !isCorrectPage,
+                    supportingText = {
+                        AnimatedVisibility(visible = !isCorrectPage) {
+                            Text(text = numeral.format(stringResource(id = R.string.page_out_of_bounds)))
+                        }
+                    },
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        errorIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                    ),
                 )
-            }
-        }, dismissButton = {
-            TextButton(onClick = { showGoToPageDialog = false }) {
-                Text(text = stringResource(id = R.string.cancel), fontWeight = FontWeight.SemiBold)
-            }
-        }, text = {
-            TextField(
-                value = pageNumber,
-                onValueChange = {
-                    pageNumber = it
-                    isCorrectPage =
-                        pageNumber.isNotEmpty() && pageNumber.isDigitsOnly() && pageNumber.toInt() > 0 && pageNumber.toInt() <= 604
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                label = { Text(text = stringResource(id = R.string.page)) },
-                isError = !isCorrectPage,
-                supportingText = {
-                    AnimatedVisibility(visible = !isCorrectPage) {
-                        Text(text = numeral.format(stringResource(id = R.string.page_out_of_bounds)))
-                    }
-                },
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    errorIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent
-                )
-            )
-        }, icon = {
-            Icon(imageVector = Icons.AutoMirrored.Default.Shortcut, contentDescription = "")
-        })
+            },
+            icon = {
+                Icon(imageVector = Icons.AutoMirrored.Default.Shortcut, contentDescription = "")
+            },
+        )
 
     }
 
@@ -613,56 +668,74 @@ fun SharedTransitionScope.DefaultAppBar(
     if (showGoToJuzDialog) {
         val juz = mutableListOf<String>()
         for (i in 1..30) juz.add(numeral.format(i))
-        AlertDialog(onDismissRequest = { showGoToJuzDialog = false }, confirmButton = {
-            TextButton(onClick = { showGoToJuzDialog = false }) {
-                Text(text = stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
-            }
-        }, text = {
-            Box {
-                val state = rememberLazyListState()
-                LazyColumn(state = state) {
-                    itemsIndexed(items = juz, key = { index, _ -> index }) { index, item ->
-                        AppDropdownMenuItem(text = {
-                            Text(text = item, fontWeight = FontWeight.SemiBold)
-                        }, onClick = {
-                            showGoToJuzDialog = false
-                            navigateToJuz(index + 1)
-                        })
-                    }
+        AlertDialog(
+            onDismissRequest = { showGoToJuzDialog = false },
+            confirmButton = {
+                TextButton(onClick = { showGoToJuzDialog = false }) {
+                    Text(text = stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
                 }
-                ScrollShadow(listState = state)
-            }
-        }, title = { Text(text = stringResource(id = R.string.select_juz)) }, icon = {
-            Icon(imageVector = Icons.AutoMirrored.Default.Shortcut, contentDescription = "")
-        })
+            },
+            text = {
+                Box {
+                    val state = rememberLazyListState()
+                    LazyColumn(state = state) {
+                        itemsIndexed(items = juz, key = { index, _ -> index }) { index, item ->
+                            AppDropdownMenuItem(
+                                text = {
+                                    Text(text = item, fontWeight = FontWeight.SemiBold)
+                                },
+                                onClick = {
+                                    showGoToJuzDialog = false
+                                    navigateToJuz(index + 1)
+                                },
+                            )
+                        }
+                    }
+                    ScrollShadow(listState = state)
+                }
+            },
+            title = { Text(text = stringResource(id = R.string.select_juz)) },
+            icon = {
+                Icon(imageVector = Icons.AutoMirrored.Default.Shortcut, contentDescription = "")
+            },
+        )
     }
 
     //GoToHizb Dialog
     if (showGoToHizbDialog) {
         val hizb = mutableListOf<String>()
         for (i in 1..120) hizb.add(numeral.format(i))
-        AlertDialog(onDismissRequest = { showGoToHizbDialog = false }, confirmButton = {
-            TextButton(onClick = { showGoToHizbDialog = false }) {
-                Text(text = stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
-            }
-        }, text = {
-            Box {
-                val state = rememberLazyListState()
-                LazyColumn(state = state) {
-                    itemsIndexed(items = hizb, key = { index, _ -> index }) { index, item ->
-                        AppDropdownMenuItem(text = {
-                            Text(text = item, fontWeight = FontWeight.SemiBold)
-                        }, onClick = {
-                            showGoToHizbDialog = false
-                            navigateToHizb(index + 1)
-                        })
-                    }
+        AlertDialog(
+            onDismissRequest = { showGoToHizbDialog = false },
+            confirmButton = {
+                TextButton(onClick = { showGoToHizbDialog = false }) {
+                    Text(text = stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
                 }
-                ScrollShadow(listState = state)
-            }
-        }, title = { Text(text = stringResource(id = R.string.select_hizb)) }, icon = {
-            Icon(imageVector = Icons.AutoMirrored.Default.Shortcut, contentDescription = "")
-        })
+            },
+            text = {
+                Box {
+                    val state = rememberLazyListState()
+                    LazyColumn(state = state) {
+                        itemsIndexed(items = hizb, key = { index, _ -> index }) { index, item ->
+                            AppDropdownMenuItem(
+                                text = {
+                                    Text(text = item, fontWeight = FontWeight.SemiBold)
+                                },
+                                onClick = {
+                                    showGoToHizbDialog = false
+                                    navigateToHizb(index + 1)
+                                },
+                            )
+                        }
+                    }
+                    ScrollShadow(listState = state)
+                }
+            },
+            title = { Text(text = stringResource(id = R.string.select_hizb)) },
+            icon = {
+                Icon(imageVector = Icons.AutoMirrored.Default.Shortcut, contentDescription = "")
+            },
+        )
     }
 }
 

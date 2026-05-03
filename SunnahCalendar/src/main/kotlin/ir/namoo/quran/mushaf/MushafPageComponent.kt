@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,7 +43,6 @@ fun MushafPageComponent(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val numeral by numeral.collectAsState()
     val font = fontFamily ?: FontFamily(pageState.getFont(context))
     val lineHeightSp = (fontSizeSp * 1.7f).sp
     val suraMarkers = remember { mutableListOf<Pair<Int, Int>>() }

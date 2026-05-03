@@ -28,16 +28,22 @@ abstract class AzkarDB : RoomDatabase() {
     abstract fun azkarDao(): AzkarDAO
 
     companion object {
+        private const val DATABASE_NAME = "azkarv2.db"
+        private const val DATABASE_ARCHIVE_NAME = "azkarv2.zip"
+        private const val DATABASE_ARCHIVE_PASSWORD = "@zKa6"
+
         private var instance: AzkarDB? = null
 
         fun getInstance(context: Context): AzkarDB {
-            if (!File("/data/data/" + context.packageName.toString() + "/databases/azkarv2.db").exists()) {
-                copyDB(context)
-                unzip(context)
+            val appContext = context.applicationContext
+            val databaseFile = appContext.getDatabasePath(DATABASE_NAME)
+            if (!databaseFile.exists()) {
+                copyDB(appContext)
+                unzip(appContext)
             }
             return instance ?: synchronized(AzkarDB::class) {
                 val db = Room.databaseBuilder(
-                    context.applicationContext, AzkarDB::class.java, "azkarv2.db"
+                    appContext, AzkarDB::class.java, DATABASE_NAME
                 ).addMigrations(MIGRATION_1_2).build()
                 instance = db
                 db
@@ -52,21 +58,24 @@ abstract class AzkarDB : RoomDatabase() {
         }
 
         private fun copyDB(context: Context): Boolean = runCatching {
-            val dis = File("/data/data/${context.packageName}/databases")
-            if (!dis.exists()) dis.mkdir()
-            val outPutFile = File("/data/data/${context.packageName}/databases/azkarv2.zip")
-            val fileOutputStream = FileOutputStream(outPutFile)
-            context.assets.open("azkarv2.zip").copyTo(fileOutputStream)
-            fileOutputStream.close()
+            val databasesDirectory = context.getDatabasePath(DATABASE_NAME).parentFile ?: return false
+            if (!databasesDirectory.exists()) databasesDirectory.mkdirs()
+            val outPutFile = File(databasesDirectory, DATABASE_ARCHIVE_NAME)
+            context.assets.open(DATABASE_ARCHIVE_NAME).use { inputStream ->
+                FileOutputStream(outPutFile).use { outputStream ->
+                    inputStream.copyTo(outputStream)
+                }
+            }
             true
         }.onFailure(logException).getOrDefault(false)
 
 
         private fun unzip(context: Context): Boolean = runCatching {
-            ZipFile(
-                "/data/data/${context.packageName}/databases/azkarv2.zip", ("@zKa6").toCharArray()
-            ).extractAll("/data/data/${context.packageName}/databases/")
-            File("/data/data/${context.packageName}/databases/azkarv2.zip").delete()
+            val databasesDirectory = context.getDatabasePath(DATABASE_NAME).parentFile ?: return false
+            val archiveFile = File(databasesDirectory, DATABASE_ARCHIVE_NAME)
+            ZipFile(archiveFile, DATABASE_ARCHIVE_PASSWORD.toCharArray())
+                .extractAll(databasesDirectory.absolutePath)
+            archiveFile.delete()
             true
         }.onFailure(logException).getOrDefault(false)
     }

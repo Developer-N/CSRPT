@@ -41,6 +41,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.byagowi.persiancalendar.R
+import ir.namoo.commons.model.CityModel
 import ir.namoo.religiousprayers.ui.shared.LoadingUIElement
 import ir.namoo.religiousprayers.ui.shared.NothingFoundUIElement
 import org.koin.androidx.compose.koinViewModel
@@ -63,21 +65,27 @@ import org.koin.androidx.compose.koinViewModel
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun IntroDownloadLocationScreen(
-    viewModel: IntroDownloadViewModel = koinViewModel(),
     startMainActivity: () -> Unit,
-    goToCustomLocation: () -> Unit
+    goToCustomLocation: () -> Unit,
+    modifier: Modifier= Modifier,
+    viewModel: IntroDownloadViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
-    val isLoading by viewModel.isLoading.collectAsState()
-    val addedCities = viewModel.addedCityModel
-    var query by remember { mutableStateOf("") }
-    val downloadingCityID by viewModel.downloadingCityID.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
+    var query by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
+    val normalizedQuery = query.trim()
 
-    val filteredCities by remember {
+    val filteredCities by remember(uiState.cities, normalizedQuery) {
         derivedStateOf {
-            if (query.isEmpty()) addedCities
-            else addedCities.filter { it.name.contains(query) }
+            if (normalizedQuery.isEmpty()) uiState.cities
+            else uiState.cities.filter { it.name.contains(normalizedQuery, ignoreCase = true) }
+        }
+    }
+
+    val startDownload: (CityModel) -> Unit = { city ->
+        if (uiState.downloadingCityId == -1 && !uiState.isLoading) {
+            viewModel.downloadAndStart(context, city, startMainActivity)
         }
     }
 
@@ -85,7 +93,7 @@ fun IntroDownloadLocationScreen(
         viewModel.loadData()
     }
     ElevatedCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(8.dp)
             .animateContentSize(
@@ -114,7 +122,7 @@ fun IntroDownloadLocationScreen(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 value = query,
                 onValueChange = { query = it },
-                enabled = downloadingCityID == -1 && !isLoading,
+                enabled = uiState.downloadingCityId == -1 && !uiState.isLoading,
                 label = { Text(text = stringResource(id = R.string.search)) },
                 trailingIcon = {
                     IconButton(onClick = {
@@ -142,12 +150,14 @@ fun IntroDownloadLocationScreen(
                 )
             )
             AnimatedVisibility(
-                visible = isLoading, enter = slideInVertically(), exit = shrinkVertically()
+                visible = uiState.isLoading,
+                enter = slideInVertically(),
+                exit = shrinkVertically(),
             ) {
                 LoadingUIElement()
             }
 
-            AnimatedVisibility(visible = !isLoading && query.isEmpty() && addedCities.isEmpty()) {
+            AnimatedVisibility(visible = !uiState.isLoading && normalizedQuery.isEmpty() && uiState.cities.isEmpty()) {
                 ElevatedButton(
                     modifier = Modifier.padding(
                         16.dp
@@ -179,10 +189,8 @@ fun IntroDownloadLocationScreen(
                                     )
                                 )
                                 .padding(2.dp)
-                                .clickable(enabled = downloadingCityID == -1, onClick = {
-                                    if (downloadingCityID == -1) viewModel.downloadAndStart(
-                                        context, city, startMainActivity
-                                    )
+                                .clickable(enabled = uiState.downloadingCityId == -1 && !uiState.isLoading, onClick = {
+                                    startDownload(city)
                                 }), shape = MaterialTheme.shapes.extraLarge
                         ) {
                             Row(
@@ -200,17 +208,15 @@ fun IntroDownloadLocationScreen(
                                 )
                                 AnimatedVisibility(
                                     modifier = Modifier.padding(8.dp),
-                                    visible = downloadingCityID == city.id
+                                    visible = uiState.downloadingCityId == city.id
                                 ) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(32.dp), strokeCap = StrokeCap.Round
                                     )
                                 }
-                                AnimatedVisibility(visible = downloadingCityID != city.id) {
+                                AnimatedVisibility(visible = uiState.downloadingCityId != city.id) {
                                     IconButton(onClick = {
-                                        if (downloadingCityID == -1) viewModel.downloadAndStart(
-                                            context, city, startMainActivity
-                                        )
+                                        startDownload(city)
                                     }) {
                                         Icon(
                                             imageVector = Icons.Filled.CloudDownload,
@@ -223,10 +229,10 @@ fun IntroDownloadLocationScreen(
                         }
                     }
                 }
-            } else if (!isLoading && query.isNotEmpty()) NothingFoundUIElement()
+            } else if (!uiState.isLoading && normalizedQuery.isNotEmpty()) NothingFoundUIElement()
 
             AnimatedVisibility(
-                visible = !isLoading && addedCities.isEmpty(),
+                visible = !uiState.isLoading && uiState.cities.isEmpty(),
                 enter = slideInVertically(),
                 exit = shrinkVertically()
             ) {
@@ -235,7 +241,10 @@ fun IntroDownloadLocationScreen(
                 ) {
                     Button(onClick = { goToCustomLocation() }) {
                         Text(text = stringResource(id = R.string.custom_location))
-                        Icon(imageVector = Icons.Filled.LocationOn, contentDescription = "location")
+                        Icon(
+                            imageVector = Icons.Filled.LocationOn,
+                            contentDescription = stringResource(id = R.string.location),
+                        )
                     }
                 }
             }

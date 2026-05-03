@@ -21,27 +21,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoreButton(title: String, action: () -> Unit) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(title) } },
-        state = rememberTooltipState()
-    ) {
-        Box(
-            Modifier
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { action() }
-                .padding(horizontal = 12.dp, vertical = 1.dp),
+fun MoreButton(
+    title: String,
+    modifier: Modifier = Modifier,
+    action: () -> Unit,
+) {
+    Box(modifier) {
+        @OptIn(ExperimentalMaterial3Api::class) TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+            tooltip = { PlainTooltip { Text(title) } },
+            state = rememberTooltipState(),
         ) {
-            Icon(
-                Icons.Default.MoreHoriz,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-                contentDescription = title,
-            )
+            Box(
+                Modifier
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { action() }
+                    .padding(horizontal = 12.dp, vertical = 1.dp),
+            ) {
+                Icon(
+                    Icons.Default.MoreHoriz,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                    contentDescription = title,
+                )
+            }
         }
     }
 }

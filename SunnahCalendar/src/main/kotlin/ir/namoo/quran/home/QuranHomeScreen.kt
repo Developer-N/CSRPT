@@ -1,24 +1,23 @@
 package ir.namoo.quran.home
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AppShortcut
@@ -29,39 +28,37 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.ModalWideNavigationRail
 import androidx.compose.material3.ShapeDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.WideNavigationRailDefaults
+import androidx.compose.material3.WideNavigationRailItem
+import androidx.compose.material3.WideNavigationRailItemDefaults
+import androidx.compose.material3.WideNavigationRailState
+import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+import androidx.compose.ui.unit.sp
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import com.byagowi.persiancalendar.R
-import com.byagowi.persiancalendar.ui.theme.appCrossfadeSpec
-import com.byagowi.persiancalendar.ui.utils.isLight
+import com.byagowi.persiancalendar.ui.common.ScrollShadow
+import com.byagowi.persiancalendar.ui.theme.animateColor
 import ir.namoo.quran.bookmarks.BookmarksScreen
 import ir.namoo.quran.chapters.ChaptersScreen
 import ir.namoo.quran.download.DownloadScreen
@@ -71,215 +68,251 @@ import ir.namoo.quran.search.SearchScreen
 import ir.namoo.quran.settings.SettingsScreen
 import ir.namoo.quran.sura.SuraScreen
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun QuranHomeScreen(
+    reload: () -> Unit,
+    finish: () -> Unit,
+    createShortcut: () -> Unit,
     startSura: Int = -1,
     startAya: Int = -1,
     pageType: Int = 1,
-    reload: () -> Unit,
-    exit: () -> Unit,
-    createShortcut: () -> Unit,
     checkFiles: () -> Unit
 ) {
-    val navController = rememberNavController()
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val backStack = rememberNavBackStack(Screen.getScreen(startSura, startAya))
+    val railState = rememberWideNavigationRailState()
+    AppNavigationRail(railState, backStack, finish, createShortcut)
     SharedTransitionLayout {
-        ModalNavigationDrawer(
-            drawerState = drawerState,
-            drawerContent = {
-                ModalDrawerSheet(windowInsets = WindowInsets(0, 0, 0, 0)) {
-                    run {
-                        val isBackgroundColorLight = MaterialTheme.colorScheme.background.isLight
-                        val isSurfaceColorLight = MaterialTheme.colorScheme.surface.isLight
-                        val needsVisibleStatusBarPlaceHolder =
-                            !isBackgroundColorLight && isSurfaceColorLight
-                        Spacer(
-                            Modifier
-                                .fillMaxWidth()
-                                .then(
-                                    if (needsVisibleStatusBarPlaceHolder) Modifier.background(
-                                        Brush.verticalGradient(
-                                            0f to Color(0x70000000), 1f to Color.Transparent
-                                        )
-                                    ) else Modifier
-                                )
-                                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
-                        )
-                    }
-
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        //Header
-                        Row(
-                            modifier = Modifier.padding(8.dp, 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Image(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(ShapeDefaults.ExtraLarge),
-                                painter = painterResource(id = R.drawable.quran_drawer),
-                                contentDescription = stringResource(
-                                    id = R.string.quran
-                                ),
-                                contentScale = ContentScale.FillWidth
-
-                            )
-                        }
-                        // Items
-                        navItems.forEach { (id, icon, title) ->
-                            NavigationDrawerItem(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                icon = {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                },
-                                label = {
-                                    AnimatedContent(
-                                        targetState = stringResource(title),
-                                        label = "title",
-                                        transitionSpec = appCrossfadeSpec,
-                                    ) { state -> Text(state) }
-                                },
-                                selected = navBackStackEntry?.destination?.route == id,
-                                onClick = {
-                                    when (id) {
-                                        exitRoute -> exit()
-                                        shortcutRoute -> {
-                                            createShortcut()
-                                            scope.launch { drawerState.close() }
-                                        }
-
-                                        else -> scope.launch {
-                                            drawerState.close()
-                                            if (navBackStackEntry?.destination?.route != id) {
-                                                navController.navigate(id)
-                                            }
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.systemBars))
-                    }
-                }
+        val coroutineScope = rememberCoroutineScope()
+        val openNavigationRail: () -> Unit = { coroutineScope.launch { railState.expand() } }
+        fun NavKey.navigate() = backStack.add(this)
+        fun NavKey.navigateUp() {
+            // If we aren't in the screen that this wasn't supposed to be called, just ignore, happens while transition
+            if (this != backStack.lastOrNull()) return
+            if (backStack.size > 1) backStack.removeLastOrNull() else finish()
+        }
+        NavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeLastOrNull() },
+            predictivePopTransitionSpec = {
+                ContentTransform(fadeIn(), fadeOut())
             },
-        ) {
-            NavHost(navController = navController, startDestination = chapterRoute) {
-                //Chapters Screen
-                composable(route = chapterRoute) {
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+            ),
+            entryProvider = entryProvider {
+                entry<Screen.Chapter> {
                     ChaptersScreen(
-                        this, { scope.launch { drawerState.open() } }, navController, checkFiles
+                        openNavigationRail = openNavigationRail,
+                        navigateToSura = { sura -> sura.navigate() },
+                        checkDBFile = checkFiles
                     )
                 }
-                //Sura Screen
-                composable(
-                    route = "sura/{sura}/{aya}?play={play}",
-                    arguments = listOf(
-                        navArgument("sura") { type = NavType.IntType },
-                        navArgument("aya") { type = NavType.IntType },
-                        navArgument("play") {
-                            type = NavType.BoolType
-                            defaultValue = false
-                        })
-                ) { backStackEntry ->
-                    val sura = backStackEntry.arguments?.getInt("sura") ?: 1
-                    val aya = backStackEntry.arguments?.getInt("aya") ?: 1
-                    if (pageType == 0) {
+                entry<Screen.Sura> {
+                    if (pageType == 0)
                         SuraScreen(
-                            startSura = sura,
-                            aya = aya,
-                            animatedContentScope = this,
-                            openDrawer = { scope.launch { drawerState.open() } }
+                            startSura = it.sura,
+                            aya = it.aya,
+                            openNavigationRail = openNavigationRail
                         )
-                    } else {
+                    else
                         MushafScreen(
-                            sura = sura,
-                            aya = aya,
-                            animatedContentScope = this,
-                            openDrawer = { scope.launch { drawerState.open() } })
-                    }
+                            sura = it.sura,
+                            aya = it.aya,
+                            openNavigationRail = openNavigationRail
+                        )
                 }
-                //Search Screen
-                composable(route = searchRoute) {
+                entry<Screen.Search> {
                     SearchScreen(
-                        navigationUp = { navController.navigateUp() },
-                        navigateToVerse = { sura, verse ->
-                            navController.navigate("sura/$sura/$verse")
-                        })
+                        navigationUp = { it.navigateUp() },
+                        navigateToVerse = { sura, aya -> Screen.Sura(sura, aya).navigate() }
+                    )
                 }
-                //Notes Screen
-                composable(route = notesRoute) {
+                entry<Screen.Notes> {
                     NotesScreen(
-                        animatedContentScope = this,
-                        openDrawer = { scope.launch { drawerState.open() } },
-                        navigateToVerse = { sura, verse ->
-                            navController.navigate("sura/$sura/$verse")
-                        })
+                        openNavigationRail = openNavigationRail,
+                        navigateToVerse = { sura, aya -> Screen.Sura(sura, aya).navigate() }
+                    )
                 }
-                //Bookmarks Screen
-                composable(route = bookmarksRoute) {
+                entry<Screen.Bookmarks> {
                     BookmarksScreen(
-                        animatedContentScope = this,
-                        openDrawer = { scope.launch { drawerState.open() } },
-                        navigateToVerse = { sura, verse ->
-                            navController.navigate("sura/$sura/$verse")
-                        })
+                        openNavigationRail = openNavigationRail,
+                        navigateToVerse = { sura, aya -> Screen.Sura(sura, aya).navigate() }
+                    )
                 }
-                //Download Screen
-                composable(route = downloadRoute) {
-                    DownloadScreen(
-                        animatedContentScope = this,
-                        openDrawer = { scope.launch { drawerState.open() } })
+                entry<Screen.Download> {
+                    DownloadScreen(openNavigationRail = openNavigationRail)
                 }
-                //Setting Screen
-                composable(route = settingsRoute) {
+                entry<Screen.Settings> {
                     SettingsScreen(
-                        animatedContentScope = this,
                         reload = reload,
-                        openDrawer = { scope.launch { drawerState.open() } })
+                        openNavigationRail = openNavigationRail
+                    )
                 }
             }
-            BackHandler(enabled = drawerState.isOpen) {
-                scope.launch {
-                    drawerState.close()
-                }
-            }
-        }
+        )
     }
 
-    LaunchedEffect(key1 = "startFromNotification") {
-        if (startSura != -1 && startAya != -1) navController.navigate("sura/$startSura/$startAya") {
-            popUpTo(chapterRoute)
+//    LaunchedEffect(key1 = "startFromNotification") {
+//        if (startSura != -1 && startAya != -1) navController.navigate("sura/$startSura/$startAya") {
+//            popUpTo(chapterRoute)
+//        }
+//    }
+}
+
+sealed interface Screen : NavKey {
+    @Serializable
+    data object Chapter : Screen
+
+    @Serializable
+    data class Sura(val sura: Int, val aya: Int) : Screen
+
+    @Serializable
+    data object Search : Screen
+
+    @Serializable
+    data object Notes : Screen
+
+    @Serializable
+    data object Bookmarks : Screen
+
+    @Serializable
+    data object Download : Screen
+
+    @Serializable
+    data object Settings : Screen
+
+    @Serializable
+    data object Shortcut : Screen
+
+    @Serializable
+    data object Exit : Screen
+
+    companion object {
+        val navEntries = listOf(
+            Triple(Chapter, Icons.Default.Menu, R.string.chapter),
+            Triple(Search, Icons.Default.Search, R.string.search),
+            Triple(Notes, Icons.Default.EditNote, R.string.notes),
+            Triple(Bookmarks, Icons.Default.Bookmarks, R.string.bookmarks),
+            Triple(Download, Icons.Default.CloudDownload, R.string.download),
+            Triple(Settings, Icons.Default.Settings, R.string.settings),
+            Triple(Shortcut, Icons.Default.AppShortcut, R.string.create_shortcut),
+            Triple(Exit, Icons.Default.Cancel, R.string.exit),
+        )
+
+        fun getScreen(sura: Int, aya: Int): Screen {
+            return if (sura > 0 && aya > 0)
+                Sura(sura, aya)
+            else
+                Chapter
         }
     }
 }
 
-private const val chapterRoute = "chapters"
-private const val searchRoute = "search"
-private const val notesRoute = "notes"
-private const val bookmarksRoute = "bookmarks"
-private const val downloadRoute = "download"
-private const val settingsRoute = "setting"
-private const val shortcutRoute = "shortcut"
-private const val exitRoute = "exit"
+private val railWidth = 220.dp
 
-@Stable
-private val navItems: List<Triple<String, ImageVector, Int>> = listOf(
-    Triple(chapterRoute, Icons.Default.Menu, R.string.chapter),
-    Triple(searchRoute, Icons.Default.Search, R.string.search_the_whole_quran),
-    Triple(notesRoute, Icons.Default.EditNote, R.string.notes),
-    Triple(bookmarksRoute, Icons.Default.Bookmarks, R.string.bookmarks),
-    Triple(downloadRoute, Icons.Default.CloudDownload, R.string.download_audios),
-    Triple(settingsRoute, Icons.Default.Settings, R.string.settings),
-    Triple(shortcutRoute, Icons.Default.AppShortcut, R.string.create_shortcut),
-    Triple(exitRoute, Icons.Default.Cancel, R.string.exit),
-)
+@Composable
+private fun AppNavigationRail(
+    railState: WideNavigationRailState,
+    backStack: NavBackStack<NavKey>,
+    finish: () -> Unit,
+    createShortcut: () -> Unit
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val dir = LocalLayoutDirection.current
+    val startPadding = WindowInsets.displayCutout.asPaddingValues().calculateStartPadding(dir)
+    ModalWideNavigationRail(
+        hideOnCollapse = true,
+        colors = run {
+            val colors = WideNavigationRailDefaults.colors()
+            colors.copy(
+                containerColor = animateColor(colors.containerColor).value,
+                contentColor = animateColor(colors.contentColor).value,
+                modalContainerColor = animateColor(colors.modalContainerColor).value,
+                modalScrimColor = animateColor(colors.modalScrimColor).value,
+                modalContentColor = animateColor(colors.modalContentColor).value,
+            )
+        },
+        state = railState,
+        modifier = Modifier.width(railWidth + startPadding),
+        windowInsets = WindowInsets(),
+    ) {
+        Box {
+            val scrollState = rememberScrollState()
+            Column(modifier = Modifier.verticalScroll(scrollState)) {
+                //####################################################  Header
+                Row(
+                    modifier = Modifier.padding(8.dp, 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Image(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(ShapeDefaults.ExtraLarge),
+                        painter = painterResource(id = R.drawable.quran_drawer),
+                        contentDescription = stringResource(id = R.string.quran),
+                        contentScale = ContentScale.FillWidth
+
+                    )
+                }
+                //#################################################### Items
+                val defaultColors = WideNavigationRailItemDefaults.colors()
+                val colors = defaultColors.copy(
+                    selectedIconColor = animateColor(defaultColors.selectedIconColor).value,
+                    selectedTextColor = animateColor(defaultColors.selectedTextColor).value,
+                    selectedIndicatorColor = animateColor(defaultColors.selectedIndicatorColor).value,
+                    unselectedIconColor = animateColor(defaultColors.unselectedIconColor).value,
+                    unselectedTextColor = animateColor(defaultColors.unselectedTextColor).value,
+                    disabledIconColor = animateColor(defaultColors.disabledIconColor).value,
+                    disabledTextColor = animateColor(defaultColors.disabledTextColor).value,
+                )
+                Screen.navEntries.forEach { (screen, icon, titleId) ->
+                    WideNavigationRailItem(
+                        icon = {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        colors = colors,
+                        railExpanded = true,
+                        label = {
+                            Text(
+                                text = stringResource(titleId),
+                                modifier = Modifier.width(railWidth - 104.dp),
+                                maxLines = 1,
+                                fontSize = LocalTextStyle.current.fontSize,
+                                autoSize = TextAutoSize.StepBased(
+                                    minFontSize = 6.sp,
+                                    maxFontSize = LocalTextStyle.current.fontSize,
+                                ),
+                            )
+                        },
+                        selected = screen == backStack.lastOrNull(),
+                        onClick = {
+                            when (screen) {
+                                Screen.Exit -> finish()
+                                Screen.Shortcut -> {
+                                    createShortcut()
+                                    coroutineScope.launch { railState.collapse() }
+                                }
+
+                                else -> coroutineScope.launch {
+                                    railState.collapse()
+                                    if (backStack.lastOrNull() != screen) {
+                                        backStack.add(screen)
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+            ScrollShadow(scrollState)
+        }
+    }
+}
+

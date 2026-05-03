@@ -1,6 +1,7 @@
 package com.byagowi.persiancalendar.utils
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.ContentResolver
@@ -52,6 +53,9 @@ import ir.namoo.religiousprayers.praytimeprovider.PrayTimeProvider
 import ir.namoo.religiousprayers.ui.athan.NAthanActivity
 import ir.namoo.religiousprayers.ui.athan.NAthanNotification
 import ir.namoo.religiousprayers.ui.azkar.scheduleAzkars
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableSet
 import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.concurrent.TimeUnit
@@ -60,9 +64,10 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
 // https://stackoverflow.com/a/69505596
+@SuppressLint("StringFormatTrivial")
 fun Resources.getRawUri(@RawRes rawRes: Int) = "%s://%s/%s/%s".format(
     ContentResolver.SCHEME_ANDROID_RESOURCE, this.getResourcePackageName(rawRes),
-    this.getResourceTypeName(rawRes), this.getResourceEntryName(rawRes)
+    this.getResourceTypeName(rawRes), this.getResourceEntryName(rawRes),
 )
 
 fun getAthanUri(context: Context): Uri =
@@ -71,8 +76,7 @@ fun getAthanUri(context: Context): Uri =
 
 fun startAthan(context: Context, prayTime: String, intendedTime: Long?) {
     debugLog("Alarms: startAthan for $prayTime")
-    if (intendedTime == null || prayTime.contains("S_"))
-        return startAthanBody(context, prayTime)
+    if (intendedTime == null || prayTime.contains("S_")) return startAthanBody(context, prayTime)
     // if alarm is off by 15 minutes, just skip
     if (abs(System.currentTimeMillis() - intendedTime).milliseconds > 15.minutes) return
 
@@ -91,7 +95,8 @@ fun startAthan(context: Context, prayTime: String, intendedTime: Long?) {
         putString(
             if (prayTime.startsWith("B")) LAST_PLAYED_BEFORE_ATHAN_KEY
             else if (prayTime.startsWith("A") && prayTime != PrayTime.ASR.name) LAST_PLAYED_AFTER_ATHAN_KEY
-            else LAST_PLAYED_ATHAN_KEY, prayTime
+            else LAST_PLAYED_ATHAN_KEY,
+            prayTime,
         )
         putJdn(LAST_PLAYED_ATHAN_JDN, today)
     }
@@ -102,9 +107,8 @@ fun startAthan(context: Context, prayTime: String, intendedTime: Long?) {
 private fun startAthanBody(context: Context, prayTime: String) {
     runCatching {
         debugLog("Alarms: startAthanBody for $prayTime")
-        val setting = AthanSettingsDB.getInstance(context.applicationContext)
-            .athanSettingsDAO().getAllAthanSettings().find { prayTime.contains(it.athanKey) }
-            ?: return@runCatching
+        val setting = AthanSettingsDB.getInstance(context.applicationContext).athanSettingsDAO()
+            .getAllAthanSettings().find { prayTime.contains(it.athanKey) } ?: return@runCatching
         when {
             prayTime.startsWith("SS_") -> {
                 runCatching {
@@ -122,13 +126,12 @@ private fun startAthanBody(context: Context, prayTime: String) {
                             it.add(
                                 Calendar.MINUTE,
                                 if (Jdn.today().weekDay == WeekDay.FRIDAY && prayTime.contains(
-                                        PrayTime.DHUHR.name
-                                    ) &&
-                                    context.appPrefsLite.getBoolean(PREF_JUMMA_SILENT, false)
+                                        PrayTime.DHUHR.name,
+                                    ) && context.appPrefsLite.getBoolean(PREF_JUMMA_SILENT, false)
                                 ) context.appPrefsLite.getInt(
-                                    PREF_JUMMA_SILENT_MINUTE, DEFAULT_JUMMA_SILENT_MINUTE
+                                    PREF_JUMMA_SILENT_MINUTE, DEFAULT_JUMMA_SILENT_MINUTE,
                                 )
-                                else setting.silentMinute
+                                else setting.silentMinute,
                             )
                         }
                         val id = when {
@@ -145,11 +148,11 @@ private fun startAthanBody(context: Context, prayTime: String) {
             }
 
             setting.playType != 0 && ActivityCompat.checkSelfPermission(
-                context, Manifest.permission.POST_NOTIFICATIONS
+                context, Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED -> {
                 context.startService(
                     Intent(context, NAthanNotification::class.java)
-                        .putExtra(KEY_EXTRA_PRAYER, prayTime)
+                        .putExtra(KEY_EXTRA_PRAYER, prayTime),
                 )
             }
 
@@ -162,34 +165,20 @@ fun startAthanActivity(context: Context, prayTime: String?) {
     context.startActivity(
         Intent(context, NAthanActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .putExtra(KEY_EXTRA_PRAYER, prayTime)
+            .putExtra(KEY_EXTRA_PRAYER, prayTime),
     )
 }
 
-fun getEnabledAlarms(context: Context): Set<PrayTime> {
-    if (coordinates.value == null) return emptySet()
-    return (context.preferences.getString(PREF_ATHAN_ALARM, null)?.trim() ?: return emptySet())
+fun getEnabledAlarms(context: Context): ImmutableSet<PrayTime> {
+    if (coordinates == null) return persistentSetOf()
+    return (context.preferences.getString(PREF_ATHAN_ALARM, null)?.trim()
+        ?: return persistentSetOf())
         .splitFilterNotEmpty(",")
-        .mapNotNull { PrayTime.fromName(it) }
-        .toSet()
-}
-
-fun getEnabledAlarms3(context: Context): Set<PrayTime> {
-    if (coordinates.value == null) return emptySet()
-    val athans = AthanSettingsDB.getInstance(context.applicationContext).athanSettingsDAO()
-        .getAllAthanSettings()
-    return if (athans.isEmpty()) emptySet()
-    else {
-        val result = mutableSetOf<PrayTime>()
-        for (athan in athans) {
-            if (athan.state) PrayTime.fromName(athan.athanKey)?.let { result.add(it) }
-        }
-        result
-    }
+        .mapNotNull { PrayTime.fromName(it) }.toImmutableSet()
 }
 
 fun getEnabledAlarms2(context: Context): Set<String> {
-    if (coordinates.value == null) return emptySet()
+    if (coordinates == null) return emptySet()
     val athans = AthanSettingsDB.getInstance(context.applicationContext).athanSettingsDAO()
         .getAllAthanSettings()
     return if (athans.isEmpty()) emptySet()
@@ -200,12 +189,11 @@ fun getEnabledAlarms2(context: Context): Set<String> {
             if (athan.isBeforeEnabled) result.add("B${athan.athanKey}")
             if (athan.isAfterEnabled) result.add("A${athan.athanKey}")
             if (athan.isSilentEnabled) result.add("S_${athan.athanKey}")
-            if (
-                athan.athanKey == PrayTime.DHUHR.name && Jdn.today().weekDay == WeekDay.FRIDAY &&
-                context.appPrefsLite.getBoolean(PREF_JUMMA_SILENT, false) &&
-                !result.contains("S_${athan.athanKey}")
-            )
-                result.add("S_${athan.athanKey}")
+            if (athan.athanKey == PrayTime.DHUHR.name && Jdn.today().weekDay == WeekDay.FRIDAY && context.appPrefsLite.getBoolean(
+                    PREF_JUMMA_SILENT,
+                    false,
+                ) && !result.contains("S_${athan.athanKey}")
+            ) result.add("S_${athan.athanKey}")
         }
         result
     }
@@ -213,17 +201,19 @@ fun getEnabledAlarms2(context: Context): Set<String> {
 
 fun scheduleAlarms(context: Context) {
     val prayTimeProvider: PrayTimeProvider = getKoinInstance()
-    if (context.appPrefsLite.getBoolean(PREF_AZKAR_REINDER, false))
-        scheduleAzkars(context, prayTimeProvider)
+    if (context.appPrefsLite.getBoolean(PREF_AZKAR_REINDER, false)) scheduleAzkars(
+        context,
+        prayTimeProvider,
+    )
     val enabledAlarms = getEnabledAlarms2(context).takeIf { it.isNotEmpty() } ?: return
     val athanGap = (context.preferences.getString(PREF_ATHAN_GAP, null)?.toDoubleOrNull()
         ?: .0).minutes.inWholeMilliseconds
     val athanSettings = AthanSettingsDB.getInstance(context.applicationContext).athanSettingsDAO()
         .getAllAthanSettings()
-    var prayTimes = coordinates.value?.calculatePrayTimes() ?: return
+    var prayTimes = coordinates?.calculatePrayTimes() ?: return
     prayTimes = prayTimeProvider.replace(prayTimes, Jdn.today())
     // convert spacedComma separated string to a set
-    enabledAlarms.forEachIndexed { i, prayTime ->
+    enabledAlarms.forEachIndexed { _, prayTime ->
         var id = -1
         val time = Calendar.getInstance().also {
             // if (name == ISHA_KEY) return@also it.add(Calendar.SECOND, 5)
@@ -350,7 +340,8 @@ private fun scheduleAlarm(context: Context, prayTime: String, timeInMillis: Long
     debugLog("Alarms: $prayTime in ${remainedMillis / 60000} minutes")
     if (remainedMillis < 0) return // Don't set alarm in past
 
-    run { // Schedule in both alarmmanager and workmanager, startAthan has the logic to skip duplicated calls
+    // Schedule in both alarmmanager and workmanager, startAthan has the logic to skip duplicated calls
+    run {
         val workerInputData = Data.Builder().putLong(KEY_EXTRA_PRAYER_TIME, timeInMillis)
             .putString(KEY_EXTRA_PRAYER, prayTime).build()
         val alarmWorker = OneTimeWorkRequestBuilder<AlarmWorker>()
@@ -369,7 +360,7 @@ private fun scheduleAlarm(context: Context, prayTime: String, timeInMillis: Long
             .putExtra(KEY_EXTRA_PRAYER, prayTime)
             .putExtra(KEY_EXTRA_PRAYER_TIME, timeInMillis)
             .setAction(BROADCAST_ALARM),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
     if (AlarmManagerCompat.canScheduleExactAlarms(am)) AlarmManagerCompat.setExactAndAllowWhileIdle(
         am,
@@ -380,6 +371,6 @@ private fun scheduleAlarm(context: Context, prayTime: String, timeInMillis: Long
         am,
         AlarmManager.RTC_WAKEUP,
         timeInMillis,
-        pendingIntent
+        pendingIntent,
     )
 }

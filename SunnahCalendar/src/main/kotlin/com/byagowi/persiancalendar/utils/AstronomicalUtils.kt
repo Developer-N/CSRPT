@@ -26,6 +26,7 @@ import io.github.cosinekitty.astronomy.horizon
 import io.github.cosinekitty.astronomy.rotationEqdHor
 import io.github.cosinekitty.astronomy.search
 import io.github.cosinekitty.astronomy.sunPosition
+import java.util.Date
 import java.util.GregorianCalendar
 import java.util.TimeZone
 import kotlin.math.atan2
@@ -63,7 +64,7 @@ fun searchMoonAgeTime(jdn: Jdn, targetDegrees: Double): Clock? {
 }
 
 // setIranTime should be used only for tests
-private fun searchLunarLongitude(jdn: Jdn, targetLon: Double, setIranTime: Boolean): Clock {
+fun searchLunarLongitude(jdn: Jdn, targetLon: Double, setIranTime: Boolean = false): Clock? {
     val startTime = jdn.toAstronomyTime(hourOfDay = 0, setIranTime = setIranTime)
     val endTime = startTime.addDays(1.0)
     return search(startTime, endTime, 1.0) { time ->
@@ -73,25 +74,28 @@ private fun searchLunarLongitude(jdn: Jdn, targetLon: Double, setIranTime: Boole
             GregorianCalendar().also {
                 if (setIranTime) it.timeZone = TimeZone.getTimeZone(IRAN_TIMEZONE_ID)
                 it.timeInMillis = timeInMillis
-            }
+            },
         )
-    } ?: Clock.zero
+    }
 }
 
 fun moonInScorpioState(jdn: Jdn, setIranTime: Boolean = false): MoonInScorpioState? {
     val end = isMoonInScorpio(jdn, 0, setIranTime)
     val start = isMoonInScorpio(jdn + 1, 0, setIranTime)
     return when {
-        start && end ->
-            if (lunarLongitude(jdn, setIranTime, hourOfDay = 12) <= Zodiac.SCORPIO.tropicalRange[1])
-                MoonInScorpioState.Borji else MoonInScorpioState.Falaki
+        start && end -> if (lunarLongitude(
+                jdn,
+                setIranTime,
+                hourOfDay = 12,
+            ) <= Zodiac.SCORPIO.tropicalRange[1]
+        ) MoonInScorpioState.Borji else MoonInScorpioState.Falaki
 
         start -> MoonInScorpioState.Start(
-            searchLunarLongitude(jdn, Zodiac.scorpioRange.start, setIranTime)
+            searchLunarLongitude(jdn, Zodiac.scorpioRange.start, setIranTime) ?: Clock.zero,
         )
 
         end -> MoonInScorpioState.End(
-            searchLunarLongitude(jdn, Zodiac.scorpioRange.endInclusive, setIranTime)
+            searchLunarLongitude(jdn, Zodiac.scorpioRange.endInclusive, setIranTime) ?: Clock.zero,
         )
 
         else -> null
@@ -102,52 +106,50 @@ fun generateYearName(
     resources: Resources,
     jdn: Jdn,
     withEmoji: Boolean,
-    time: GregorianCalendar? = null,
+    timeInMillis: Long? = null,
     withOldEraName: Boolean = false,
 ): String {
     val persianDate = jdn.toPersianDate()
     val yearNames = listOfNotNull(
-        language.value.inParentheses.format(
+        language.inParentheses.format(
             ChineseZodiac.fromPersianCalendar(persianDate).format(
                 resources = resources,
                 withEmoji = withEmoji,
-                isPersian = language.value.isPersianOrDari,
+                isPersian = language.isPersianOrDari,
                 withOldEraName = withOldEraName,
             ),
-            resources.getString(R.string.shamsi_calendar_short)
+            resources.getString(R.string.persian_calendar_short),
         ),
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            val date = ChineseCalendar((time ?: jdn.toGregorianCalendar()).time)
+            val date = ChineseCalendar(
+                Date(timeInMillis ?: jdn.toGregorianCalendar().timeInMillis),
+            )
             val year = date[ChineseCalendar.YEAR]
-            language.value.inParentheses.format(
+            language.inParentheses.format(
                 ChineseZodiac.fromChineseCalendar(date).format(
                     resources = resources,
                     isPersian = false,
                     withEmoji = withEmoji,
                 ),
-                resources.getString(R.string.chinese) + spacedComma + numeral.value.format(year)
+                resources.getString(R.string.chinese) + spacedComma + numeral.format(year),
             )
-        } else null
-    ).let { if (language.value.isUserAbleToReadPersian) it else it.reversed() }.joinToString(" ")
-    return "${resources.getString(R.string.year_name)}$spacedColon${yearNames}"
+        } else null,
+    ).let { if (language.isUserAbleToReadPersian) it else it.reversed() }.joinToString(" ")
+    return "${resources.getString(R.string.year_name)}$spacedColon$yearNames"
 }
 
 // https://github.com/cosinekitty/astronomy/blob/0547aaf/demo/csharp/camera/camera.cs#L98
 fun sunlitSideMoonTiltAngle(time: Time, observer: Observer): Double {
     val moonEquator = equator(Body.Moon, time, observer, EquatorEpoch.OfDate, Aberration.None)
     val sunEquator = equator(Body.Sun, time, observer, EquatorEpoch.OfDate, Aberration.None)
-    val moonHorizontal =
-        horizon(time, observer, moonEquator.ra, moonEquator.dec, Refraction.None)
-    val vec = rotationEqdHor(time, observer)
-        .pivot(2, moonHorizontal.azimuth)
-        .pivot(1, moonHorizontal.altitude)
-        .rotate(sunEquator.vec)
+    val moonHorizontal = horizon(time, observer, moonEquator.ra, moonEquator.dec, Refraction.None)
+    val vec = rotationEqdHor(time, observer).pivot(2, moonHorizontal.azimuth)
+        .pivot(1, moonHorizontal.altitude).rotate(sunEquator.vec)
     return Math.toDegrees(atan2(vec.z, vec.y))
 }
 
 val Body.titleStringId
-    @StringRes
-    get(): Int = when (this) {
+    @StringRes get(): Int = when (this) {
         Body.Mercury -> R.string.mercury
         Body.Venus -> R.string.venus
         Body.Earth -> R.string.earth

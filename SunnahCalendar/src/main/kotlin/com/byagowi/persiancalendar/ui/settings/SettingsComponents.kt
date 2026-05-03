@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,11 +40,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
@@ -75,6 +72,7 @@ import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.global.numeral
 import com.byagowi.persiancalendar.global.spacedComma
 import com.byagowi.persiancalendar.ui.common.AppDialog
+import com.byagowi.persiancalendar.ui.preferencesUpdateToken
 import com.byagowi.persiancalendar.ui.settings.common.ColorBox
 import com.byagowi.persiancalendar.ui.settings.common.ColorPickerDialog
 import com.byagowi.persiancalendar.ui.settings.common.NextAthanColorPickerDialog
@@ -88,6 +86,8 @@ import com.byagowi.persiancalendar.ui.utils.SettingsItemHeight
 import com.byagowi.persiancalendar.ui.utils.highlightItem
 import com.byagowi.persiancalendar.ui.utils.performLongPress
 import com.byagowi.persiancalendar.utils.preferences
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -96,28 +96,34 @@ fun LazyListScope.settingsSection(
     disableStickyHeader: Boolean,
     @StringRes title: Int,
     subtitle: @Composable () -> String? = { null },
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    if (disableStickyHeader) item { SettingsSectionLayout(title, subtitle) } else stickyHeader {
+    if (disableStickyHeader) item {
+        SettingsSectionLayout(title = title, subtitle = subtitle)
+    } else stickyHeader {
         Box(
             if (canScrollBackward) Modifier.background(
                 Brush.verticalGradient(
                     .75f to animateColor(
-                        MaterialTheme.colorScheme.surface.copy(alpha = .9f)
+                        MaterialTheme.colorScheme.surface.copy(alpha = .9f),
                     ).value,
                     1f to Color.Transparent,
-                )
+                ),
             ) else Modifier,
-        ) { SettingsSectionLayout(title, subtitle) }
+        ) { SettingsSectionLayout(title = title, subtitle = subtitle) }
     }
-    item { Column { content() } }
+    item { content() }
 }
 
 @SuppressLint("ComposableLambdaParameterNaming")
 @Composable
-fun SettingsSectionLayout(@StringRes title: Int, subtitle: @Composable () -> String? = { null }) {
+fun SettingsSectionLayout(
+    @StringRes title: Int,
+    modifier: Modifier = Modifier,
+    subtitle: @Composable () -> String? = { null },
+) {
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(start = 24.dp, end = 24.dp, top = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -126,9 +132,8 @@ fun SettingsSectionLayout(@StringRes title: Int, subtitle: @Composable () -> Str
             val dividerColor by animateColor(MaterialTheme.colorScheme.outlineVariant)
             HorizontalDivider(color = dividerColor, modifier = Modifier.weight(1f))
             AnimatedContent(
-                stringResource(title),
+                targetState = stringResource(title),
                 contentAlignment = Alignment.Center,
-                label = "title",
                 transitionSpec = appCrossfadeSpec,
                 modifier = Modifier.padding(horizontal = 16.dp),
             ) { state ->
@@ -141,12 +146,12 @@ fun SettingsSectionLayout(@StringRes title: Int, subtitle: @Composable () -> Str
             HorizontalDivider(color = dividerColor, modifier = Modifier.weight(1f))
         }
         val subtitle = subtitle()
-        this.AnimatedVisibility(visible = subtitle != null) {
+        AnimatedVisibility(visible = subtitle != null) {
             Text(
                 subtitle.orEmpty(),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.alpha(AppBlendAlpha)
+                modifier = Modifier.alpha(AppBlendAlpha),
             )
         }
     }
@@ -155,15 +160,16 @@ fun SettingsSectionLayout(@StringRes title: Int, subtitle: @Composable () -> Str
 @Composable
 fun SettingsClickable(
     title: String,
+    modifier: Modifier = Modifier,
     summary: String? = null,
     defaultOpen: Boolean = false,
     dialog: @Composable (onDismissRequest: () -> Unit) -> Unit,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(defaultOpen) }
     SettingsLayout(
-        modifier = Modifier
+        modifier = modifier
             .clickable { showDialog = true }
-            .highlightItem(defaultOpen && !showDialog),
+            .highlightItem(defaultOpen, showDialog),
         title = title,
         summary = summary,
     )
@@ -175,31 +181,31 @@ private const val widgetSize = 52f
 
 @Composable
 fun SettingsColor(
-    title: String,
-    summary: String? = null,
-    isBackgroundPick: Boolean,
     key: String,
+    isBackgroundPick: Boolean,
+    title: String,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    var persistedColor by remember {
-        val initialColor = Color(
+    val currentColor = remember(preferencesUpdateToken) {
+        Color(
             context.preferences.getString(key, null)?.toColorInt()
                 ?: if (isBackgroundPick) DEFAULT_SELECTED_WIDGET_BACKGROUND_COLOR
-                else DEFAULT_SELECTED_WIDGET_TEXT_COLOR
+                else DEFAULT_SELECTED_WIDGET_TEXT_COLOR,
         )
-        mutableStateOf(initialColor)
     }
     SettingsLayout(
         title = title,
         summary = summary,
-        modifier = Modifier
+        modifier = modifier
             .clickable { showDialog = true }
             .semantics(mergeDescendants = true) { this.hideFromAccessibility() }
             .clearAndSetSemantics {},
     ) {
         ColorBox(
-            color = animateColor(persistedColor).value,
+            color = animateColor(currentColor).value,
             size = widgetSize.dp,
             shape = MaterialTheme.shapes.large,
             outlineColor = MaterialTheme.colorScheme.outline,
@@ -209,11 +215,10 @@ fun SettingsColor(
     if (showDialog) ColorPickerDialog(
         title = title,
         isBackgroundPick = isBackgroundPick,
-        initialColor = persistedColor,
+        initialColor = currentColor,
         persistColor = { color ->
-            persistedColor = color
             val colorResult = if (isBackgroundPick) "#%08X".format(
-                Locale.ENGLISH, 0xFFFFFFFF and color.toArgb().toLong()
+                Locale.ENGLISH, 0xFFFFFFFF and color.toArgb().toLong(),
             ) else "#%06X".format(Locale.ENGLISH, 0xFFFFFF and color.toArgb())
             context.preferences.edit { putString(key, colorResult) }
         },
@@ -262,18 +267,23 @@ fun SettingsNextAthanColor() {
 @Composable
 fun SettingsSingleSelect(
     key: String,
-    entries: List<String>,
-    entryValues: List<String>,
+    entries: ImmutableList<String>,
+    entryValues: ImmutableList<String>,
     persistedValue: String,
     dialogTitleResId: Int,
     title: String,
-    summaryResId: Int? = null
+    modifier: Modifier = Modifier,
+    summaryResId: Int? = null,
 ) {
     val context = LocalContext.current
     SettingsClickable(
+        modifier = modifier,
         title = title,
-        summary = summaryResId?.let { stringResource(it) }
-            ?: entries[entryValues.indexOf(persistedValue)],
+        summary = summaryResId?.let { stringResource(it) } ?: entries[
+            entryValues.indexOf(
+                persistedValue,
+            ),
+        ],
     ) { onDismissRequest ->
         AppDialog(
             title = { Text(stringResource(dialogTitleResId)) },
@@ -290,8 +300,8 @@ fun SettingsSingleSelect(
                             .fillMaxWidth()
                             .height(SettingsItemHeight.dp)
                             .selectable(entryValue == persistedValue, role = Role.RadioButton) {
-                                onDismissRequest()
                                 context.preferences.edit { putString(key, entryValue) }
+                                onDismissRequest()
                             }
                             .padding(horizontal = SettingsHorizontalPaddingItem.dp),
                     ) {
@@ -315,22 +325,22 @@ fun SettingsSingleSelect(
 @Composable
 fun SettingsMultiSelect(
     key: String,
-    entries: List<String>,
-    entryValues: List<String>,
-    persistedSet: Set<String>,
+    entries: ImmutableList<String>,
+    entryValues: ImmutableList<String>,
+    persistedSet: ImmutableSet<String>,
     dialogTitleResId: Int,
     title: String,
+    modifier: Modifier = Modifier,
     summary: String? = null,
 ) {
     val context = LocalContext.current
     SettingsClickable(
+        modifier = modifier,
         title = title,
         summary = summary ?: persistedSet.map(entryValues::indexOf).sorted()
             .joinToString(spacedComma) { entries[it] },
     ) { onDismissRequest ->
-        val result = rememberSaveable(
-            saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() })
-        ) {
+        val result = rememberSaveable {
             (context.preferences.getStringSet(key, null) ?: persistedSet).toList()
                 .toMutableStateList()
         }
@@ -341,10 +351,12 @@ fun SettingsMultiSelect(
                 TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.cancel)) }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onDismissRequest()
-                    context.preferences.edit { putStringSet(key, result.toSet()) }
-                }) { Text(stringResource(R.string.accept)) }
+                TextButton(
+                    onClick = {
+                        onDismissRequest()
+                        context.preferences.edit { putStringSet(key, result.toSet()) }
+                    },
+                ) { Text(stringResource(R.string.accept)) }
             },
         ) {
             entries.zip(entryValues) { entry, entryValue ->
@@ -354,7 +366,7 @@ fun SettingsMultiSelect(
                         .fillMaxWidth()
                         .height(SettingsItemHeight.dp)
                         .toggleable(value = entryValue in result, role = Role.Checkbox) {
-                            if (it) result.add(entryValue) else result.remove(entryValue)
+                            if (it) result += entryValue else result -= entryValue
                         }
                         .padding(horizontal = SettingsHorizontalPaddingItem.dp),
                 ) {
@@ -380,23 +392,21 @@ fun SettingsSwitch(
     key: String,
     value: Boolean,
     title: String,
+    modifier: Modifier = Modifier,
     summary: String? = null,
     extraWidget: (@Composable () -> Unit)? = null,
     onBeforeToggle: (Boolean) -> Boolean = { it },
 ) {
     val context = LocalContext.current
-    val toggle = { newValue: Boolean ->
-        val finalValue = onBeforeToggle(newValue)
-        if (value != finalValue) context.preferences.edit { putBoolean(key, finalValue) }
-    }
     val hapticFeedback = LocalHapticFeedback.current
     SettingsLayout(
         title = title,
         summary = summary,
         extraWidget = extraWidget,
-        modifier = Modifier.toggleable(value, role = Role.Switch) {
+        modifier = modifier.toggleable(value, role = Role.Switch) { newValue ->
             hapticFeedback.performLongPress()
-            toggle(it)
+            val finalValue = onBeforeToggle(newValue)
+            if (value != finalValue) context.preferences.edit { putBoolean(key, finalValue) }
         },
     ) {
         Switch(checked = value, onCheckedChange = null, colors = appSwitchColors(), thumbContent = {
@@ -419,11 +429,14 @@ fun SettingsSwitch(
 }
 
 @Composable
-fun SettingsHelp(title: String) {
+fun SettingsHelp(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
     SettingsLayout(
+        modifier = modifier,
         title = title,
         summary = null,
-        modifier = Modifier,
         widget = {
             Icon(
                 imageVector = Icons.AutoMirrored.Default.Help,
@@ -431,7 +444,7 @@ fun SettingsHelp(title: String) {
                 modifier = Modifier.size(40.dp),
                 tint = MaterialTheme.colorScheme.primary,
             )
-        }
+        },
     )
 }
 
@@ -439,34 +452,27 @@ fun SettingsHelp(title: String) {
 fun SettingsLayout(
     title: String,
     summary: String?,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     extraWidget: (@Composable () -> Unit)? = null,
     widget: (@Composable () -> Unit)? = null,
 ) {
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .then(modifier)
             .padding(horizontal = 8.dp),
     ) {
-        val endPadding = 16 + (if (widget != null) widgetSize + 16f else 0f) +
-                (if (extraWidget != null) widgetSize + 8f else 0f)
+        val endPadding =
+            16 + (if (widget != null) widgetSize + 16f else 0f) + (if (extraWidget != null) widgetSize + 8f else 0f)
         Column(
             Modifier
                 .align(alignment = Alignment.CenterStart)
                 .padding(top = 16.dp, bottom = 16.dp, start = 16.dp, end = endPadding.dp),
         ) {
-            AnimatedContent(
-                title,
-                label = "title",
-                transitionSpec = appCrossfadeSpec,
-            ) { state -> Text(state, style = MaterialTheme.typography.bodyLarge) }
+            AnimatedContent(title, transitionSpec = appCrossfadeSpec) { state ->
+                Text(state, style = MaterialTheme.typography.bodyLarge)
+            }
             if (summary != null) {
-                AnimatedContent(
-                    summary,
-                    label = "summary",
-                    transitionSpec = appCrossfadeSpec,
-                ) { state ->
+                AnimatedContent(summary, transitionSpec = appCrossfadeSpec) { state ->
                     Text(
                         state,
                         style = MaterialTheme.typography.bodyMedium,
@@ -497,16 +503,20 @@ fun SettingsSlider(
     title: String,
     value: Float,
     defaultValue: Float,
+    modifier: Modifier = Modifier,
     visibleScale: Float = 100f,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     onValueChange: (Float) -> Unit,
 ) {
-    Column(Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp)) {
-        AnimatedContent(
-            title,
-            label = "title",
-            transitionSpec = appCrossfadeSpec,
-        ) { state -> Text(state, style = MaterialTheme.typography.bodyLarge) }
+    Column(
+        modifier
+            .padding(top = 16.dp, start = 24.dp, end = 24.dp)
+            .semantics(mergeDescendants = true) { this.hideFromAccessibility() }
+            .clearAndSetSemantics {},
+    ) {
+        AnimatedContent(title, transitionSpec = appCrossfadeSpec) { state ->
+            Text(state, style = MaterialTheme.typography.bodyLarge)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Slider(
                 value = animateFloatAsState(value).value.coerceIn(valueRange),
@@ -517,7 +527,6 @@ fun SettingsSlider(
             )
             Spacer(Modifier.width(16.dp))
             val roundedValue = (value * visibleScale).roundToInt()
-            val numeral by numeral.collectAsState()
             Box(contentAlignment = Alignment.Center) {
                 Text(
                     numeral.format(100),

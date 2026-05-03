@@ -12,7 +12,6 @@ import com.byagowi.persiancalendar.utils.preferences
 import com.byagowi.persiancalendar.utils.toCivilDate
 import io.github.persiancalendar.calendar.CivilDate
 import io.github.persiancalendar.calendar.PersianDate
-import io.github.persiancalendar.praytimes.PrayTimes
 import ir.namoo.commons.DEFAULT_SUMMER_TIME
 import ir.namoo.commons.PREF_ENABLE_EDIT
 import ir.namoo.commons.PREF_SUMMER_TIME
@@ -29,6 +28,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class EditPrayTimeViewModel(private val prayTimeRepository: PrayTimeRepository) : ViewModel() {
+    private companion object {
+        const val DAYS_IN_YEAR = 366
+        const val SUMMER_TIME_START_DAY = 2
+        const val SUMMER_TIME_END_DAY = 185
+    }
+
     private val _isLoading = MutableStateFlow(false)
     val isLoading = _isLoading.asStateFlow()
 
@@ -53,145 +58,136 @@ class EditPrayTimeViewModel(private val prayTimeRepository: PrayTimeRepository) 
     private val _dayNumber = MutableStateFlow(1)
     val dayNumber = _dayNumber.asStateFlow()
 
+    private var hasLoaded = false
+
     fun loadData(context: Context) {
         viewModelScope.launch {
+            if (hasLoaded || _isLoading.value) return@launch
             _isLoading.value = true
             _isEnabled.value = context.preferences.getBoolean(PREF_ENABLE_EDIT, false)
-            _originalTimes.value = prayTimeRepository.getAllEditedTimes()
-            val temp = mutableListOf<EditTimesState>()
-            originalTimes.value.forEach { edited ->
-                temp.add(edited.toEditTimeState())
+            val original = withContext(Dispatchers.IO) {
+                prayTimeRepository.getAllEditedTimes()
             }
-            _editedTimes.value = temp
+            _originalTimes.value = original
+            _editedTimes.value = original.map(EditedPrayTimesEntity::toEditTimeState)
+            hasLoaded = true
             _isLoading.value = false
         }
     }
 
     fun updateMonth(month: Int) {
-        viewModelScope.launch {
-            _month.value = month
-            updateDayNumber()
-        }
+        _month.value = month
+        updateDayNumber()
     }
 
     fun updateDay(day: Int) {
-        viewModelScope.launch {
-            _day.value = day
-            updateDayNumber()
-        }
+        _day.value = day
+        updateDayNumber()
     }
 
     private fun updateDayNumber() {
-        viewModelScope.launch {
-            _dayNumber.value = getDayNum(month.value, day.value)
-        }
+        _dayNumber.value = getDayNum(month.value, day.value)
     }
 
     fun updateFajr(fajr: String) {
-        viewModelScope.launch {
-            _editedTimes.value.find { it.dayNumber == dayNumber.value }?.fajr = fajr
-        }
+        updateEditedTime(dayNumber.value) { it.copy(fajr = fajr) }
     }
 
     fun updateSunrise(sunrise: String) {
-        viewModelScope.launch {
-            _editedTimes.value.find { it.dayNumber == dayNumber.value }?.sunrise =
-                sunrise
-        }
+        updateEditedTime(dayNumber.value) { it.copy(sunrise = sunrise) }
     }
 
     fun updateDhuhr(dhuhr: String) {
-        viewModelScope.launch {
-            _editedTimes.value.find { it.dayNumber == dayNumber.value }?.dhuhr =
-                dhuhr
-        }
+        updateEditedTime(dayNumber.value) { it.copy(dhuhr = dhuhr) }
     }
 
     fun updateAsr(asr: String) {
-        viewModelScope.launch {
-            _editedTimes.value.find { it.dayNumber == dayNumber.value }?.asr = asr
-        }
+        updateEditedTime(dayNumber.value) { it.copy(asr = asr) }
     }
 
     fun updateMaghrib(maghrib: String) {
-        viewModelScope.launch {
-            _editedTimes.value.find { it.dayNumber == dayNumber.value }?.maghrib =
-                maghrib
-        }
+        updateEditedTime(dayNumber.value) { it.copy(maghrib = maghrib) }
     }
 
     fun updateIsha(isha: String) {
-        viewModelScope.launch {
-            _editedTimes.value.find { it.dayNumber == dayNumber.value }?.isha = isha
-        }
+        updateEditedTime(dayNumber.value) { it.copy(isha = isha) }
     }
 
     fun updateIsEnabled(context: Context) {
         viewModelScope.launch {
-            _isEnabled.value = !isEnabled.value
-            context.preferences.edit { putBoolean(PREF_ENABLE_EDIT, isEnabled.value) }
-            if (isEnabled.value && originalTimes.value.isEmpty()) {
-                val newTimes = calculateAllTimes(context)
-                if (newTimes.isEmpty()) return@launch
-                val newEditTimes = mutableListOf<EditedPrayTimesEntity>()
-                var id = 1
-                for (t in newTimes) {
-                    if (t != null) {
-                        val temp = EditedPrayTimesEntity(
-                            id,
-                            id,
-                            Clock(t.fajr).toFormattedString(),
-                            Clock(t.sunrise).toFormattedString(),
-                            Clock(t.dhuhr).toFormattedString(),
-                            Clock(t.asr).toFormattedString(),
-                            Clock(t.maghrib).toFormattedString(),
-                            Clock(t.isha).toFormattedString()
-                        )
-                        id++
-                        newEditTimes.add(temp)
-                    }
-                }
-                prayTimeRepository.insertEdit(newEditTimes)
-                _originalTimes.value = newEditTimes
-                val temp = mutableListOf<EditTimesState>()
-                originalTimes.value.forEach { edited ->
-                    temp.add(edited.toEditTimeState())
-                }
-                _editedTimes.value = temp
+            val enabled = !isEnabled.value
+            _isEnabled.value = enabled
+            context.preferences.edit { putBoolean(PREF_ENABLE_EDIT, enabled) }
+
+            if (!enabled || originalTimes.value.isNotEmpty()) return@launch
+
+            _isLoading.value = true
+            _progress.value = 0f
+            val newEditTimes = calculateAllTimes(context)
+            if (newEditTimes.isEmpty()) {
+                _isLoading.value = false
+                _progress.value = 0f
+                return@launch
             }
+
+            withContext(Dispatchers.IO) {
+                prayTimeRepository.insertEdit(newEditTimes)
+            }
+            _originalTimes.value = newEditTimes
+            _editedTimes.value = newEditTimes.map(EditedPrayTimesEntity::toEditTimeState)
+            _isLoading.value = false
+            _progress.value = 0f
         }
     }
 
-    private suspend fun calculateAllTimes(context: Context): List<PrayTimes?> {
-        val res = arrayListOf<PrayTimes?>()
-        val civilDate = Jdn.today().toGregorianCalendar()
-        for (i in 1..366) {
-            val str = getDayMonthForDayOfYear(i)
-            val month = str.split("/")[0].toInt()
-            val day = str.split("/")[1].toInt()
-            val persianDate = PersianDate(PersianDate(civilDate.toCivilDate()).year, month, day)
-            val date = CivilDate(persianDate.toJdn())
-            var time = coordinates.value?.calculatePrayTimes(Jdn(date).toGregorianCalendar())
-            if (!context.preferences.getBoolean(
-                    PREF_SUMMER_TIME, DEFAULT_SUMMER_TIME
-                ) && i in 2..185
-            ) time = fixSummerTimes(time, true)
-            res.add(time)
-            withContext(Dispatchers.Default) {
-                _progress.value = ((i * 100) / 366) / 100f
+    private suspend fun calculateAllTimes(context: Context): List<EditedPrayTimesEntity> {
+        val useSummerTime = context.preferences.getBoolean(PREF_SUMMER_TIME, DEFAULT_SUMMER_TIME)
+        val currentYear = PersianDate(Jdn.today().toGregorianCalendar().toCivilDate()).year
+
+        return withContext(Dispatchers.Default) {
+            buildList {
+                for (dayOfYear in 1..DAYS_IN_YEAR) {
+                    val (month, day) = getDayMonthForDayOfYear(dayOfYear)
+                        .split("/")
+                        .map(String::toInt)
+                    val persianDate = PersianDate(currentYear, month, day)
+                    val date = CivilDate(persianDate.toJdn())
+                    var prayTimes = coordinates?.calculatePrayTimes(Jdn(date).toGregorianCalendar())
+                    if (!useSummerTime && dayOfYear in SUMMER_TIME_START_DAY..SUMMER_TIME_END_DAY) {
+                        prayTimes = fixSummerTimes(prayTimes, true)
+                    }
+
+                    prayTimes?.let {
+                        add(
+                            EditedPrayTimesEntity(
+                                dayOfYear,
+                                dayOfYear,
+                                Clock(it.fajr).toFormattedString(),
+                                Clock(it.sunrise).toFormattedString(),
+                                Clock(it.dhuhr).toFormattedString(),
+                                Clock(it.asr).toFormattedString(),
+                                Clock(it.maghrib).toFormattedString(),
+                                Clock(it.isha).toFormattedString(),
+                            ),
+                        )
+                    }
+                    _progress.value = dayOfYear.toFloat() / DAYS_IN_YEAR
+                }
             }
         }
-        return res
     }
 
     fun saveToDB() {
         viewModelScope.launch {
             _isLoading.value = true
-            val times = mutableListOf<EditedPrayTimesEntity>()
-            for (t in editedTimes.value)
-                times.add(t.toEditedPraTimeEntity())
-            prayTimeRepository.updateEditedTimes(times)
-            _originalTimes.value = prayTimeRepository.getAllEditedTimes()
+            val times = editedTimes.value.map(EditTimesState::toEditedPrayTimeEntity).toMutableList()
+            withContext(Dispatchers.IO) {
+                prayTimeRepository.updateEditedTimes(times)
+            }
+            _originalTimes.value = withContext(Dispatchers.IO) {
+                prayTimeRepository.getAllEditedTimes()
+            }
+            _editedTimes.value = _originalTimes.value.map(EditedPrayTimesEntity::toEditTimeState)
             _isLoading.value = false
         }
     }
@@ -199,15 +195,19 @@ class EditPrayTimeViewModel(private val prayTimeRepository: PrayTimeRepository) 
     fun clearDB(context: Context) {
         viewModelScope.launch {
             _isLoading.value = true
-            prayTimeRepository.clearEditTimes()
+            withContext(Dispatchers.IO) {
+                prayTimeRepository.clearEditTimes()
+            }
             context.preferences.edit {
                 putBoolean(PREF_ENABLE_EDIT, false)
             }
             _isEnabled.value = false
             _editedTimes.value = emptyList()
             _originalTimes.value = emptyList()
-            updateDay(1)
-            updateMonth(1)
+            _month.value = 1
+            _day.value = 1
+            updateDayNumber()
+            _progress.value = 0f
             _isLoading.value = false
         }
     }
@@ -223,45 +223,32 @@ class EditPrayTimeViewModel(private val prayTimeRepository: PrayTimeRepository) 
     ) {
         viewModelScope.launch {
             _isLoading.value = true
-            var min = minute
-            if (!isForward) min *= -1
-            val fd = getDayNum(fromMonth, fromDay)
-            val td = getDayNum(toMonth, toDay)
-            for (day in fd..td) {
-                val time = editedTimes.value.find { it.dayNumber == day } ?: return@launch
+            val minuteDelta = if (isForward) minute else -minute
+            val startDay = minOf(getDayNum(fromMonth, fromDay), getDayNum(toMonth, toDay))
+            val endDay = maxOf(getDayNum(fromMonth, fromDay), getDayNum(toMonth, toDay))
+
+            _editedTimes.value = editedTimes.value.map { time ->
+                if (time.dayNumber !in startDay..endDay) return@map time
                 when (athan) {
-                    0 -> {
-                        editedTimes.value[editedTimes.value.indexOf(time)].fajr =
-                            fixTime(time.fajr, min)
-                    }
-
-                    1 -> {
-                        editedTimes.value[editedTimes.value.indexOf(time)].sunrise =
-                            fixTime(time.sunrise, min)
-                    }
-
-                    2 -> {
-                        editedTimes.value[editedTimes.value.indexOf(time)].dhuhr =
-                            fixTime(time.dhuhr, min)
-                    }
-
-                    3 -> {
-                        editedTimes.value[editedTimes.value.indexOf(time)].asr =
-                            fixTime(time.asr, min)
-                    }
-
-                    4 -> {
-                        editedTimes.value[editedTimes.value.indexOf(time)].maghrib =
-                            fixTime(time.maghrib, min)
-                    }
-
-                    5 -> {
-                        editedTimes.value[editedTimes.value.indexOf(time)].isha =
-                            fixTime(time.isha, min)
-                    }
+                    0 -> time.copy(fajr = fixTime(time.fajr, minuteDelta))
+                    1 -> time.copy(sunrise = fixTime(time.sunrise, minuteDelta))
+                    2 -> time.copy(dhuhr = fixTime(time.dhuhr, minuteDelta))
+                    3 -> time.copy(asr = fixTime(time.asr, minuteDelta))
+                    4 -> time.copy(maghrib = fixTime(time.maghrib, minuteDelta))
+                    5 -> time.copy(isha = fixTime(time.isha, minuteDelta))
+                    else -> time
                 }
             }
             _isLoading.value = false
+        }
+    }
+
+    private fun updateEditedTime(
+        targetDayNumber: Int,
+        transform: (EditTimesState) -> EditTimesState,
+    ) {
+        _editedTimes.value = editedTimes.value.map { time ->
+            if (time.dayNumber == targetDayNumber) transform(time) else time
         }
     }
 }

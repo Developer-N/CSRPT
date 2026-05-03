@@ -1,30 +1,26 @@
 package ir.namoo.religiousprayers.ui.edit
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import ir.namoo.religiousprayers.praytimeprovider.EditedPrayTimesEntity
 
-class EditTimesState {
-    var dayNumber by mutableIntStateOf(1)
-    var fajr by mutableStateOf("")
-    var sunrise by mutableStateOf("")
-    var dhuhr by mutableStateOf("")
-    var asr by mutableStateOf("")
-    var maghrib by mutableStateOf("")
-    var isha by mutableStateOf("")
-}
+data class EditTimesState(
+    val dayNumber: Int = 1,
+    val fajr: String = "",
+    val sunrise: String = "",
+    val dhuhr: String = "",
+    val asr: String = "",
+    val maghrib: String = "",
+    val isha: String = "",
+)
 
-fun EditedPrayTimesEntity.toEditTimeState(): EditTimesState = EditTimesState().apply {
-    dayNumber = this@toEditTimeState.dayNumber
-    fajr = this@toEditTimeState.fajr
-    sunrise = this@toEditTimeState.sunrise
-    dhuhr = this@toEditTimeState.dhuhr
-    asr = this@toEditTimeState.asr
-    maghrib = this@toEditTimeState.maghrib
-    isha = this@toEditTimeState.isha
-}
+fun EditedPrayTimesEntity.toEditTimeState(): EditTimesState = EditTimesState(
+    dayNumber = dayNumber,
+    fajr = fajr,
+    sunrise = sunrise,
+    dhuhr = dhuhr,
+    asr = asr,
+    maghrib = maghrib,
+    isha = isha,
+)
 
-fun EditTimesState.toEditedPraTimeEntity(): EditedPrayTimesEntity =
+fun EditTimesState.toEditedPrayTimeEntity(): EditedPrayTimesEntity =
     EditedPrayTimesEntity(dayNumber, dayNumber, fajr, sunrise, dhuhr, asr, maghrib, isha)

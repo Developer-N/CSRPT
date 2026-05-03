@@ -46,7 +46,9 @@ import java.io.FileOutputStream
 
 @Composable
 fun AthanAlarmComponent(
-    modifier: Modifier = Modifier, type: Int, athanDB: AthanDB = koinInject()
+    type: Int,
+    modifier: Modifier = Modifier,
+    athanDB: AthanDB = koinInject(),
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -55,9 +57,9 @@ fun AthanAlarmComponent(
         coroutineScope.launch {
             runCatching {
                 if (intent.extras?.getInt(
-                        FILE_PICKER_REQUEST_CODE, -1
+                        FILE_PICKER_REQUEST_CODE, -1,
                     ) == REQ_CODE_PICK_ALARM_FILE || intent.extras?.getInt(
-                        FILE_PICKER_REQUEST_CODE, -1
+                        FILE_PICKER_REQUEST_CODE, -1,
                     ) == REQ_CODE_PICK_ATHAN_FILE
                 ) {
                     val athanFileUri = intent.data ?: return@launch
@@ -80,7 +82,7 @@ fun AthanAlarmComponent(
                             REQ_CODE_PICK_ALARM_FILE -> 2
                             else -> 2
                         },
-                        fileName = outputFile.name
+                        fileName = outputFile.name,
                     )
                     Log.e("TAG", "AthanAlarmComponent: $athan")
                     athanDB.athanDAO().insert(athan)
@@ -94,43 +96,45 @@ fun AthanAlarmComponent(
         modifier = modifier
             .fillMaxWidth()
             .padding(4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
+        horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         ElevatedButton(
             onClick = {
                 if (!isNetworkConnected(context)) networkErrorDialog = true
                 else showAthanDownloadDialog = true
-            }, enabled = !showAthanDownloadDialog
+            },
+            enabled = !showAthanDownloadDialog,
         ) {
             Text(
                 text = stringResource(id = if (type == 1) R.string.add_online_athan else R.string.add_online_alarm),
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
             )
             Spacer(modifier = Modifier.padding(4.dp))
             Icon(
                 imageVector = Icons.Default.CloudDownload,
-                contentDescription = stringResource(id = if (type == 1) R.string.add_online_athan else R.string.add_online_alarm)
+                contentDescription = stringResource(id = if (type == 1) R.string.add_online_athan else R.string.add_online_alarm),
             )
         }
 
         ElevatedButton(onClick = { filePicker.launch(type) }) {
             Text(
                 text = stringResource(id = if (type == 1) R.string.add_local_athan else R.string.add_local_alarm),
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
             )
             Spacer(modifier = Modifier.padding(4.dp))
             Icon(
                 imageVector = Icons.Default.Add,
-                contentDescription = stringResource(id = if (type == 1) R.string.add_local_athan else R.string.add_local_alarm)
+                contentDescription = stringResource(id = if (type == 1) R.string.add_local_athan else R.string.add_local_alarm),
             )
         }
 
         AnimatedVisibility(visible = networkErrorDialog) {
-            AlertDialog(onDismissRequest = { networkErrorDialog = false },
+            AlertDialog(
+                onDismissRequest = { networkErrorDialog = false },
                 icon = {
                     Icon(
                         imageVector = Icons.Default.Warning,
-                        contentDescription = stringResource(R.string.error)
+                        contentDescription = stringResource(R.string.error),
                     )
                 },
                 confirmButton = {
@@ -142,9 +146,10 @@ fun AthanAlarmComponent(
                 text = {
                     Text(
                         text = stringResource(id = R.string.network_error_message),
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
                     )
-                })
+                },
+            )
         }
         AnimatedVisibility(visible = showAthanDownloadDialog) {
             AthanDownloadComponent(type = type, onDismiss = { showAthanDownloadDialog = false })

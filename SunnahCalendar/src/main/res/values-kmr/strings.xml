@@ -73,7 +73,7 @@
     <string name="athan_gap">Navbera banga rastî û banga bernameyê&lt;</string>
     <string name="pray_methods">Terzên hesabkirinê</string>
     <string name="iran_time">Dema Îranê</string>
-    <string name="islamic_offset">Eyarkirina rojhehmêra Îslamê</string>
+    <string name="hijri_offset">Eyarkirina rojhehmêra Îslamê</string>
     <string name="week_start">Destpêka heftiyê</string>
     <string name="astronomy">Agehdariyên stêrnasiyê</string>
     <string name="calendars_priority">Ewlewîyeta rojhejmêran</string>
@@ -81,10 +81,6 @@
     <string name="select_day">Bijartina rojê</string>
     <string name="select_month">Bijartina heyvê</string>
     <string name="select_year">Bijartina salê</string>
-    <string name="afghanistan_events">Efxanistan</string>
-    <string name="international">Bûyerên Navneteweyî</string>
-    <string name="iran_others">Bûyerên din yên Îranê</string>
-    <string name="iran_holidays">Betlaneyên Îranê</string>
     <string name="method_tehran">Komela jêofîzîk, Zanîngeha tehranê</string>
     <string name="method_karachi">Zanîngeha Zanistên islamî, Keraçî</string>
     <string name="method_makkah">Zanîngeha Omm-ol-qera, Mekke</string>
@@ -93,18 +89,18 @@
     <string name="method_mwl">Yekîtiya cîhaniya islamê, Erebistana soûdî</string>
     <string name="method_jafari">Şîeyên 12 îmamî, encumena LEWA Qom</string>
     <string name="gregorian_calendar_short">Zayînî</string>
-    <string name="islamic_calendar_short">Heyvî</string>
-    <string name="shamsi_calendar_short">Rojî</string>
+    <string name="hijri_calendar_short">Heyvî</string>
+    <string name="persian_calendar_short">Rojî</string>
     <string name="gregorian_calendar">Zayînî</string>
-    <string name="islamic_calendar">Koçîya Heyvî</string>
-    <string name="shamsi_calendar">Koçîya Rojî</string>
+    <string name="hijri_calendar">Koçîya Heyvî</string>
+    <string name="persian_calendar">Koçîya Rojî</string>
     <string name="theme_black">Reş</string>
     <string name="theme_aqua">Robar</string>
     <string name="theme_modern">Nûjen</string>
     <string name="theme_dark">Tarî</string>
     <string name="theme_light">Ron</string>
-    <string name="widget_customization_owghat_location">Cih û demên nimêjan di alavoka 2x2 de (dema bê eyarkirin)</string>
-    <string name="widget_customization_owghat">Demên nimêjan di alavoka 2x2 de (dema bê eyarkirin)</string>
+    <string name="widget_customization_times_location">Cih û demên nimêjan di alavoka 2x2 de (dema bê eyarkirin)</string>
+    <string name="widget_customization_times">Demên nimêjan di alavoka 2x2 de (dema bê eyarkirin)</string>
     <string name="widget_customization_non_holiday_events">Bûyerên din di alavoka 2x2 de</string>
     <string name="widget_customization_other_calendars">Rojhejmêrên din di alavoka 1x4 and 2x2 de</string>
     <string name="saturday">Şemî</string>
@@ -136,11 +132,9 @@
     <string name="shift_work_night">Şevkarî</string>
     <string name="week_number_summary">Nîşandana heftiya salê di rojhejmêrê de</string>
     <string name="week_number">Heftiya salê</string>
-    <string name="nepal">Nepal</string>
     <string name="calculator">Pêjimêrk</string>
     <string name="close">Bigire</string>
     <string name="open">Veke</string>
     <string name="accept">Temam</string>
-    <string name="chinese_calendar">Salnameya Çînî</string>
     <string name="chinese">Çînî</string>
 </resources>

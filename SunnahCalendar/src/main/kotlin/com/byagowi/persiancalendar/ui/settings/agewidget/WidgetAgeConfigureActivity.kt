@@ -1,7 +1,9 @@
 package com.byagowi.persiancalendar.ui.settings.agewidget
 
+import android.annotation.SuppressLint
 import android.appwidget.AppWidgetManager
-import android.os.Bundle
+import android.widget.RemoteViews
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.byagowi.persiancalendar.PREF_SELECTED_DATE_AGE_WIDGET
@@ -27,28 +29,25 @@ import com.byagowi.persiancalendar.PREF_SELECTED_WIDGET_TEXT_COLOR
 import com.byagowi.persiancalendar.PREF_TITLE_AGE_WIDGET
 import com.byagowi.persiancalendar.R
 import com.byagowi.persiancalendar.entities.Jdn
-import com.byagowi.persiancalendar.global.prefersWidgetsDynamicColorsFlow
+import com.byagowi.persiancalendar.global.prefersWidgetsDynamicColors
 import com.byagowi.persiancalendar.ui.common.DatePickerDialog
 import com.byagowi.persiancalendar.ui.settings.SettingsClickable
 import com.byagowi.persiancalendar.ui.settings.SettingsColor
 import com.byagowi.persiancalendar.ui.settings.widgetnotification.BaseWidgetConfigurationActivity
 import com.byagowi.persiancalendar.ui.settings.widgetnotification.WidgetDynamicColorsGlobalSettings
-import com.byagowi.persiancalendar.ui.settings.widgetnotification.WidgetPreview
-import com.byagowi.persiancalendar.ui.settings.widgetnotification.WidgetTextScale
 import com.byagowi.persiancalendar.utils.createAgeRemoteViews
 import com.byagowi.persiancalendar.utils.getJdnOrNull
 import com.byagowi.persiancalendar.utils.preferences
 import com.byagowi.persiancalendar.utils.putJdn
 
+@SuppressLint("ComposeUnstableReceiver")
 class WidgetAgeConfigureActivity : BaseWidgetConfigurationActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
 
-        // Set the result to CANCELED.  This will cause the widget host to cancel
+    override fun onAfterCreate() {
+        // Set the result to "CANCELED".  This will cause the widget host to cancel
         // out of the widget placement if the user presses the back button.
         setResult(RESULT_CANCELED)
 
-        val appWidgetId = appWidgetId()
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
             finish()
             return
@@ -63,19 +62,13 @@ class WidgetAgeConfigureActivity : BaseWidgetConfigurationActivity() {
         }
     }
 
-    override val successOnBack: Boolean get() = false
+    override fun preview(size: DpSize): RemoteViews =
+        createAgeRemoteViews(this, size, appWidgetId, Jdn.today(), preferences)
 
     @Composable
-    override fun Preview(appWidgetId: Int) {
-        WidgetPreview { context, width, height ->
-            createAgeRemoteViews(
-                context, width, height, appWidgetId, Jdn.today(), preferences
-            )
-        }
-    }
-
-    @Composable
-    override fun ColumnScope.Settings(appWidgetId: Int) {
+    override fun ColumnScope.Settings() {
+        @SuppressLint("UseBackHandlerInsteadOfPredictiveBackHandler")
+        BackHandler(onBack = ::finish)
         val context = LocalContext.current
         val initialTitle = remember {
             context.preferences.getString(PREF_TITLE_AGE_WIDGET + appWidgetId, null).orEmpty()
@@ -96,35 +89,43 @@ class WidgetAgeConfigureActivity : BaseWidgetConfigurationActivity() {
         )
 
         val primaryKey = PREF_SELECTED_DATE_AGE_WIDGET + appWidgetId
-        val today = Jdn.today()
+        // Ideally this should be updated with time but doesn't worth to for now
+        val today = remember { Jdn.today() }
         var primaryJdn by remember {
             mutableStateOf(context.preferences.getJdnOrNull(primaryKey) ?: today)
         }
         SettingsClickable(stringResource(R.string.select_date)) { onDismissRequest ->
-            DatePickerDialog(initialJdn = primaryJdn, onDismissRequest = onDismissRequest) {
+            DatePickerDialog(
+                initialJdn = primaryJdn,
+                onDismissRequest = onDismissRequest,
+                today = today,
+            ) {
                 primaryJdn = it
                 context.preferences.edit { putJdn(primaryKey, it) }
             }
         }
 
-        this.AnimatedVisibility(primaryJdn > today) {
+        AnimatedVisibility(primaryJdn > today) {
             val secondaryKey = PREF_SELECTED_DATE_AGE_WIDGET_START + appWidgetId
             var jdn by remember {
                 mutableStateOf(context.preferences.getJdnOrNull(secondaryKey) ?: today)
             }
             SettingsClickable(stringResource(R.string.starting_date)) { onDismissRequest ->
-                DatePickerDialog(initialJdn = jdn, onDismissRequest = onDismissRequest) {
+                DatePickerDialog(
+                    initialJdn = jdn,
+                    onDismissRequest = onDismissRequest,
+                    today = today,
+                ) {
                     jdn = it
                     context.preferences.edit { putJdn(secondaryKey, it) }
                 }
             }
         }
 
-        WidgetTextScale(appWidgetId)
+        TextScaleSettings()
 
-        val prefersWidgetsDynamicColors by prefersWidgetsDynamicColorsFlow.collectAsState()
         WidgetDynamicColorsGlobalSettings(prefersWidgetsDynamicColors)
-        this.AnimatedVisibility(!prefersWidgetsDynamicColors) {
+        AnimatedVisibility(!prefersWidgetsDynamicColors) {
             SettingsColor(
                 title = stringResource(R.string.widget_text_color),
                 summary = stringResource(R.string.select_widgets_text_color),
@@ -132,7 +133,7 @@ class WidgetAgeConfigureActivity : BaseWidgetConfigurationActivity() {
                 key = PREF_SELECTED_WIDGET_TEXT_COLOR + appWidgetId,
             )
         }
-        this.AnimatedVisibility(!prefersWidgetsDynamicColors) {
+        AnimatedVisibility(!prefersWidgetsDynamicColors) {
             SettingsColor(
                 title = stringResource(R.string.widget_background_color),
                 summary = stringResource(R.string.select_widgets_background_color),

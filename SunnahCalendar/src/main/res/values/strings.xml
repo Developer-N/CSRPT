@@ -14,8 +14,6 @@
     <string name="more">More</string>
     <string name="cancel">Cancel</string>
     <string name="continue_button">Continue</string>
-    <string name="outdated_app">Due to being outdated, things can be inaccurate</string>
-    <string name="update">Update</string>
     <!--Navigation rail items-->
     <string name="calendar">Calendar</string>
     <string name="date_converter">Date Converter</string>
@@ -64,7 +62,6 @@
     <string name="events">Events</string>
     <string name="no_event">No event or appointment for this day</string>
     <string name="nothing_scheduled">Nothing scheduled</string>
-    <string name="warn_if_events_not_set">To select and show preferred holidays and events, visit the Settings</string>
     <string name="ask_calendar_permission">"Would you like to enable your personal events from your device’s calendar?"</string>
     <string name="sunrise_sun_view">Sunrise</string>
     <string name="midday_sun_view">Midday</string>
@@ -82,7 +79,7 @@
     <string name="maghrib">Maghrib</string>
     <string name="isha">Isha</string>
     <string name="midnight">Midnight</string>
-    <string name="spring_equinox">Spring equinox time of year %1$s: %2$s</string>
+    <string name="spring_equinox">Spring equinox time of year %1$s</string>
     <!--Date Converter-->
     <string name="select_type_date">Select date type</string>
     <string name="year">Year</string>
@@ -98,7 +95,6 @@
     <string name="level">Level</string>
     <string name="stop">Stop</string>
     <string name="resume">Resume</string>
-    <string name="set_location">In order to have Sun and Moon location, and Qibla direction, set the location in the settings.</string>
     <string name="north">North</string>
     <string name="east">East</string>
     <string name="south">South</string>
@@ -127,8 +123,8 @@
     <string name="week_start_summary">Select week start day</string>
     <string name="week_ends">Weekends</string>
     <string name="week_ends_summary">Select weekends days</string>
-    <string name="islamic_offset">Islamic offset</string>
-    <string name="islamic_offset_summary">Adjust Islamic calendar by adding a number</string>
+    <string name="hijri_offset">Hijri offset</string>
+    <string name="hijri_offset_summary">Adjust Hijri calendar by adding a number</string>
     <string name="clock_in_24">Clock in 24 hour</string>
     <string name="showing_clock_in_24">Show the clock in 24 hour</string>
     <!--Widget and Notification Settings-->
@@ -176,8 +172,6 @@ The app needs this only once, however, if you move to a new location, accessing 
     <string name="abdulbasit">Abdul-Basit Abdel-Samad</string>
     <string name="custom_notification_is_set">Custom notification is just set</string>
     <string name="default_athan">Default Athan</string>
-    <string name="default_athan_summary">Return to default Athan</string>
-    <string name="returned_to_default">Returned to default</string>
     <string name="athan_volume">Athan Volume</string>
     <string name="athan_volume_summary">Set the volume for the alarm</string>
     <string name="athan_disabled_summary">To set the Athan alarm, choose a location or enter the coordinates above</string>
@@ -191,9 +185,6 @@ The app needs this only once, however, if you move to a new location, accessing 
     <string name="licenses">License</string>
     <string name="about_license_title">Application License</string>
     <string name="about_license_sum">Check GPLv3 License and other license terms used on Persian Calendar.</string>
-    <string name="about_support_developers">Developer Support</string>
-    <string name="about_report_bug">Report bug on GitHub</string>
-    <string name="about_report_bug_sum">Preferred bug reporting or requesting for new feature, needs a GitHub account</string>
     <string name="about_send_mail">E-Mail</string>
     <string name="about_email_sum">Send personal email to the authors of the app</string>
     <string name="about_no_client">No email client is installed</string>
@@ -250,11 +241,11 @@ The app needs this only once, however, if you move to a new location, accessing 
     <string name="theme_aqua">Aqua</string>
     <string name="theme_black">Black</string>
     <!--Calendars-->
-    <string name="shamsi_calendar">Persian Calendar</string>
-    <string name="islamic_calendar">Islamic Calendar</string>
+    <string name="persian_calendar">Persian Calendar</string>
+    <string name="hijri_calendar">Hijri Calendar</string>
     <string name="gregorian_calendar">Gregorian Calendar</string>
-    <string name="shamsi_calendar_short">Persian</string>
-    <string name="islamic_calendar_short">Islamic</string>
+    <string name="persian_calendar_short">Persian</string>
+    <string name="hijri_calendar_short">Hijri</string>
     <string name="gregorian_calendar_short">Gregorian</string>
     <!--Shift Work-->
     <string name="shift_work_morning">Morning</string>
@@ -270,21 +261,13 @@ The app needs this only once, however, if you move to a new location, accessing 
     <string name="method_karachi">University of Islamic Sciences, Karachi</string>
     <string name="method_tehran">Institute of Geophysics, University of Tehran</string>
     <!--Events-->
-    <string name="iran_holidays">Holidays in Iran</string>
-    <string name="iran_ancient">Ancient Iran (in Persian)</string>
-    <string name="iran_others">Other Iran events</string>
-    <string name="international">International events (in Persian)</string>
-    <string name="afghanistan_holidays">Holidays in Afghanistan</string>
-    <string name="afghanistan_others">Other Afghanistan events</string>
-    <string name="iran_official_events">Iran, official (in Persian)</string>
-    <string name="afghanistan_events">Afghanistan (in Persian)</string>
     <string name="other_holidays">Others</string>
     <string name="view_source">view source</string>
     <!--Widget customizations-->
     <string name="widget_customization_other_calendars">Other calendars on 1x4 and 2x2 widgets</string>
     <string name="widget_customization_non_holiday_events">Non-holidays on 2x2 widget and notification</string>
-    <string name="widget_customization_owghat">Pray times on widgets and notification (if is set)</string>
-    <string name="widget_customization_owghat_location">Location of pray times on 2x2 and notification (if is set)</string>
+    <string name="widget_customization_times">Pray times on widgets and notification (if is set)</string>
+    <string name="widget_customization_times_location">Location of pray times on 2x2 and notification (if is set)</string>
     <!--Persian Calendar months-->
     <string name="farvardin">Farvardin</string>
     <string name="ordibehesht">Ordibehesht</string>
@@ -298,7 +281,7 @@ The app needs this only once, however, if you move to a new location, accessing 
     <string name="dey">Dey</string>
     <string name="bahman">Bahman</string>
     <string name="esfand">Esfand</string>
-    <!--Islamic Calendar months-->
+    <!--Hijri Calendar months-->
     <string name="muharram">Muharram</string>
     <string name="safar">Safar</string>
     <string name="rabi_alawwal">Rabi’ al-awwal</string>
@@ -354,7 +337,6 @@ The app needs this only once, however, if you move to a new location, accessing 
     <string name="nepali_calendar_short">Nepali</string>
     <string name="show_secondary_calendar">Show secondary calendar</string>
     <string name="season">Season</string>
-    <string name="nepal">Nepal</string>
     <string name="solar_eclipse">Solar eclipse</string>
     <string name="lunar_eclipse">Lunar eclipse</string>
     <string name="summer">Summer</string>
@@ -375,7 +357,6 @@ The app needs this only once, however, if you move to a new location, accessing 
     <!-- Used in astronomy screen, see https://en.wikipedia.org/wiki/Tropical_year and https://en.wikipedia.org/wiki/Sidereal_and_tropical_astrology -->
     <string name="tropical">Tropical</string>
     <string name="calculator">Calculator</string>
-    <string name="chinese_calendar">Chinese Calendar</string>
     <string name="chinese">Chinese</string>
     <string name="live_wallpaper_settings">Live wallpaper settings</string>
     <string name="screensaver_settings">Screensaver settings</string>
@@ -394,8 +375,6 @@ The app needs this only once, however, if you move to a new location, accessing 
     <string name="sample_inputs">Sample inputs</string>
     <string name="year_view">Year view</string>
     <string name="month_view">Month view</string>
-    <string name="daily_schedule">Daily schedule</string>
-    <string name="exempt_app_battery_optimization">Would you like to add the app to battery optimization exception for correct functionality of the notification?</string>
     <string name="widget_background_transparency">Widget background transparency</string>
     <string name="save">Save</string>
     <string name="holidays_in_red">Holidays in red color</string>
@@ -432,10 +411,6 @@ The app needs this only once, however, if you move to a new location, accessing 
     <plurals name="work_days">
         <item quantity="one">%1$s work day</item>
         <item quantity="other">%1$s work days</item>
-    </plurals>
-    <plurals name="seconds">
-        <item quantity="one">%1$s second</item>
-        <item quantity="other">%1$s seconds</item>
     </plurals>
     <plurals name="minutes">
         <item quantity="one">%1$s minute</item>

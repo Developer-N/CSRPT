@@ -10,7 +10,7 @@ public enum class EventSource(
   public val link: String,
 ) {
   Afghanistan("https://w.mudl.gov.af/sites/default/files/2020-03/Calendar%202020%20Website.pdf"),
-  Iran("https://calendar.ut.ac.ir/documents/2139738/7092644/Calendar-1405.pdf"),
+  Iran("https://calendar.ut.ac.ir"),
   AncientIran("~https://raw.githubusercontent.com/ilius/starcal/master/plugins/iran-ancient-data.txt"),
   International("~https://www.un.org/en/sections/observances/international-days/"),
   Nepal(""),
@@ -139,14 +139,6 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = true, month = 1, day = 2
   ),
   CalendarRecord(
-    title = "هجوم مأموران ستم‌شاهی پهلوی به مدرسهٔ فیضیهٔ قم (۱۳۴۲ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 2
-  ),
-  CalendarRecord(
-    title = "آغاز عملیات فتح‌المبین (۱۳۶۱ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 2
-  ),
-  CalendarRecord(
     title = "نوروز",
     source = EventSource.Iran, isHoliday = true, month = 1, day = 3
   ),
@@ -179,36 +171,16 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 1, day = 18
   ),
   CalendarRecord(
-    title = "شهادت آیت‌اللّه سیدمحمدباقر صدر و خواهر ایشان بنت‌الهدی به دست حکومت بعث عراق (۱۳۵۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 19
-  ),
-  CalendarRecord(
     title = "روز ملی فناوری هسته‌ای",
     source = EventSource.Iran, isHoliday = false, month = 1, day = 20
-  ),
-  CalendarRecord(
-    title = "شهادت سید مرتضی آوینی",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 20
-  ),
-  CalendarRecord(
-    title = "روز هنر انقلاب اسلامی",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 20
-  ),
-  CalendarRecord(
-    title = "شهادت امیر سپهبد علی صیاد شیرازی (۱۳۷۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 21
-  ),
-  CalendarRecord(
-    title = "سالروز افتتاح حساب شمارهٔ ۱۰۰ به فرمان حضرت امام خمینی (ره) و تأسیس بنیاد مسکن انقلاب اسلامی (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 21
   ),
   CalendarRecord(
     title = "روز بزرگداشت عطار نیشابوری",
     source = EventSource.Iran, isHoliday = false, month = 1, day = 25
   ),
   CalendarRecord(
-    title = "روز ارتش جمهوری اسلامی و نیروی زمینی",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 29
+    title = "روز ارتش و نیروی زمینی",
+    source = EventSource.Iran, isHoliday = false, month = 1, day = 25
   ),
   CalendarRecord(
     title = "روز گندم و نان",
@@ -223,72 +195,28 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 2, day = 1
   ),
   CalendarRecord(
-    title = "روز شهدای ورزشکار",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 1
-  ),
-  CalendarRecord(
-    title = "تأسیس سپاه پاسداران انقلاب اسلامی (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 2
-  ),
-  CalendarRecord(
-    title = "سالروز اعلام انقلاب فرهنگی (۱۳۵۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 2
-  ),
-  CalendarRecord(
     title = "روز زمین پاک",
     source = EventSource.Iran, isHoliday = false, month = 2, day = 2
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت شیخ بهایی",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 3
   ),
   CalendarRecord(
     title = "روز معماری",
     source = EventSource.Iran, isHoliday = false, month = 2, day = 3
   ),
   CalendarRecord(
-    title = "سالروز شهادت امیر سپهبد قرنی (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 3
-  ),
-  CalendarRecord(
-    title = "شکست حملهٔ نظامی آمریکا به ایران در طبس (۱۳۵۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 5
-  ),
-  CalendarRecord(
     title = "روز ایمنی حمل و نقل",
     source = EventSource.Iran, isHoliday = false, month = 2, day = 7
-  ),
-  CalendarRecord(
-    title = "روز شوراها",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 9
   ),
   CalendarRecord(
     title = "روز ملی خلیج فارس",
     source = EventSource.Iran, isHoliday = false, month = 2, day = 10
   ),
   CalendarRecord(
-    title = "آغاز عملیات بیت‌المقدس (۱۳۶۱ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 10
-  ),
-  CalendarRecord(
-    title = "شهادت استاد مرتضی مطهری (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 12
-  ),
-  CalendarRecord(
     title = "روز معلم",
     source = EventSource.Iran, isHoliday = false, month = 2, day = 12
   ),
   CalendarRecord(
-    title = "روز بزرگداشت شیخ صدوق",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 15
-  ),
-  CalendarRecord(
     title = "روز بیماری‌های خاص و صعب‌العلاج",
     source = EventSource.Iran, isHoliday = false, month = 2, day = 18
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت شیخ کلینی",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 19
   ),
   CalendarRecord(
     title = "روز اسناد ملی و میراث مکتوب",
@@ -297,10 +225,6 @@ public val persianEvents: List<CalendarRecord> = listOf(
   CalendarRecord(
     title = "روز گل محمدی و گلاب",
     source = EventSource.Iran, isHoliday = false, month = 2, day = 20
-  ),
-  CalendarRecord(
-    title = "لغو امتیاز تنباکو به فتوای آیت‌الله میرزا حسن شیرازی (۱۲۷۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 24
   ),
   CalendarRecord(
     title = "روز پاسداشت زبان فارسی و بزرگداشت حکیم ابوالقاسم فردوسی",
@@ -327,18 +251,6 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 3, day = 1
   ),
   CalendarRecord(
-    title = "روز بزرگداشت ملاصدرا (صدرالمتألهین)",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 1
-  ),
-  CalendarRecord(
-    title = "فتح خرمشهر در عملیات بیت‌المقدس (۱۳۶۱ ه‍.ش) و روز مقاومت، ایثار و پیروزی",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 3
-  ),
-  CalendarRecord(
-    title = "روز مقاومت و پایداری",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 4
-  ),
-  CalendarRecord(
     title = "روز دزفول",
     source = EventSource.Iran, isHoliday = false, month = 3, day = 4
   ),
@@ -347,24 +259,12 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 3, day = 5
   ),
   CalendarRecord(
-    title = "افتتاح اولین دورهٔ مجلس شورای اسلامی (۱۳۵۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 7
-  ),
-  CalendarRecord(
-    title = "رحلت حضرت امام خمینی (ره) رهبر کبیر انقلاب و بنیان‌گذار جمهوری اسلامی ایران (۱۳۶۸ ه‍.ش)",
+    title = "رحلت امام خمینی (۱۳۶۸ ه‍.ش)",
     source = EventSource.Iran, isHoliday = true, month = 3, day = 14
   ),
   CalendarRecord(
-    title = "انتخاب حضرت آیت‌الله امام خامنه‌ای به رهبری (۱۳۶۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 14
-  ),
-  CalendarRecord(
-    title = "قیام خونین ۱۵ خرداد (۱۳۴۲ ه‍.ش)",
+    title = "قیام ۱۵ خرداد (۱۳۴۲ ه‍.ش)",
     source = EventSource.Iran, isHoliday = true, month = 3, day = 15
-  ),
-  CalendarRecord(
-    title = "زندانی شدن حضرت امام خمینی (ره) به دست مأموران ستم شاهی پهلوی (۱۳۴۲ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 15
   ),
   CalendarRecord(
     title = "روز صنایع دستی",
@@ -375,64 +275,8 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 3, day = 20
   ),
   CalendarRecord(
-    title = "شهادت آیت‌الله سعیدی به دست مأموران ستم‌شاهی پهلوی (۱۳۴۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 20
-  ),
-  CalendarRecord(
-    title = "روز شهدای اقتدار و اتحاد ملی ایران",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 23
-  ),
-  CalendarRecord(
-    title = "شهادت سربازان دلیر اسلام: بخارایی، امانی، صفار هرندی و نیک‌نژاد (۱۳۴۴ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 26
-  ),
-  CalendarRecord(
-    title = "روز جهاد کشاورزی (تشکیل جهاد سازندگی به فرمان حضرت امام خمینی (ره)) (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 27
-  ),
-  CalendarRecord(
-    title = "درگذشت دکتر علی شریعتی (۱۳۵۶ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 29
-  ),
-  CalendarRecord(
-    title = "شهادت زائران حرم رضوی (ع) به دست ایادی آمریکا (عاشورای ۱۳۷۳ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 30
-  ),
-  CalendarRecord(
-    title = "شهادت دکتر مصطفی چمران (۱۳۶۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 31
-  ),
-  CalendarRecord(
-    title = "روز بسیج استادان",
-    source = EventSource.Iran, isHoliday = false, month = 3, day = 31
-  ),
-  CalendarRecord(
-    title = "سالروز صدور فرمان حضرت امام خمینی رحمة‌الله علیه مبنی بر تأسیس سازمان تبلیغات اسلامی (۱۳۶۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 1
-  ),
-  CalendarRecord(
-    title = "روز تبلیغ و اطلاع‌رسانی دینی",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 1
-  ),
-  CalendarRecord(
     title = "روز اصناف",
     source = EventSource.Iran, isHoliday = false, month = 4, day = 1
-  ),
-  CalendarRecord(
-    title = "شهادت مظلومانهٔ آیت‌الله دکتر بهشتی و ۷۲ تن از یاران حضرت امام خمینی (ره) با انفجار بمب به دست منافقان در دفتر مرکزی حزب جمهوری اسلامی (۱۳۶۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 7
-  ),
-  CalendarRecord(
-    title = "روز قوهٔ قضائیه",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 7
-  ),
-  CalendarRecord(
-    title = "بمباران شیمیایی شهر سردشت (۱۳۶۶ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 7
-  ),
-  CalendarRecord(
-    title = "روز مبارزه با سلاح‌های شیمیایی و میکروبی",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 8
   ),
   CalendarRecord(
     title = "روز صنعت و معدن",
@@ -443,32 +287,8 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 4, day = 10
   ),
   CalendarRecord(
-    title = "روز آزادسازی شهر مهران",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 10
-  ),
-  CalendarRecord(
     title = "روز بزرگداشت صائب تبریزی",
     source = EventSource.Iran, isHoliday = false, month = 4, day = 10
-  ),
-  CalendarRecord(
-    title = "یاد روز ورود حضرت امام رضا (ع) به نیشابور و نقل حدیث سلسلةالذهب",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 10
-  ),
-  CalendarRecord(
-    title = "شهادت چهارمین شهید محراب، آیت‌الله صدوقی به دست منافقان (۱۳۶۱ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 11
-  ),
-  CalendarRecord(
-    title = "حملهٔ ددمنشانهٔ ناوگان آمریکای جنایتکار به هواپیمای مسافربری جمهوری اسلامی ایران (۱۳۶۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 12
-  ),
-  CalendarRecord(
-    title = "روز افشای حقوق بشر آمریکایی",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 12
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت علامه امینی (۱۳۴۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 12
   ),
   CalendarRecord(
     title = "روز قلم",
@@ -487,60 +307,12 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 4, day = 18
   ),
   CalendarRecord(
-    title = "کشف توطئهٔ آمریکایی در پایگاه هوایی شهید نوژه (کودتای نافرجام نقاب) (۱۳۵۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 18
-  ),
-  CalendarRecord(
-    title = "روز عفاف و حجاب",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 21
-  ),
-  CalendarRecord(
-    title = "حمله به مسجد گوهرشاد و کشتار مردم به دست رضاخان (۱۳۱۴ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 21
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت خوارزمی",
+    title = "روز بزرگداشت خوارزمی، ریاضیدان و فیلسوف ایرانی و روز ملی فناوری اطلاعات",
     source = EventSource.Iran, isHoliday = false, month = 4, day = 22
-  ),
-  CalendarRecord(
-    title = "روز فناوری اطلاعات",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 22
-  ),
-  CalendarRecord(
-    title = "روز گفت‌وگو و تعامل سازنده با جهان",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 23
-  ),
-  CalendarRecord(
-    title = "گشایش نخستین مجلس خبرگان رهبری (۱۳۶۲ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 23
   ),
   CalendarRecord(
     title = "روز بهزیستی و تأمین اجتماعی",
     source = EventSource.Iran, isHoliday = false, month = 4, day = 25
-  ),
-  CalendarRecord(
-    title = "سالروز تأسیس نهاد شورای نگهبان (۱۳۵۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 26
-  ),
-  CalendarRecord(
-    title = "اعلام پذیرش قطعنامهٔ ۵۹۸ شورای امنیت از سوی ایران (۱۳۶۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 27
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت آیت‌الله سید ابوالقاسم کاشانی",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 30
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت شیخ صفی‌الدین اردبیلی",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 4
-  ),
-  CalendarRecord(
-    title = "سالروز عملیات افتخار‌آفرین مرصاد (۱۳۶۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 5
-  ),
-  CalendarRecord(
-    title = "روز اقامهٔ اولین نماز جمعه با حکم حضرت امام خمینی (ره) در سال ۱۳۵۸",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 5
   ),
   CalendarRecord(
     title = "روز کارآفرینی و آموزش‌های فنی‌و‌حرفه‌ای",
@@ -555,10 +327,6 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 5, day = 8
   ),
   CalendarRecord(
-    title = "روز بزرگداشت شیخ شهاب‌الدین سهروردی (شیخ اشراق)",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 8
-  ),
-  CalendarRecord(
     title = "روز زنجان",
     source = EventSource.Iran, isHoliday = false, month = 5, day = 8
   ),
@@ -567,36 +335,12 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 5, day = 9
   ),
   CalendarRecord(
-    title = "شهادت آیت‌الله شیخ فضل‌الله نوری (۱۲۸۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 11
-  ),
-  CalendarRecord(
     title = "صدور فرمان مشروطیت (۱۲۸۵ ه‍.ش)",
     source = EventSource.Iran, isHoliday = false, month = 5, day = 14
   ),
   CalendarRecord(
-    title = "روز حقوق بشر اسلامی و کرامت انسانی",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 14
-  ),
-  CalendarRecord(
-    title = "سالروز شهادت امیر سرلشکر خلبان عباس بابایی (۱۳۶۶ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 15
-  ),
-  CalendarRecord(
-    title = "تشکیل جهاد دانشگاهی (۱۳۵۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 16
-  ),
-  CalendarRecord(
-    title = "سالروز شهادت محمود صارمی",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 17
-  ),
-  CalendarRecord(
     title = "روز خبرنگار",
     source = EventSource.Iran, isHoliday = false, month = 5, day = 17
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت شهدای مدافع حرم",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 18
   ),
   CalendarRecord(
     title = "روز حمایت از صنایع کوچک",
@@ -605,30 +349,6 @@ public val persianEvents: List<CalendarRecord> = listOf(
   CalendarRecord(
     title = "روز تشکل‌ها و مشارکت‌های اجتماعی",
     source = EventSource.Iran, isHoliday = false, month = 5, day = 22
-  ),
-  CalendarRecord(
-    title = "روز مقاومت اسلامی",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 23
-  ),
-  CalendarRecord(
-    title = "آغاز بازگشت آزادگان به میهن اسلامی (۱۳۶۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 26
-  ),
-  CalendarRecord(
-    title = "کودتای آمریکا برای بازگرداندن شاه (۱۳۳۲ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 28
-  ),
-  CalendarRecord(
-    title = "گشایش مجلس خبرگان برای بررسی نهایی قانون اساسی جمهوری اسلامی ایران (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 28
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت علامهٔ مجلسی",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 30
-  ),
-  CalendarRecord(
-    title = "روز صنعت دفاعی",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 31
   ),
   CalendarRecord(
     title = "روز عسل",
@@ -651,23 +371,11 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 6, day = 2
   ),
   CalendarRecord(
-    title = "شهادت سید ‌علی اندرزگو (در روز ۱۹ ماه مبارک رمضان) (۱۳۵۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 2
-  ),
-  CalendarRecord(
-    title = "اِشغال ایران توسط متفقین و فرار رضاخان (۱۳۲۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 3
-  ),
-  CalendarRecord(
     title = "روز کارمند",
     source = EventSource.Iran, isHoliday = false, month = 6, day = 4
   ),
   CalendarRecord(
-    title = "روز بزرگداشت محمدبن زکریای رازی",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 5
-  ),
-  CalendarRecord(
-    title = "روز داروسازی",
+    title = "روز بزرگداشت محمدبن زکریای رازی و روز داروسازی",
     source = EventSource.Iran, isHoliday = false, month = 6, day = 5
   ),
   CalendarRecord(
@@ -675,35 +383,11 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 6, day = 5
   ),
   CalendarRecord(
-    title = "انفجار دفتر نخست‌وزیری به دست منافقان و شهادت مظلومانهٔ شهیدان رجایی و باهنر (۱۳۶۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 8
-  ),
-  CalendarRecord(
-    title = "روز مبارزه با تروریسم",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 8
-  ),
-  CalendarRecord(
-    title = "سالروز تصویب قانون عملیات بانکی بدون ربا (۱۳۶۲ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 10
-  ),
-  CalendarRecord(
-    title = "روز بانکداری اسلامی",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 10
-  ),
-  CalendarRecord(
-    title = "روز تشکیل قرارگاه پدافند هوایی حضرت خاتم‌الانبیا (ص) (۱۳۷۱ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 10
-  ),
-  CalendarRecord(
     title = "روز صنعت چاپ",
     source = EventSource.Iran, isHoliday = false, month = 6, day = 11
   ),
   CalendarRecord(
-    title = "سالروز شهادت رئیسعلی دلواری (۱۲۹۴ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 12
-  ),
-  CalendarRecord(
-    title = "روز مبارزه با استعمار انگلیس",
+    title = "سالروز شهادت رئیسعلی دلواری",
     source = EventSource.Iran, isHoliday = false, month = 6, day = 12
   ),
   CalendarRecord(
@@ -731,26 +415,6 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 6, day = 13
   ),
   CalendarRecord(
-    title = "روز حرکت‌های جهادی و امداد مردمی",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 13
-  ),
-  CalendarRecord(
-    title = "شهادت آیت‌الله قدوسی و سرتیپ وحید دستجردی (۱۳۶۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 14
-  ),
-  CalendarRecord(
-    title = "قیام ۱۷ شهریور و کشتار جمعی از مردم به‌دست مأموران ستم‌شاهی پهلوی (۱۳۵۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 17
-  ),
-  CalendarRecord(
-    title = "وفات آیت‌الله سیدمحمود طالقانی اولین امام جمعهٔ تهران (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 19
-  ),
-  CalendarRecord(
-    title = "شهادت دومین شهید محراب، آیت‌الله مدنی به دست منافقان (۱۳۶۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 20
-  ),
-  CalendarRecord(
     title = "روز سینما",
     source = EventSource.Iran, isHoliday = false, month = 6, day = 21
   ),
@@ -767,40 +431,12 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 6, day = 27
   ),
   CalendarRecord(
-    title = "آغاز جنگ تحمیلی (۱۳۵۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 31
-  ),
-  CalendarRecord(
-    title = "آغاز هفتهٔ دفاع مقدس",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 31
-  ),
-  CalendarRecord(
-    title = "روز پرچم",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 1
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت شهدای منا",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 2
-  ),
-  CalendarRecord(
-    title = "روز سرباز",
+    title = "روز گرامیداشت سربازان وطن",
     source = EventSource.Iran, isHoliday = false, month = 7, day = 4
-  ),
-  CalendarRecord(
-    title = "شکست حصر آبادان در عملیات ثامن‌الائمه (ع) (۱۳۶۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 5
   ),
   CalendarRecord(
     title = "روز گردشگری",
     source = EventSource.Iran, isHoliday = false, month = 7, day = 5
-  ),
-  CalendarRecord(
-    title = "شهادت سرداران اسلام: فلاحی، فکوری، نامجو، کلاهدوز و جهان‌آرا (۱۳۶۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 7
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت فرماندهان شهید دفاع مقدس",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 7
   ),
   CalendarRecord(
     title = "روز آتش‌نشانی و ایمنی",
@@ -819,14 +455,6 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 7, day = 10
   ),
   CalendarRecord(
-    title = "هجرت حضرت امام خمینی (ره) از عراق به پاریس (۱۳۵۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 13
-  ),
-  CalendarRecord(
-    title = "روز نیروی انتظامی",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 13
-  ),
-  CalendarRecord(
     title = "روز دامپزشکی",
     source = EventSource.Iran, isHoliday = false, month = 7, day = 14
   ),
@@ -835,20 +463,8 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 7, day = 15
   ),
   CalendarRecord(
-    title = "روز جهانی حماسهٔ فلسطین",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 15
-  ),
-  CalendarRecord(
-    title = "طوفان الاقصی",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 15
-  ),
-  CalendarRecord(
     title = "روز بزرگداشت حافظ",
     source = EventSource.Iran, isHoliday = false, month = 7, day = 20
-  ),
-  CalendarRecord(
-    title = "شهادت پنجمین شهید محراب، آیت‌الله اشرفی اصفهانی به دست منافقان (۱۳۶۱ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 23
   ),
   CalendarRecord(
     title = "روز ملی پارالمپیک",
@@ -859,24 +475,12 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 7, day = 24
   ),
   CalendarRecord(
-    title = "سالروز واقعهٔ به آتش کشیدن مسجد جامع شهر کرمان به دست دژخیمان حکومت پهلوی (۱۳۵۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 24
-  ),
-  CalendarRecord(
-    title = "روز نسل‌کشی کودکان و زنان فلسطینی",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 25
-  ),
-  CalendarRecord(
     title = "روز تربیت‌بدنی و ورزش",
     source = EventSource.Iran, isHoliday = false, month = 7, day = 26
   ),
   CalendarRecord(
     title = "روز صادرات",
     source = EventSource.Iran, isHoliday = false, month = 7, day = 29
-  ),
-  CalendarRecord(
-    title = "شهادت مظلومانهٔ آیت‌الله حاج سید مصطفی خمینی (۱۳۵۶ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 1
   ),
   CalendarRecord(
     title = "روز آمار و برنامه‌ریزی",
@@ -887,10 +491,6 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 8, day = 1
   ),
   CalendarRecord(
-    title = "اعتراض و افشاگری حضرت امام خمینی (ره) علیه پذیرش کاپیتولاسیون (۱۳۴۳ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 4
-  ),
-  CalendarRecord(
     title = "روز زعفران",
     source = EventSource.Iran, isHoliday = false, month = 8, day = 5
   ),
@@ -899,35 +499,7 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 8, day = 7
   ),
   CalendarRecord(
-    title = "شهادت محمدحسین فهمیده (بسیجی ۱۳ ساله) (۱۳۵۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 8
-  ),
-  CalendarRecord(
-    title = "روز نوجوان و بسیج دانش‌آموزی",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 8
-  ),
-  CalendarRecord(
-    title = "روز پدافند غیرعامل",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 8
-  ),
-  CalendarRecord(
-    title = "شهادت اولین شهید محراب، آیت‌الله قاضی طباطبایی به دست منافقان (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 10
-  ),
-  CalendarRecord(
-    title = "تسخیر لانهٔ جاسوسی آمریکا به دست دانشجویان پیرو خط حضرت امام (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 13
-  ),
-  CalendarRecord(
-    title = "روز ملی مبارزه با استکبار جهانی",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 13
-  ),
-  CalendarRecord(
     title = "روز دانش‌آموز",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 13
-  ),
-  CalendarRecord(
-    title = "تبعید حضرت امام خمینی (ره) از ایران به ترکیه (۱۳۴۳ ه‍.ش)",
     source = EventSource.Iran, isHoliday = false, month = 8, day = 13
   ),
   CalendarRecord(
@@ -951,16 +523,8 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 8, day = 24
   ),
   CalendarRecord(
-    title = "روز بزرگداشت آیت‌الله علامه سید محمّدحسین طباطبایی (۱۳۶۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 24
-  ),
-  CalendarRecord(
     title = "روز اصفهان",
     source = EventSource.Iran, isHoliday = false, month = 8, day = 25
-  ),
-  CalendarRecord(
-    title = "سالروز آزادسازی سوسنگرد",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 26
   ),
   CalendarRecord(
     title = "روز قهرمان ملی",
@@ -979,48 +543,16 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 9, day = 4
   ),
   CalendarRecord(
-    title = "تشکیل بسیج مستضعفان به فرمان حضرت امام خمینی (ره) (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 5
-  ),
-  CalendarRecord(
-    title = "روز بسیج مستضعفان",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 5
-  ),
-  CalendarRecord(
-    title = "سالروز قیام مردم گرگان (۱۳۵۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 5
-  ),
-  CalendarRecord(
     title = "روز نیروی دریایی",
     source = EventSource.Iran, isHoliday = false, month = 9, day = 7
   ),
   CalendarRecord(
-    title = "روز نوآوری و فناوری ساخت ایران",
+    title = "روز نوآوری و فناوری ایران‌ساخت",
     source = EventSource.Iran, isHoliday = false, month = 9, day = 7
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت شیخ مفید",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 9
   ),
   CalendarRecord(
     title = "روز جزایر سه‌گانهٔ خلیج فارس (بوموسی، تنب بزرگ و تنب کوچک)",
     source = EventSource.Iran, isHoliday = false, month = 9, day = 9
-  ),
-  CalendarRecord(
-    title = "شهادت آیت‌الله سید حسن مدرس (۱۳۱۶ ه‍.ش) و روز مجلس",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 10
-  ),
-  CalendarRecord(
-    title = "شهادت میرزا‌ کوچک‌خان جنگلی (۱۳۰۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 11
-  ),
-  CalendarRecord(
-    title = "تصویب قانون اساسی جمهوری اسلامی ایران (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 12
-  ),
-  CalendarRecord(
-    title = "روز قانون اساسی جمهوری اسلامی ایران",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 12
   ),
   CalendarRecord(
     title = "روز بیمه",
@@ -1031,18 +563,6 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 9, day = 16
   ),
   CalendarRecord(
-    title = "معرفی عراق به عنوان مسئول و آغازگر جنگ از سوی سازمان ملل (۱۳۷۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 18
-  ),
-  CalendarRecord(
-    title = "تشکیل شورای عالی انقلاب فرهنگی به فرمان حضرت امام خمینی (ره) (۱۳۶۳ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 19
-  ),
-  CalendarRecord(
-    title = "شهادت سومین شهید محراب، آیت‌الله دستغیب به دست منافقان (۱۳۶۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 20
-  ),
-  CalendarRecord(
     title = "روز پژوهش",
     source = EventSource.Iran, isHoliday = false, month = 9, day = 25
   ),
@@ -1051,20 +571,12 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 9, day = 26
   ),
   CalendarRecord(
-    title = "شهادت آیت‌الله دکتر محمد مفتح (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 27
-  ),
-  CalendarRecord(
     title = "روز وحدت حوزه و دانشگاه",
     source = EventSource.Iran, isHoliday = false, month = 9, day = 27
   ),
   CalendarRecord(
     title = "روز جهان عاری از خشونت و افراطی‌گری",
     source = EventSource.Iran, isHoliday = false, month = 9, day = 27
-  ),
-  CalendarRecord(
-    title = "روز تجلیل از شهید تندگویان",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 29
   ),
   CalendarRecord(
     title = "شب یلدا (چله)",
@@ -1087,52 +599,8 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 10, day = 5
   ),
   CalendarRecord(
-    title = "سالروز تشکیل نهضت سوادآموزی به فرمان حضرت امام خمینی (ره) (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 7
-  ),
-  CalendarRecord(
-    title = "شهادت آیت‌الله حسین غفاری به دست مأموران ستم‌شاهی پهلوی (۱۳۵۳ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 7
-  ),
-  CalendarRecord(
     title = "روز صنعت پتروشیمی",
     source = EventSource.Iran, isHoliday = false, month = 10, day = 8
-  ),
-  CalendarRecord(
-    title = "روز بصیرت و میثاق امت با ولایت",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 9
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت علامه مصباح یزدی",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 12
-  ),
-  CalendarRecord(
-    title = "روز علوم انسانی اسلامی",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 12
-  ),
-  CalendarRecord(
-    title = "روز جهانی مقاومت",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 13
-  ),
-  CalendarRecord(
-    title = "شهادت الگوی اخلاص و عمل سردار سپهبد قاسم سلیمانی به دست استکبار جهانی",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 13
-  ),
-  CalendarRecord(
-    title = "ابلاغ پیام تاریخی حضرت امام خمینی (ره) به گورباچف رهبر شوروی سابق (۱۳۶۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 13
-  ),
-  CalendarRecord(
-    title = "شهادت سیدحسین علم‌الهدی و همرزمان وی در هویزه",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 16
-  ),
-  CalendarRecord(
-    title = "روز شهدای دانشجو",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 16
-  ),
-  CalendarRecord(
-    title = "اجرای طرح استعماری حذف حجاب (کشف حجاب) به دست رضاخان (۱۳۱۴ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 17
   ),
   CalendarRecord(
     title = "روز بزرگداشت خواجوی کرمانی",
@@ -1143,36 +611,8 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 10, day = 17
   ),
   CalendarRecord(
-    title = "قیام خونین مردم قم (۱۳۵۶ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 19
-  ),
-  CalendarRecord(
-    title = "شهادت میرزا تقی‌خان امیرکبیر (۱۲۳۰ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 20
-  ),
-  CalendarRecord(
-    title = "تشکیل شورای انقلاب به فرمان حضرت امام خمینی (ره) (۱۳۵۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 22
-  ),
-  CalendarRecord(
-    title = "روز تاریخ‌نگاری انقلاب اسلامی",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 25
-  ),
-  CalendarRecord(
-    title = "فرار شاه معدوم (۱۳۵۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 26
-  ),
-  CalendarRecord(
-    title = "شهادت نواب صفوی، طهماسبی، برادران واحدی و ذوالقدر از فدائیان اسلام (۱۳۳۴ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 27
-  ),
-  CalendarRecord(
     title = "روز بزرگداشت خاقانی شروانی",
     source = EventSource.Iran, isHoliday = false, month = 11, day = 1
-  ),
-  CalendarRecord(
-    title = "سالروز حماسهٔ مردم آمل",
-    source = EventSource.Iran, isHoliday = false, month = 11, day = 6
   ),
   CalendarRecord(
     title = "روز بزرگداشت صفی‌الدین اُرمَوی",
@@ -1183,44 +623,16 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 11, day = 6
   ),
   CalendarRecord(
-    title = "سالروز بازگشت حضرت امام خمینی (ره) به ایران و آغاز دههٔ مبارک فجر انقلاب اسلامی",
-    source = EventSource.Iran, isHoliday = false, month = 11, day = 12
-  ),
-  CalendarRecord(
     title = "روز فناوری فضایی",
     source = EventSource.Iran, isHoliday = false, month = 11, day = 14
-  ),
-  CalendarRecord(
-    title = "روز نیروی هوایی",
-    source = EventSource.Iran, isHoliday = false, month = 11, day = 19
   ),
   CalendarRecord(
     title = "روز چهارمحال و بختیاری",
     source = EventSource.Iran, isHoliday = false, month = 11, day = 1
   ),
   CalendarRecord(
-    title = "شکسته شدن حکومت‌نظامی به فرمان حضرت امام خمینی (ره) (۱۳۵۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 11, day = 21
-  ),
-  CalendarRecord(
-    title = "پیروزی انقلاب اسلامی ایران و سقوط نظام شاهنشاهی (۱۳۵۷ ه‍.ش)",
+    title = "پیروزی انقلاب اسلامی ایران (۱۳۵۷ ه‍.ش)",
     source = EventSource.Iran, isHoliday = true, month = 11, day = 22
-  ),
-  CalendarRecord(
-    title = "صدور حکم تاریخی حضرت امام خمینی (ره) مبنی بر ارتداد سلمان‌رشدی نویسندهٔ خائن کتاب آیات شیطانی (۱۳۶۷ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 11, day = 25
-  ),
-  CalendarRecord(
-    title = "قیام مردم تبریز به مناسبت چهلمین روز شهادت شهدای قم (۱۳۵۶ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 11, day = 29
-  ),
-  CalendarRecord(
-    title = "روز اقتصاد مقاومتی و کارآفرینی",
-    source = EventSource.Iran, isHoliday = false, month = 11, day = 29
-  ),
-  CalendarRecord(
-    title = "کودتای انگلیسی رضاخان (۱۲۹۹ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 3
   ),
   CalendarRecord(
     title = "روز بزرگداشت خواجه‌نصیرالدین طوسی",
@@ -1229,10 +641,6 @@ public val persianEvents: List<CalendarRecord> = listOf(
   CalendarRecord(
     title = "روز مهندسی",
     source = EventSource.Iran, isHoliday = false, month = 12, day = 5
-  ),
-  CalendarRecord(
-    title = "روز امور تربیتی و تربیت اسلامی",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 8
   ),
   CalendarRecord(
     title = "روز بزرگداشت حکیم حاج ملاهادی سبزواری",
@@ -1263,39 +671,15 @@ public val persianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 12, day = 15
   ),
   CalendarRecord(
-    title = "روز بزرگداشت سید ‌جمال‌الدین اسدآبادی",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 18
-  ),
-  CalendarRecord(
-    title = "سالروز تأسیس کانون‌های فرهنگی‌و‌هنری مساجد کشور",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 18
-  ),
-  CalendarRecord(
     title = "روز بوشهر",
     source = EventSource.Iran, isHoliday = false, month = 12, day = 18
-  ),
-  CalendarRecord(
-    title = "روز راهیان نور",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 20
   ),
   CalendarRecord(
     title = "روز بزرگداشت نظامی گنجوی",
     source = EventSource.Iran, isHoliday = false, month = 12, day = 21
   ),
   CalendarRecord(
-    title = "سالروز صدور فرمان حضرت امام خمینی (ره)، مبنی بر تأسیس بنیاد شهید انقلاب اسلامی (۱۳۵۸ ه‍.ش)",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 22
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت شهدا",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 22
-  ),
-  CalendarRecord(
     title = "روز بزرگداشت پروین اعتصامی",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 25
-  ),
-  CalendarRecord(
-    title = "بمباران شیمیایی حلبچه به دست ارتش بعث عراق (۱۳۶۶ ه‍.ش)",
     source = EventSource.Iran, isHoliday = false, month = 12, day = 25
   ),
   CalendarRecord(
@@ -1654,48 +1038,16 @@ public val islamicEvents: List<CalendarRecord> = listOf(
     source = EventSource.Afghanistan, isHoliday = true, month = 12, day = 12
   ),
   CalendarRecord(
-    title = "آغاز سال هجری قمری",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 1
-  ),
-  CalendarRecord(
-    title = "روز امر به معروف و نهی از منکر",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 2
-  ),
-  CalendarRecord(
-    title = "تاسوعا",
+    title = "تاسوعای حسینی",
     source = EventSource.Iran, isHoliday = true, month = 1, day = 9
   ),
   CalendarRecord(
-    title = "عاشورا",
+    title = "عاشورای حسینی",
     source = EventSource.Iran, isHoliday = true, month = 1, day = 10
   ),
   CalendarRecord(
     title = "روز تجلیل از اسرا و مفقودان",
     source = EventSource.Iran, isHoliday = false, month = 1, day = 11
-  ),
-  CalendarRecord(
-    title = "شهادت حضرت امام زین‌العابدین (ع) (۹۵ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 12
-  ),
-  CalendarRecord(
-    title = "شهادت حضرت امام زین‌العابدین (ع) (۹۵ ه‍.ق) به روایتی",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 25
-  ),
-  CalendarRecord(
-    title = "یاد روز قیام مردم سیستان به خون‌خواهی شهدای کربلا (سال ۶۲ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 1, day = 25
-  ),
-  CalendarRecord(
-    title = "ولادت حضرت امام محمد باقر (ع) (۵۷ ﻫ.ق) به روایتی",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 3
-  ),
-  CalendarRecord(
-    title = "شهادت حضرت امام حسن مجتبی (ع) (۵۰ ه‍.ق) به روایتی",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 7
-  ),
-  CalendarRecord(
-    title = "روز بزرگداشت سلمان فارسی",
-    source = EventSource.Iran, isHoliday = false, month = 2, day = 7
   ),
   CalendarRecord(
     title = "اربعین حسینی",
@@ -1742,20 +1094,12 @@ public val islamicEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 4, day = 4
   ),
   CalendarRecord(
-    title = "ولادت حضرت امام حسن عسکری (ع) (۲۳۲ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 8
-  ),
-  CalendarRecord(
     title = "وفات حضرت معصومه (س) (۲۰۱ ه‍.ق)",
     source = EventSource.Iran, isHoliday = false, month = 4, day = 10
   ),
   CalendarRecord(
     title = "ولادت حضرت زینب (س) (۵ ه‍.ق) و روز پرستار",
     source = EventSource.Iran, isHoliday = false, month = 5, day = 5
-  ),
-  CalendarRecord(
-    title = "وفات حضرت فاطمهٔ زهرا (س) (۱۱ ه‍.ق) به روایتی",
-    source = EventSource.Iran, isHoliday = false, month = 5, day = 13
   ),
   CalendarRecord(
     title = "وفات حضرت فاطمهٔ زهرا (س) (۱۱ ه‍.ق)",
@@ -1766,28 +1110,12 @@ public val islamicEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 6, day = 13
   ),
   CalendarRecord(
-    title = "روز تکریم مادران و همسران شهدا",
-    source = EventSource.Iran, isHoliday = false, month = 6, day = 13
-  ),
-  CalendarRecord(
-    title = "روز زن و مادر و ولادت حضرت فاطمهٔ زهرا (س) (سال هشتم قبل از هجرت)",
+    title = "روز مادر در ایران به مناسبت ولادت حضرت فاطمهٔ زهرا (س)",
     source = EventSource.Iran, isHoliday = false, month = 6, day = 20
   ),
   CalendarRecord(
-    title = "تولد حضرت امام خمینی (ره) رهبر کبیر انقلاب اسلامی (۱۳۲۰ ه‍.ق)",
+    title = "روز زن و ولادت حضرت فاطمهٔ زهرا (س) (سال هشتم قبل از هجرت)",
     source = EventSource.Iran, isHoliday = false, month = 6, day = 20
-  ),
-  CalendarRecord(
-    title = "ولادت حضرت امام محمد باقر (ع) (۵۷ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 1
-  ),
-  CalendarRecord(
-    title = "شهادت حضرت امام علی النقی الهادی (ع) (۲۵۴ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 3
-  ),
-  CalendarRecord(
-    title = "ولادت حضرت امام محمد تقی (ع) «جوادالائمه» (۱۹۵ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 10
   ),
   CalendarRecord(
     title = "ولادت حضرت امام علی (ع) (۲۳ سال قبل از هجرت)",
@@ -1806,28 +1134,12 @@ public val islamicEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 7, day = 15
   ),
   CalendarRecord(
-    title = "تغییر قبلهٔ مسلمین از بیت‌المقدس به مکهٔ معظمه (۲ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 15
-  ),
-  CalendarRecord(
-    title = "شهادت حضرت امام موسی کاظم (ع) (۱۸۳ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 7, day = 25
-  ),
-  CalendarRecord(
     title = "مبعث حضرت رسول اکرم (ص) (۱۳ سال قبل از هجرت)",
     source = EventSource.Iran, isHoliday = true, month = 7, day = 27
   ),
   CalendarRecord(
-    title = "ولادت حضرت امام حسین (ع) (۴ ه‍.ق) و روز پاسدار",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 3
-  ),
-  CalendarRecord(
     title = "ولادت حضرت ابوالفضل العباس (ع) (۲۶ ه‍.ق) و روز جانباز",
     source = EventSource.Iran, isHoliday = false, month = 8, day = 4
-  ),
-  CalendarRecord(
-    title = "ولادت حضرت امام زین‌العابدین (ع) (۳۸ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 5
   ),
   CalendarRecord(
     title = "روز صحیفهٔ سجادیه",
@@ -1842,24 +1154,12 @@ public val islamicEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = true, month = 8, day = 15
   ),
   CalendarRecord(
-    title = "روز سربازان گمنام حضرت امام زمان (عج)",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 15
-  ),
-  CalendarRecord(
     title = "وفات حضرت خدیجه (س) (۳ سال قبل از هجرت)",
     source = EventSource.Iran, isHoliday = false, month = 9, day = 10
   ),
   CalendarRecord(
-    title = "ولادت حضرت امام حسن مجتبی (ع) (۳ ه‍.ق) و روز اکرام و تکریم خیرین",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 15
-  ),
-  CalendarRecord(
     title = "شب قدر",
     source = EventSource.Iran, isHoliday = false, month = 9, day = 18
-  ),
-  CalendarRecord(
-    title = "ضربت خوردن حضرت امام علی (ع) (۴۰ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 9, day = 19
   ),
   CalendarRecord(
     title = "روز نهج‌البلاغه",
@@ -1890,10 +1190,6 @@ public val islamicEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 10, day = 17
   ),
   CalendarRecord(
-    title = "فتح اندلس به دست مسلمانان (۹۲ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 10, day = 21
-  ),
-  CalendarRecord(
     title = "شهادت حضرت امام جعفر صادق (ع) (۱۴۸ ه‍.ق)",
     source = EventSource.Iran, isHoliday = true, month = 10, day = 25
   ),
@@ -1918,24 +1214,8 @@ public val islamicEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 11, day = 6
   ),
   CalendarRecord(
-    title = "ولادت حضرت امام رضا (ع) (۱۴۸ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 11, day = 11
-  ),
-  CalendarRecord(
-    title = "سالروز ازدواج حضرت امام علی (ع) و حضرت فاطمه (س) (۲ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 1
-  ),
-  CalendarRecord(
     title = "روز ازدواج",
     source = EventSource.Iran, isHoliday = false, month = 12, day = 1
-  ),
-  CalendarRecord(
-    title = "شهادت مظلومانهٔ زائران خانهٔ خدا به دست مأموران آل سعود (۱۳۶۶ ه‍.ش برابر با ۶ ذی‌الحجه ۱۴۰۷ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 6
-  ),
-  CalendarRecord(
-    title = "شهادت حضرت امام محمد باقر (ع) (۱۱۴ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 7
   ),
   CalendarRecord(
     title = "روز عرفه (روز نیایش)",
@@ -1946,24 +1226,8 @@ public val islamicEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = true, month = 12, day = 10
   ),
   CalendarRecord(
-    title = "آغاز دههٔ امامت و ولایت",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 10
-  ),
-  CalendarRecord(
-    title = "ولادت حضرت امام علی النقی الهادی (ع) (۲۱۲ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 15
-  ),
-  CalendarRecord(
-    title = "تعطیلات رسمی ایران(غدیر)",
+    title = "عید سعید غدیر خم (۱۰ ه‍.ق)",
     source = EventSource.Iran, isHoliday = true, month = 12, day = 18
-  ),
-  CalendarRecord(
-    title = "ولادت حضرت امام موسی کاظم (ع) (۱۲۸ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 20
-  ),
-  CalendarRecord(
-    title = "روز مباهلهٔ پیامبر اسلام (ص) (۱۰ ه‍.ق)",
-    source = EventSource.Iran, isHoliday = false, month = 12, day = 24
   ),
   CalendarRecord(
     title = "روز خانواده و تکریم بازنشستگان",
@@ -2105,10 +1369,6 @@ public val gregorianEvents: List<CalendarRecord> = listOf(
     source = EventSource.Iran, isHoliday = false, month = 3, day = 23
   ),
   CalendarRecord(
-    title = "روز جهانی کودک فلسطینی",
-    source = EventSource.Iran, isHoliday = false, month = 4, day = 5
-  ),
-  CalendarRecord(
     title = "روز جهانی کار و کارگر",
     source = EventSource.Iran, isHoliday = false, month = 5, day = 1
   ),
@@ -2147,10 +1407,6 @@ public val gregorianEvents: List<CalendarRecord> = listOf(
   CalendarRecord(
     title = "روز جهانی شیر مادر",
     source = EventSource.Iran, isHoliday = false, month = 8, day = 1
-  ),
-  CalendarRecord(
-    title = "انفجار بمب اتمی آمریکا در هیروشیما با بیش از ۱۶۰هزار کشته و مجروح (۱۹۴۵ میلادی)",
-    source = EventSource.Iran, isHoliday = false, month = 8, day = 6
   ),
   CalendarRecord(
     title = "روز جهانی مسجد",
@@ -2283,14 +1539,6 @@ public val gregorianEvents: List<CalendarRecord> = listOf(
   CalendarRecord(
     title = "روز جهانی سل",
     source = EventSource.International, isHoliday = false, month = 3, day = 24
-  ),
-  CalendarRecord(
-    title = "روز بین‌المللی حق بر صحت و درستی دربارهٔ نقض فاحش حقوق بشر و منزلت قربانیان",
-    source = EventSource.International, isHoliday = false, month = 3, day = 24
-  ),
-  CalendarRecord(
-    title = "روز بین‌المللی یادبود قربانیان بردگی و تجارت برده از آن سوی اقیانوس اطلس",
-    source = EventSource.International, isHoliday = false, month = 3, day = 25
   ),
   CalendarRecord(
     title = "روز جهانی تئاتر",
@@ -2509,10 +1757,6 @@ public val gregorianEvents: List<CalendarRecord> = listOf(
     source = EventSource.International, isHoliday = false, month = 11, day = 25
   ),
   CalendarRecord(
-    title = "روز جهانی همبستگی با مردم فلسطین",
-    source = EventSource.International, isHoliday = false, month = 11, day = 29
-  ),
-  CalendarRecord(
     title = "روز جهانی لغو برده‌داری",
     source = EventSource.International, isHoliday = false, month = 12, day = 2
   ),
@@ -2582,25 +1826,8 @@ public val irregularRecurringEvents: List<Map<String, String>> = listOf(
     "rule" to "end of month",
     "month" to "2",
     "type" to "Iran",
-    "title" to "شهادت حضرت امام رضا (ع) (۲۰۳ ه‍.ق) (۳۰ صَفَر یا انتهای ماه)",
+    "title" to "تعطیلی رسمی به مناسبت شهادت حضرت امام رضا (ع) (۲۰۳ ه‍.ق) (۳۰ صَفَر یا انتهای ماه)",
     "holiday" to "true",
-  ),
-  mapOf(
-    "calendar" to "Hijri",
-    "rule" to "end of month",
-    "month" to "11",
-    "type" to "Iran",
-    "title" to "شهادت حضرت امام محمد تقی (ع) (۲۲۰ ه‍.ق) (۳۰ ذی‌القعده یا انتهای ماه)",
-    "holiday" to "false",
-  ),
-  mapOf(
-    "calendar" to "Hijri",
-    "rule" to "last weekday of month",
-    "weekday" to "6",
-    "month" to "9",
-    "type" to "Iran",
-    "title" to "روز جهانی قدس (آخرین جمعهٔ رمضان)",
-    "holiday" to "false",
   ),
   mapOf(
     "calendar" to "Persian",
@@ -2638,15 +1865,6 @@ public val irregularRecurringEvents: List<Map<String, String>> = listOf(
     "month" to "1",
     "type" to "International",
     "title" to "روز جهانی کمک به جذامیان (آخرین یکشنبهٔ ژانویه)",
-    "holiday" to "false",
-  ),
-  mapOf(
-    "calendar" to "Gregorian",
-    "rule" to "last weekday of month",
-    "weekday" to "6",
-    "month" to "11",
-    "type" to "International",
-    "title" to "جمعهٔ سیاه یا بلک فرایدی (آخرین جمعهٔ نوامبر)",
     "holiday" to "false",
   ),
   mapOf(

@@ -1,0 +1,7 @@
+Free and open-source Persian Calendar
+* An accessible app for TalkBack
+* Dari, Kurdish, Azeri, Pashto, Arabic, Gilaki, English, Turkish, Japanese, Spanish, Chinese and French languages support
+* Supports Gregorian, Persian, Hijri and Nepali calendars
+* Shift work configuration and display
+
+https://github.com/persian-calendar/persian-calendar

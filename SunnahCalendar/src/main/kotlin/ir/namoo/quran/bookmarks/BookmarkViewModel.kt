@@ -1,18 +1,18 @@
 package ir.namoo.quran.bookmarks
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.namoo.quran.chapters.data.ChapterEntity
 import ir.namoo.quran.chapters.data.ChapterRepository
 import ir.namoo.quran.sura.data.QuranEntity
 import ir.namoo.quran.sura.data.QuranRepository
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class BookmarkViewModel(
-    private val quranRepository: QuranRepository, private val chapterRepository: ChapterRepository
+    private val quranRepository: QuranRepository, private val chapterRepository: ChapterRepository,
 ) : ViewModel() {
 
     private val _bookmarks = mutableStateListOf<QuranEntity>()
@@ -21,8 +21,8 @@ class BookmarkViewModel(
     private val _chapters = mutableStateListOf<ChapterEntity>()
     val chapters = _chapters
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading = _isLoading.asStateFlow()
+    private val _isLoading = mutableStateOf(false)
+    val isLoading by _isLoading
 
     fun loadData() {
         viewModelScope.launch {

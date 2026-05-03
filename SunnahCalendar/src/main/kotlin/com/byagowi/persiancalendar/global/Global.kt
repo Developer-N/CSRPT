@@ -5,10 +5,15 @@ import android.content.SharedPreferences
 import android.content.res.Resources
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.VisibleForTesting
-import androidx.collection.LongSet
 import androidx.collection.emptyLongSet
 import androidx.collection.longSetOf
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.getSystemService
 import com.byagowi.persiancalendar.DEFAULT_AM
 import com.byagowi.persiancalendar.DEFAULT_ASCENDING_ATHAN_VOLUME
@@ -24,9 +29,10 @@ import com.byagowi.persiancalendar.DEFAULT_EASTERN_GREGORIAN_ARABIC_MONTHS
 import com.byagowi.persiancalendar.DEFAULT_ENGLISH_GREGORIAN_PERSIAN_MONTHS
 import com.byagowi.persiancalendar.DEFAULT_ENGLISH_WEEKDAYS_IN_IRAN_ENGLISH
 import com.byagowi.persiancalendar.DEFAULT_HIGH_LATITUDES_METHOD
+import com.byagowi.persiancalendar.DEFAULT_HIJRI_OFFSET
 import com.byagowi.persiancalendar.DEFAULT_HOLIDAY
 import com.byagowi.persiancalendar.DEFAULT_IRAN_TIME
-import com.byagowi.persiancalendar.DEFAULT_ISLAMIC_OFFSET
+import com.byagowi.persiancalendar.DEFAULT_ISO8601_DATE_FORMAT
 import com.byagowi.persiancalendar.DEFAULT_LARGE_ICON_ON_NOTIFICATION
 import com.byagowi.persiancalendar.DEFAULT_LOCAL_NUMERAL
 import com.byagowi.persiancalendar.DEFAULT_NOTIFY_DATE
@@ -39,6 +45,8 @@ import com.byagowi.persiancalendar.DEFAULT_SECONDARY_CALENDAR_IN_TABLE
 import com.byagowi.persiancalendar.DEFAULT_SHOW_MOON_IN_SCORPIO
 import com.byagowi.persiancalendar.DEFAULT_THEME_CYBERPUNK
 import com.byagowi.persiancalendar.DEFAULT_THEME_GRADIENT
+import com.byagowi.persiancalendar.DEFAULT_TRUE_NORTH_IN_COMPASS
+import com.byagowi.persiancalendar.DEFAULT_WALLPAPER_ALTERNATIVE
 import com.byagowi.persiancalendar.DEFAULT_WALLPAPER_AUTOMATIC
 import com.byagowi.persiancalendar.DEFAULT_WALLPAPER_DARK
 import com.byagowi.persiancalendar.DEFAULT_WIDGET_CLOCK
@@ -46,6 +54,7 @@ import com.byagowi.persiancalendar.DEFAULT_WIDGET_CUSTOMIZATIONS
 import com.byagowi.persiancalendar.DEFAULT_WIDGET_IN_24
 import com.byagowi.persiancalendar.DEFAULT_WIDGET_TRANSPARENCY
 import com.byagowi.persiancalendar.IRAN_TIMEZONE_ID
+import com.byagowi.persiancalendar.LAST_CHOSEN_BUTTON_KEY
 import com.byagowi.persiancalendar.PREF_ALTITUDE
 import com.byagowi.persiancalendar.PREF_APP_LANGUAGE
 import com.byagowi.persiancalendar.PREF_ASCENDING_ATHAN_VOLUME
@@ -67,8 +76,9 @@ import com.byagowi.persiancalendar.PREF_ENGLISH_GREGORIAN_PERSIAN_MONTHS
 import com.byagowi.persiancalendar.PREF_ENGLISH_WEEKDAYS_IN_IRAN_ENGLISH
 import com.byagowi.persiancalendar.PREF_GEOCODED_CITYNAME
 import com.byagowi.persiancalendar.PREF_HIGH_LATITUDES_METHOD
+import com.byagowi.persiancalendar.PREF_HIJRI_OFFSET
 import com.byagowi.persiancalendar.PREF_IRAN_TIME
-import com.byagowi.persiancalendar.PREF_ISLAMIC_OFFSET
+import com.byagowi.persiancalendar.PREF_ISO8601_DATE_FORMAT
 import com.byagowi.persiancalendar.PREF_LARGE_DAY_NUMBER_ON_NOTIFICATION
 import com.byagowi.persiancalendar.PREF_LATITUDE
 import com.byagowi.persiancalendar.PREF_LOCAL_NUMERAL
@@ -84,11 +94,10 @@ import com.byagowi.persiancalendar.PREF_PRAY_TIME_METHOD
 import com.byagowi.persiancalendar.PREF_RED_HOLIDAYS
 import com.byagowi.persiancalendar.PREF_SECONDARY_CALENDAR_IN_TABLE
 import com.byagowi.persiancalendar.PREF_SELECTED_LOCATION
-import com.byagowi.persiancalendar.PREF_SHIFT_WORK_RECURS
-import com.byagowi.persiancalendar.PREF_SHIFT_WORK_SETTING
-import com.byagowi.persiancalendar.PREF_SHIFT_WORK_STARTING_JDN
 import com.byagowi.persiancalendar.PREF_SHOW_DEVICE_CALENDAR_EVENTS
+import com.byagowi.persiancalendar.PREF_SHOW_HISTORICAL_CALENDARS
 import com.byagowi.persiancalendar.PREF_SHOW_MOON_IN_SCORPIO
+import com.byagowi.persiancalendar.PREF_SHOW_QIBLA_IN_COMPASS
 import com.byagowi.persiancalendar.PREF_SHOW_WEEK_OF_YEAR_NUMBER
 import com.byagowi.persiancalendar.PREF_SWIPE_DOWN_ACTION
 import com.byagowi.persiancalendar.PREF_SWIPE_UP_ACTION
@@ -97,6 +106,8 @@ import com.byagowi.persiancalendar.PREF_SYSTEM_LIGHT_THEME
 import com.byagowi.persiancalendar.PREF_THEME
 import com.byagowi.persiancalendar.PREF_THEME_CYBERPUNK
 import com.byagowi.persiancalendar.PREF_THEME_GRADIENT
+import com.byagowi.persiancalendar.PREF_TRUE_NORTH_IN_COMPASS
+import com.byagowi.persiancalendar.PREF_WALLPAPER_ALTERNATIVE
 import com.byagowi.persiancalendar.PREF_WALLPAPER_AUTOMATIC
 import com.byagowi.persiancalendar.PREF_WALLPAPER_DARK
 import com.byagowi.persiancalendar.PREF_WEEK_ENDS
@@ -113,16 +124,15 @@ import com.byagowi.persiancalendar.entities.Jdn
 import com.byagowi.persiancalendar.entities.Language
 import com.byagowi.persiancalendar.entities.Numeral
 import com.byagowi.persiancalendar.entities.PrayTime
-import com.byagowi.persiancalendar.entities.ShiftWorkRecord
 import com.byagowi.persiancalendar.entities.WeekDay
 import com.byagowi.persiancalendar.generated.citiesStore
 import com.byagowi.persiancalendar.ui.calendar.SwipeDownAction
 import com.byagowi.persiancalendar.ui.calendar.SwipeUpAction
 import com.byagowi.persiancalendar.ui.theme.Theme
+import com.byagowi.persiancalendar.utils.ShiftWorkSettings
 import com.byagowi.persiancalendar.utils.applyAppLanguage
 import com.byagowi.persiancalendar.utils.debugAssertNotNull
 import com.byagowi.persiancalendar.utils.debugLog
-import com.byagowi.persiancalendar.utils.getJdnOrNull
 import com.byagowi.persiancalendar.utils.isHighLatitude
 import com.byagowi.persiancalendar.utils.isIslamicOffsetExpired
 import com.byagowi.persiancalendar.utils.isOldEra
@@ -141,252 +151,272 @@ import io.github.persiancalendar.praytimes.CalculationMethod
 import io.github.persiancalendar.praytimes.Coordinates
 import io.github.persiancalendar.praytimes.HighLatitudesMethod
 import io.github.persiancalendar.praytimes.MidnightMethod
-import ir.namoo.commons.PREF_AZKAR_REINDER
-import ir.namoo.commons.utils.appPrefsLite
 import ir.namoo.commons.utils.createAthansSettingDB
-import ir.namoo.religiousprayers.ui.azkar.scheduleAzkars
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import java.util.TimeZone
 
 // Using global variable isn't really the best idea.
 // Somehow it's a legacy thing for this now aged project.
 // We have limited most of global variable to this package and
 // are avoiding storing complicated things on it.
+// Changes to their values are limited to this file so these
+// are only readable outside the file but writable only inside the file.
+// They are all are Compose states so the UI can trace their uses
+// and react on their changes if they are used on the UI.
 
-private val monthNameEmptyList = List(12) { "" }
-private var persianMonths = monthNameEmptyList
-private var oldEraPersianMonths = monthNameEmptyList
-private var islamicMonths = monthNameEmptyList
-private var gregorianMonths = monthNameEmptyList
-private var nepaliMonths = monthNameEmptyList
-private val weekDaysEmptyList = List(7) { "" }
-var weekDaysTitles = weekDaysEmptyList
-    private set
-var weekDaysTitlesInitials = weekDaysEmptyList
-    private set
+private val monthNameEmptyList = Array(12) { "" }.toImmutableList()
+private val persianMonths_ = mutableStateOf(monthNameEmptyList)
+private val persianMonths by persianMonths_
+private val oldEraPersianMonths_ = mutableStateOf(monthNameEmptyList)
+private val oldEraPersianMonths by oldEraPersianMonths_
+private val islamicMonths_ = mutableStateOf(monthNameEmptyList)
+private val islamicMonths by islamicMonths_
+private val gregorianMonths_ = mutableStateOf(monthNameEmptyList)
+private val gregorianMonths by gregorianMonths_
+private val nepaliMonths_ = mutableStateOf(monthNameEmptyList)
+private val nepaliMonths by nepaliMonths_
 
-private val numeral_ = MutableStateFlow(Numeral.PERSIAN)
-val numeral: StateFlow<Numeral> get() = numeral_
+private val weekDaysEmptyList = Array(7) { "" }.toImmutableList()
+private val weekDaysTitles_ = mutableStateOf(weekDaysEmptyList)
+val weekDaysTitles by weekDaysTitles_
 
-private val localNumeralPreference_ = MutableStateFlow(DEFAULT_LOCAL_NUMERAL)
-val localNumeralPreference: StateFlow<Boolean> get() = localNumeralPreference_
+private val weekDaysTitlesInitials_ = mutableStateOf(weekDaysEmptyList)
+val weekDaysTitlesInitials by weekDaysTitlesInitials_
 
-private val clockIn24_ = MutableStateFlow(DEFAULT_WIDGET_IN_24)
-val clockIn24: StateFlow<Boolean> get() = clockIn24_
+private val numeral_ = mutableStateOf(Numeral.PERSIAN)
+val numeral by numeral_
 
-var isDynamicIconEverEnabled = false
-    private set
+private val localNumeralPreference_ = mutableStateOf(DEFAULT_LOCAL_NUMERAL)
+val localNumeralPreference by localNumeralPreference_
 
-private val isDynamicIconEnabled_ = MutableStateFlow(DEFAULT_DYNAMIC_ICON_ENABLED)
-val isDynamicIconEnabled: StateFlow<Boolean> get() = isDynamicIconEnabled_
+private val clockIn24_ = mutableStateOf(DEFAULT_WIDGET_IN_24)
+val clockIn24 by clockIn24_
 
-private val isForcedIranTimeEnabled_ = MutableStateFlow(DEFAULT_IRAN_TIME)
-val isForcedIranTimeEnabled: StateFlow<Boolean> get() = isForcedIranTimeEnabled_
+private val isDynamicIconEverEnabled_ = mutableStateOf(false)
+val isDynamicIconEverEnabled by isDynamicIconEverEnabled_
 
-private val isNotifyDateOnLockScreen_ = MutableStateFlow(DEFAULT_NOTIFY_DATE_LOCK_SCREEN)
-val isNotifyDateOnLockScreen: StateFlow<Boolean> get() = isNotifyDateOnLockScreen_
+private val isDynamicIconEnabled_ = mutableStateOf(DEFAULT_DYNAMIC_ICON_ENABLED)
+val isDynamicIconEnabled by isDynamicIconEnabled_
 
-private val isLargeDayNumberOnNotification_ = MutableStateFlow(DEFAULT_LARGE_ICON_ON_NOTIFICATION)
-val isLargeDayNumberOnNotification: StateFlow<Boolean> get() = isLargeDayNumberOnNotification_
+private val isForcedIranTimeEnabled_ = mutableStateOf(DEFAULT_IRAN_TIME)
+val isForcedIranTimeEnabled by isForcedIranTimeEnabled_
 
-private val prefersWidgetsDynamicColors_ = MutableStateFlow(false)
-val prefersWidgetsDynamicColorsFlow: StateFlow<Boolean> get() = prefersWidgetsDynamicColors_
+private val isNotifyDateOnLockScreen_ = mutableStateOf(DEFAULT_NOTIFY_DATE_LOCK_SCREEN)
+val isNotifyDateOnLockScreen by isNotifyDateOnLockScreen_
 
-private val isWidgetClock_ = MutableStateFlow(DEFAULT_WIDGET_CLOCK)
-val isWidgetClock: StateFlow<Boolean> get() = isWidgetClock_
+private val isLargeDayNumberOnNotification_ = mutableStateOf(DEFAULT_LARGE_ICON_ON_NOTIFICATION)
+val isLargeDayNumberOnNotification by isLargeDayNumberOnNotification_
 
-private val isNotifyDate_ = MutableStateFlow(DEFAULT_NOTIFY_DATE)
-val isNotifyDate: StateFlow<Boolean> get() = isNotifyDate_
+private val prefersWidgetsDynamicColors_ = mutableStateOf(false)
 
-private val notificationAthan_ = MutableStateFlow(isNotifyDate.value)
-val notificationAthan: StateFlow<Boolean> get() = notificationAthan_
-private val athanVibration_ = MutableStateFlow(DEFAULT_ATHAN_VIBRATION)
-val athanVibration: StateFlow<Boolean> get() = athanVibration_
-private val ascendingAthan_ = MutableStateFlow(DEFAULT_ASCENDING_ATHAN_VOLUME)
-val ascendingAthan: StateFlow<Boolean> get() = ascendingAthan_
+@delegate:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
+val prefersWidgetsDynamicColors by prefersWidgetsDynamicColors_
 
-private val calculationMethod_ =
-    MutableStateFlow(CalculationMethod.valueOf(DEFAULT_PRAY_TIME_METHOD))
-val calculationMethod: StateFlow<CalculationMethod> get() = calculationMethod_
+private val isWidgetClock_ = mutableStateOf(DEFAULT_WIDGET_CLOCK)
+val isWidgetClock by isWidgetClock_
 
-private val athanSoundName_ = MutableStateFlow<String?>(null)
-val athanSoundName: StateFlow<String?> get() = athanSoundName_
+private val isNotifyDate_ = mutableStateOf(DEFAULT_NOTIFY_DATE)
+val isNotifyDate by isNotifyDate_
 
-private val midnightMethod_ = MutableStateFlow(calculationMethod.value.defaultMidnight)
-val midnightMethod: StateFlow<MidnightMethod> get() = midnightMethod_
+private val notificationAthan_ = mutableStateOf(isNotifyDate)
+val notificationAthan by notificationAthan_
+private val athanVibration_ = mutableStateOf(DEFAULT_ATHAN_VIBRATION)
+val athanVibration by athanVibration_
+private val ascendingAthan_ = mutableStateOf(DEFAULT_ASCENDING_ATHAN_VOLUME)
+val ascendingAthan by ascendingAthan_
 
-private val highLatitudesMethod_ = MutableStateFlow(HighLatitudesMethod.NightMiddle)
-val highLatitudesMethod: StateFlow<HighLatitudesMethod> get() = highLatitudesMethod_
+private val calculationMethod_ = mutableStateOf(CalculationMethod.valueOf(DEFAULT_PRAY_TIME_METHOD))
+val calculationMethod by calculationMethod_
 
-private val asrMethod_ = MutableStateFlow(AsrMethod.Standard)
-val asrMethod: StateFlow<AsrMethod> get() = asrMethod_
+private val athanSoundName_ = mutableStateOf<String?>(null)
+val athanSoundName by athanSoundName_
+
+private val midnightMethod_ = mutableStateOf(calculationMethod.defaultMidnight)
+val midnightMethod by midnightMethod_
+
+private val highLatitudesMethod_ = mutableStateOf(HighLatitudesMethod.NightMiddle)
+val highLatitudesMethod by highLatitudesMethod_
+
+private val asrMethod_ = mutableStateOf(AsrMethod.Standard)
+val asrMethod by asrMethod_
 
 // Just to use in the settings
-private val islamicCalendarOffset_ = MutableStateFlow(DEFAULT_ISLAMIC_OFFSET)
-val islamicCalendarOffset: StateFlow<Int> get() = islamicCalendarOffset_
+private val hijriCalendarOffset_ = mutableIntStateOf(DEFAULT_HIJRI_OFFSET)
+val hijriCalendarOffset by hijriCalendarOffset_
 
-private val language_ = MutableStateFlow(Language.FA)
-val language: StateFlow<Language> get() = language_
+private val language_ = mutableStateOf(Language.FA)
+val language by language_
 
 // Don't use this just to detect dark mode as it's invalid in system default
-private val userSetTheme_ = MutableStateFlow(Theme.SYSTEM_DEFAULT)
-val userSetTheme: StateFlow<Theme> get() = userSetTheme_
+private val userSetTheme_ = mutableStateOf(Theme.SYSTEM_DEFAULT)
+val userSetTheme by userSetTheme_
 
-private val systemDarkTheme_ = MutableStateFlow(Theme.SYSTEM_DEFAULT)
-val systemDarkTheme: StateFlow<Theme> get() = systemDarkTheme_
+private val systemDarkTheme_ = mutableStateOf(Theme.SYSTEM_DEFAULT)
+val systemDarkTheme by systemDarkTheme_
 
-private val systemLightTheme_ = MutableStateFlow(Theme.SYSTEM_DEFAULT)
-val systemLightTheme: StateFlow<Theme> get() = systemLightTheme_
+private val systemLightTheme_ = mutableStateOf(Theme.SYSTEM_DEFAULT)
+val systemLightTheme by systemLightTheme_
 
-private val isGradient_ = MutableStateFlow(DEFAULT_THEME_GRADIENT)
-val isGradient: StateFlow<Boolean> get() = isGradient_
+private val isGradient_ = mutableStateOf(DEFAULT_THEME_GRADIENT)
+val isGradient by isGradient_
 
-private val isCyberpunk_ = MutableStateFlow(DEFAULT_THEME_CYBERPUNK)
-val isCyberpunk: StateFlow<Boolean> get() = isCyberpunk_
+private val isCyberpunk_ = mutableStateOf(DEFAULT_THEME_CYBERPUNK)
+val isCyberpunk by isCyberpunk_
 
-private val isRedHolidays_ = MutableStateFlow(DEFAULT_RED_HOLIDAYS)
-val isRedHolidays: StateFlow<Boolean> get() = isRedHolidays_
+private val isRedHolidays_ = mutableStateOf(DEFAULT_RED_HOLIDAYS)
+val isRedHolidays by isRedHolidays_
 
-private val isBoldFont_ = MutableStateFlow(DEFAULT_BOLD_FONT)
-val isBoldFont: StateFlow<Boolean> get() = isBoldFont_
+private val isBoldFont_ = mutableStateOf(DEFAULT_BOLD_FONT)
+val isBoldFont by isBoldFont_
 
-private val customFontName_ = MutableStateFlow<String?>(null)
-val customFontName: StateFlow<String?> get() = customFontName_
+private val customFontName_ = mutableStateOf<String?>(null)
+val customFontName by customFontName_
 
-private val customImageName_ = MutableStateFlow<String?>(null)
-val customImageName: StateFlow<String?> get() = customImageName_
-
+private val customImageName_ = mutableStateOf<String?>(null)
+val customImageName by customImageName_
 
 private val englishGregorianPersianMonths_ =
-    MutableStateFlow(DEFAULT_ENGLISH_GREGORIAN_PERSIAN_MONTHS)
-val englishGregorianPersianMonths: StateFlow<Boolean> get() = englishGregorianPersianMonths_
+    mutableStateOf(DEFAULT_ENGLISH_GREGORIAN_PERSIAN_MONTHS)
+val englishGregorianPersianMonths by englishGregorianPersianMonths_
 
-private val easternGregorianArabicMonths_ =
-    MutableStateFlow(DEFAULT_EASTERN_GREGORIAN_ARABIC_MONTHS)
-val easternGregorianArabicMonths: StateFlow<Boolean> get() = easternGregorianArabicMonths_
+private val easternGregorianArabicMonths_ = mutableStateOf(DEFAULT_EASTERN_GREGORIAN_ARABIC_MONTHS)
+val easternGregorianArabicMonths by easternGregorianArabicMonths_
 
 private val alternativePersianMonthsInAzeri_ =
-    MutableStateFlow(DEFAULT_AZERI_ALTERNATIVE_PERSIAN_MONTHS)
-val alternativePersianMonthsInAzeri: StateFlow<Boolean> get() = alternativePersianMonthsInAzeri_
+    mutableStateOf(DEFAULT_AZERI_ALTERNATIVE_PERSIAN_MONTHS)
+val alternativePersianMonthsInAzeri by alternativePersianMonthsInAzeri_
 
-private val englishWeekDaysInIranEnglish_ =
-    MutableStateFlow(DEFAULT_ENGLISH_WEEKDAYS_IN_IRAN_ENGLISH)
-val englishWeekDaysInIranEnglish: StateFlow<Boolean> get() = englishWeekDaysInIranEnglish_
+private val englishWeekDaysInIranEnglish_ = mutableStateOf(DEFAULT_ENGLISH_WEEKDAYS_IN_IRAN_ENGLISH)
+val englishWeekDaysInIranEnglish by englishWeekDaysInIranEnglish_
 
-private val coordinates_ = MutableStateFlow<Coordinates?>(null)
-val coordinates: StateFlow<Coordinates?> get() = coordinates_
+private val iso8601DateFormat_ = mutableStateOf(DEFAULT_ISO8601_DATE_FORMAT)
+val iso8601DateFormat by iso8601DateFormat_
 
-private val cityName_ = MutableStateFlow<String?>(null)
-val cityName: StateFlow<String?> get() = cityName_
+private val coordinates_ = mutableStateOf<Coordinates?>(null)
+val coordinates by coordinates_
 
-private val widgetTransparency_ = MutableStateFlow(DEFAULT_WIDGET_TRANSPARENCY)
-val widgetTransparency: StateFlow<Float> get() = widgetTransparency_
+private val cityName_ = mutableStateOf<String?>(null)
+val cityName by cityName_
 
-var enabledCalendars = listOf(Calendar.SHAMSI, Calendar.GREGORIAN, Calendar.ISLAMIC)
-    private set
-val mainCalendar inline get() = enabledCalendars.getOrNull(0) ?: Calendar.SHAMSI
+private val showQibla_ = mutableStateOf(true)
+val showQibla by showQibla_
+
+private val showTrueNorth_ = mutableStateOf(DEFAULT_TRUE_NORTH_IN_COMPASS)
+val showTrueNorth by showTrueNorth_
+
+private val widgetTransparency_ = mutableFloatStateOf(DEFAULT_WIDGET_TRANSPARENCY)
+val widgetTransparency by widgetTransparency_
+
+private val enabledCalendars_: MutableState<ImmutableList<Calendar>> =
+    mutableStateOf(persistentListOf(Calendar.SHAMSI, Calendar.GREGORIAN, Calendar.ISLAMIC))
+val enabledCalendars by enabledCalendars_
+
+val mainCalendar get() = enabledCalendars.getOrNull(0) ?: Calendar.SHAMSI
 val mainCalendarNumeral
     get() = when {
-        secondaryCalendar == null -> numeral.value
-        numeral.value.isArabic || !language.value.canHaveLocalNumeral -> Numeral.ARABIC
+        secondaryCalendar == null -> numeral
+        numeral.isArabic || !language.canHaveLocalNumeral -> Numeral.ARABIC
         else -> mainCalendar.preferredNumeral
     }
 val secondaryCalendar
     get() = if (secondaryCalendarEnabled) enabledCalendars.getOrNull(1) else null
 
-private val isCenterAlignWidgets_ = MutableStateFlow(DEFAULT_CENTER_ALIGN_WIDGETS)
-val isCenterAlignWidgets: StateFlow<Boolean> get() = isCenterAlignWidgets_
+private val isCenterAlignWidgets_ = mutableStateOf(DEFAULT_CENTER_ALIGN_WIDGETS)
+val isCenterAlignWidgets by isCenterAlignWidgets_
 
-private val weekStart_ = MutableStateFlow(Language.FA.defaultWeekStart)
-val weekStart: StateFlow<WeekDay> get() = weekStart_
+private val weekStart_ = mutableStateOf(Language.FA.defaultWeekStart)
+val weekStart by weekStart_
 
-private val weekEnds_ = MutableStateFlow(emptySet<WeekDay>())
-val weekEnds: StateFlow<Set<WeekDay>> get() = weekEnds_
+// mutableStateSetOf do exist but atomic updates and prohibition of out of class write is more important
+private val weekEnds_ = mutableStateOf<Set<WeekDay>>(emptySet())
+val weekEnds by weekEnds_
 
-private val isShowWeekOfYearEnabled_ = MutableStateFlow(false)
-val isShowWeekOfYearEnabled: StateFlow<Boolean> get() = isShowWeekOfYearEnabled_
+private val isShowWeekOfYearEnabled_ = mutableStateOf(false)
+val isShowWeekOfYearEnabled by isShowWeekOfYearEnabled_
 
-private val dreamNoise_ = MutableStateFlow(DEFAULT_DREAM_NOISE)
-val dreamNoise: StateFlow<Boolean> get() = dreamNoise_
+private val dreamNoise_ = mutableStateOf(DEFAULT_DREAM_NOISE)
+val dreamNoise by dreamNoise_
 
-private val wallpaperDark_ = MutableStateFlow(DEFAULT_WALLPAPER_DARK)
-val wallpaperDark: StateFlow<Boolean> get() = wallpaperDark_
+private val wallpaperDark_ = mutableStateOf(DEFAULT_WALLPAPER_DARK)
+val wallpaperDark by wallpaperDark_
 
-private val wallpaperAutomatic_ = MutableStateFlow(DEFAULT_WALLPAPER_AUTOMATIC)
-val wallpaperAutomatic: StateFlow<Boolean> get() = wallpaperAutomatic_
+private val wallpaperAutomatic_ = mutableStateOf(DEFAULT_WALLPAPER_AUTOMATIC)
+val wallpaperAutomatic by wallpaperAutomatic_
 
-private val preferredSwipeUpAction_ = MutableStateFlow(SwipeUpAction.entries[0])
-val preferredSwipeUpAction: StateFlow<SwipeUpAction> get() = preferredSwipeUpAction_
+private val wallpaperAlternative_ = mutableStateOf(DEFAULT_WALLPAPER_ALTERNATIVE)
+val wallpaperAlternative by wallpaperAlternative_
 
-private val preferredSwipeDownAction_ = MutableStateFlow(SwipeDownAction.entries[0])
-val preferredSwipeDownAction: StateFlow<SwipeDownAction> get() = preferredSwipeDownAction_
+private val preferredSwipeUpAction_ = mutableStateOf(SwipeUpAction.entries[0])
+val preferredSwipeUpAction by preferredSwipeUpAction_
 
-private val isShowDeviceCalendarEvents_ = MutableStateFlow(false)
-val isShowDeviceCalendarEvents: StateFlow<Boolean> get() = isShowDeviceCalendarEvents_
+private val preferredSwipeDownAction_ = mutableStateOf(SwipeDownAction.entries[0])
+val preferredSwipeDownAction by preferredSwipeDownAction_
 
-private val eventCalendarsIdsToExclude_ = MutableStateFlow(emptyLongSet())
-val eventCalendarsIdsToExclude: StateFlow<LongSet> get() = eventCalendarsIdsToExclude_
+private val isShowDeviceCalendarEvents_ = mutableStateOf(false)
+val isShowDeviceCalendarEvents by isShowDeviceCalendarEvents_
 
-private val eventCalendarsIdsAsHoliday_ = MutableStateFlow(emptyLongSet())
-val eventCalendarsIdsAsHoliday: StateFlow<LongSet> get() = eventCalendarsIdsAsHoliday_
+private val eventCalendarsIdsToExclude_ = mutableStateOf(emptyLongSet())
+val eventCalendarsIdsToExclude by eventCalendarsIdsToExclude_
 
-private val whatToShowOnWidgets_ = MutableStateFlow(emptySet<String>())
-val whatToShowOnWidgets get() = whatToShowOnWidgets_
+private val eventCalendarsIdsAsHoliday_ = mutableStateOf(emptyLongSet())
+val eventCalendarsIdsAsHoliday by eventCalendarsIdsAsHoliday_
 
-private val isAstronomicalExtraFeaturesEnabled_ = MutableStateFlow(DEFAULT_ASTRONOMICAL_FEATURES)
-val isAstronomicalExtraFeaturesEnabled: StateFlow<Boolean> get() = isAstronomicalExtraFeaturesEnabled_
+private val whatToShowOnWidgets_ = mutableStateOf(emptySet<String>())
+val whatToShowOnWidgets by whatToShowOnWidgets_
 
-private val showMoonInScorpio_ = MutableStateFlow(DEFAULT_SHOW_MOON_IN_SCORPIO)
-val showMoonInScorpio: StateFlow<Boolean> get() = showMoonInScorpio_
+private val isAstronomicalExtraFeaturesEnabled_ = mutableStateOf(DEFAULT_ASTRONOMICAL_FEATURES)
+val isAstronomicalExtraFeaturesEnabled by isAstronomicalExtraFeaturesEnabled_
 
-private val isTalkBackEnabled_ = MutableStateFlow(false)
-val isTalkBackEnabled: StateFlow<Boolean> get() = isTalkBackEnabled_
+private val showMoonInScorpio_ = mutableStateOf(DEFAULT_SHOW_MOON_IN_SCORPIO)
+val showMoonInScorpio by showMoonInScorpio_
 
-private val isHighTextContrastEnabled_ = MutableStateFlow(false)
-val isHighTextContrastEnabled: StateFlow<Boolean> get() = isHighTextContrastEnabled_
+private val isTalkBackEnabled_ = mutableStateOf(false)
+val isTalkBackEnabled by isTalkBackEnabled_
 
-var shiftWorkTitles = emptyMap<String, String>()
-    private set
-var shiftWorkStartingJdn: Jdn? = null
-    private set
-var shiftWorkRecurs = true
-    private set
-var shiftWorks = emptyList<ShiftWorkRecord>()
-    private set
-var shiftWorkPeriod = 0
-    private set
-var amString = DEFAULT_AM
-    private set
-var pmString = DEFAULT_PM
-    private set
-var spacedAndInDates = " و "
-    private set
-var spacedOr = " و "
-    private set
-var spacedColon = ": "
-    private set
-var spacedComma = "، "
-    private set
+private val isHighTextContrastEnabled_ = mutableStateOf(false)
+val isHighTextContrastEnabled by isHighTextContrastEnabled_
+
+private val shiftWorkTitles_ = mutableStateOf(emptyMap<String, String>())
+val shiftWorkTitles by shiftWorkTitles_
+private val shiftWorkSettings_ = mutableStateOf(ShiftWorkSettings.empty)
+val shiftWorkSettings by shiftWorkSettings_
+private val amString_ = mutableStateOf(DEFAULT_AM)
+val amString by amString_
+private val pmString_ = mutableStateOf(DEFAULT_PM)
+val pmString by pmString_
+private val spacedAndInDates_ = mutableStateOf(" و ")
+val spacedAndInDates by spacedAndInDates_
+private val spacedOr_ = mutableStateOf(" یا ")
+val spacedOr by spacedOr_
+private val spacedColon_ = mutableStateOf(": ")
+val spacedColon by spacedColon_
+private val spacedComma_ = mutableStateOf("، ")
+val spacedComma by spacedComma_
 
 // Otherwise WidgetService might use untranslated messages
-var prayTimesTitles: Map<PrayTime, String> = emptyMap()
-    private set
-var nothingScheduledString = ""
-    private set
-var holidayString = DEFAULT_HOLIDAY
-    private set
+private val prayTimesTitles_ = mutableStateOf(emptyMap<PrayTime, String>())
+val prayTimesTitles by prayTimesTitles_
+private val nothingScheduledString_ = mutableStateOf("")
+val nothingScheduledString by nothingScheduledString_
+private val holidayString_ = mutableStateOf(DEFAULT_HOLIDAY)
+val holidayString by holidayString_
 
-private val numericalDatePreferred_ = MutableStateFlow(DEFAULT_NUMERICAL_DATE_PREFERRED)
-val numericalDatePreferred: StateFlow<Boolean> get() = numericalDatePreferred_
+private val numericalDatePreferred_ = mutableStateOf(DEFAULT_NUMERICAL_DATE_PREFERRED)
+val numericalDatePreferred by numericalDatePreferred_
 
-private val calendarsTitlesAbbr_ = MutableStateFlow(emptyMap<Calendar, String>())
-val calendarsTitlesAbbr: StateFlow<Map<Calendar, String>> get() = calendarsTitlesAbbr_
+private val calendarsTitlesAbbr_ = mutableStateOf(emptyMap<Calendar, String>())
+val calendarsTitlesAbbr by calendarsTitlesAbbr_
 
-private val eventsRepository_ = MutableStateFlow(EventsRepository.empty())
-val eventsRepository: StateFlow<EventsRepository> get() = eventsRepository_
+private val eventsRepository_ = mutableStateOf(EventsRepository.empty())
+val eventsRepository by eventsRepository_
 
-private var secondaryCalendarEnabled = false
+private val secondaryCalendarEnabled_ = mutableStateOf(false)
+val secondaryCalendarEnabled by secondaryCalendarEnabled_
+
+private val showHistoricalCalendars_ = mutableStateOf(false)
+val showHistoricalCalendars by showHistoricalCalendars_
 
 // This should be called before any use of Utils on the activity and services
 fun initGlobal(context: Context) {
@@ -403,16 +433,19 @@ fun configureCalendarsAndLoadEvents(context: Context) {
     debugLog("Utils: configureCalendarsAndLoadEvents is called")
     val preferences = context.preferences
     IslamicDate.islamicOffset = getIslamicCalendarOffset(preferences)
-    eventsRepository_.value = EventsRepository(preferences, language.value)
+    eventsRepository_.value = if (Jdn.today().isYearSupportedOnApp) {
+        EventsRepository(preferences, language)
+    } else EventsRepository.empty()
 }
 
 private fun getIslamicCalendarOffset(preferences: SharedPreferences): Int {
     return if (preferences.isIslamicOffsetExpired) 0
-    else preferences.getString(PREF_ISLAMIC_OFFSET, DEFAULT_ISLAMIC_OFFSET.toString())
-        ?.toIntOrNull() ?: DEFAULT_ISLAMIC_OFFSET
+    else preferences.getString(PREF_HIJRI_OFFSET, DEFAULT_HIJRI_OFFSET.toString())
+        ?.toIntOrNull() ?: DEFAULT_HIJRI_OFFSET
 }
 
-fun yearMonthNameOfDate(date: AbstractDate): List<String> {
+// For better or worse it needs the year to function correctly
+fun yearAwareMonthsNames(date: AbstractDate): ImmutableList<String> {
     return when (date) {
         is PersianDate -> if (date.isOldEra) oldEraPersianMonths else persianMonths
         is CivilDate -> gregorianMonths
@@ -424,33 +457,33 @@ fun yearMonthNameOfDate(date: AbstractDate): List<String> {
 
 fun loadLanguageResources(resources: Resources) {
     debugLog("Utils: loadLanguageResources is called")
-    val language = language.value
-    persianMonths = language.getPersianMonths(
+    val language = language
+    persianMonths_.value = language.getPersianMonths(
         resources,
-        alternativeMonthsInAzeri = alternativePersianMonthsInAzeri.value,
+        alternativeMonthsInAzeri = alternativePersianMonthsInAzeri,
         afghanistanHolidaysIsEnable = eventsRepository_.value.afghanistanHolidays && !eventsRepository_.value.iranHolidays,
     )
-    oldEraPersianMonths = when {
+    oldEraPersianMonths_.value = when {
         language.isPersianOrDari -> Language.persianCalendarMonthsInDariOrPersianOldEra
         language == Language.EN_IR -> Language.persianCalendarMonthsInDariOrPersianOldEraTransliteration
         else -> persianMonths
     }
-    islamicMonths = language.getIslamicMonths(resources)
-    gregorianMonths = language.getGregorianMonths(
+    islamicMonths_.value = language.getIslamicMonths(resources)
+    gregorianMonths_.value = language.getGregorianMonths(
         resources,
-        englishGregorianPersianMonths.value || easternGregorianArabicMonths.value,
+        englishGregorianPersianMonths || easternGregorianArabicMonths,
     )
-    nepaliMonths = language.getNepaliMonths()
-    weekDaysTitles = if (englishWeekDaysInIranEnglish.value) Language.EN_US.getWeekDays(resources)
+    nepaliMonths_.value = language.getNepaliMonths()
+    weekDaysTitles_.value = if (englishWeekDaysInIranEnglish) Language.EN_US.getWeekDays(resources)
     else language.getWeekDays(resources)
-    weekDaysTitlesInitials =
-        if (englishWeekDaysInIranEnglish.value) Language.EN_US.getWeekDaysInitials(resources)
+    weekDaysTitlesInitials_.value =
+        if (englishWeekDaysInIranEnglish) Language.EN_US.getWeekDaysInitials(resources)
         else language.getWeekDaysInitials(resources)
-    shiftWorkTitles = mapOf(
+    shiftWorkTitles_.value = mapOf(
         "d" to resources.getString(R.string.shift_work_morning), // d -> day work, legacy key
         "r" to resources.getString(R.string.shift_work_off), // r -> rest, legacy key
         "e" to resources.getString(R.string.shift_work_evening),
-        "n" to resources.getString(R.string.shift_work_night)
+        "n" to resources.getString(R.string.shift_work_night),
     )
     calendarsTitlesAbbr_.value =
         Calendar.entries.associateWith { resources.getString(it.shortTitle) }
@@ -458,27 +491,27 @@ fun loadLanguageResources(resources: Resources) {
         // This is mostly pointless except we want to make sure even on broken language resources state
         // which might happen in widgets updates we don't have wrong values for these important two
         language.isPersianOrDari -> {
-            amString = DEFAULT_AM
-            pmString = DEFAULT_PM
+            amString_.value = DEFAULT_AM
+            pmString_.value = DEFAULT_PM
         }
 
         else -> {
-            amString = resources.getString(R.string.am)
-            pmString = resources.getString(R.string.pm)
+            amString_.value = resources.getString(R.string.am)
+            pmString_.value = resources.getString(R.string.pm)
         }
     }
-    holidayString = when {
+    holidayString_.value = when {
         language.isPersian -> DEFAULT_HOLIDAY
         language.isDari -> "رخصتی"
         else -> resources.getString(R.string.holiday)
     }
-    nothingScheduledString = resources.getString(R.string.nothing_scheduled)
-    prayTimesTitles = PrayTime.entries.associateWith { resources.getString(it.stringRes) }
-    spacedOr = resources.getString(R.string.spaced_or)
-    spacedAndInDates = if (language.languagePrefersHalfSpaceAndInDates) " "
+    nothingScheduledString_.value = resources.getString(R.string.nothing_scheduled)
+    prayTimesTitles_.value = PrayTime.entries.associateWith { resources.getString(it.stringRes) }
+    spacedOr_.value = resources.getString(R.string.spaced_or)
+    spacedAndInDates_.value = if (language.languagePrefersHalfSpaceAndInDates) " "
     else resources.getString(R.string.spaced_and)
-    spacedColon = resources.getString(R.string.spaced_colon)
-    spacedComma = resources.getString(R.string.spaced_comma)
+    spacedColon_.value = resources.getString(R.string.spaced_colon)
+    spacedComma_.value = resources.getString(R.string.spaced_comma)
 }
 
 fun updateStoredPreference(context: Context) {
@@ -501,6 +534,7 @@ fun updateStoredPreference(context: Context) {
         val key = preferences.getString(PREF_SYSTEM_LIGHT_THEME, null)
         Theme.entries.find { it.key == key }.takeIf { it != Theme.SYSTEM_DEFAULT }
     } ?: Theme.LIGHT
+    showHistoricalCalendars_.value = preferences.getBoolean(PREF_SHOW_HISTORICAL_CALENDARS, false)
     isGradient_.value = preferences.getBoolean(PREF_THEME_GRADIENT, DEFAULT_THEME_GRADIENT)
     isCyberpunk_.value = preferences.getBoolean(PREF_THEME_CYBERPUNK, DEFAULT_THEME_CYBERPUNK)
     isRedHolidays_.value = preferences.getBoolean(PREF_RED_HOLIDAYS, DEFAULT_RED_HOLIDAYS)
@@ -508,52 +542,54 @@ fun updateStoredPreference(context: Context) {
     customFontName_.value = preferences.getString(PREF_CUSTOM_FONT_NAME, null)
     customImageName_.value = preferences.getString(PREF_CUSTOM_IMAGE_NAME, null)
     englishGregorianPersianMonths_.value = language.isPersian && preferences.getBoolean(
-        PREF_ENGLISH_GREGORIAN_PERSIAN_MONTHS, DEFAULT_ENGLISH_GREGORIAN_PERSIAN_MONTHS
+        PREF_ENGLISH_GREGORIAN_PERSIAN_MONTHS, DEFAULT_ENGLISH_GREGORIAN_PERSIAN_MONTHS,
     )
     easternGregorianArabicMonths_.value = language.isArabic && preferences.getBoolean(
-        PREF_EASTERN_GREGORIAN_ARABIC_MONTHS, DEFAULT_EASTERN_GREGORIAN_ARABIC_MONTHS
+        PREF_EASTERN_GREGORIAN_ARABIC_MONTHS, DEFAULT_EASTERN_GREGORIAN_ARABIC_MONTHS,
     )
     alternativePersianMonthsInAzeri_.value = language == Language.AZB && preferences.getBoolean(
-        PREF_AZERI_ALTERNATIVE_PERSIAN_MONTHS, DEFAULT_AZERI_ALTERNATIVE_PERSIAN_MONTHS
+        PREF_AZERI_ALTERNATIVE_PERSIAN_MONTHS, DEFAULT_AZERI_ALTERNATIVE_PERSIAN_MONTHS,
     )
     englishWeekDaysInIranEnglish_.value = language == Language.EN_IR && preferences.getBoolean(
-        PREF_ENGLISH_WEEKDAYS_IN_IRAN_ENGLISH, DEFAULT_ENGLISH_WEEKDAYS_IN_IRAN_ENGLISH
+        PREF_ENGLISH_WEEKDAYS_IN_IRAN_ENGLISH, DEFAULT_ENGLISH_WEEKDAYS_IN_IRAN_ENGLISH,
+    )
+    iso8601DateFormat_.value = language == Language.EN_US && preferences.getBoolean(
+        PREF_ISO8601_DATE_FORMAT, DEFAULT_ISO8601_DATE_FORMAT,
     )
 
-    prefersWidgetsDynamicColors_.value =
-        userSetTheme.value.isDynamicColors && preferences.getBoolean(
-            PREF_WIDGETS_PREFER_SYSTEM_COLORS,
-            true,
-        )
+    prefersWidgetsDynamicColors_.value = userSetTheme.isDynamicColors && preferences.getBoolean(
+        PREF_WIDGETS_PREFER_SYSTEM_COLORS,
+        true,
+    )
 
     localNumeralPreference_.value =
         preferences.getBoolean(PREF_LOCAL_NUMERAL, DEFAULT_LOCAL_NUMERAL)
     numeral_.value = when {
         !language.canHaveLocalNumeral -> Numeral.ARABIC
-        !localNumeralPreference.value -> Numeral.ARABIC
+        !localNumeralPreference -> Numeral.ARABIC
         else -> language.preferredNumeral
     }
 
     clockIn24_.value = preferences.getBoolean(PREF_WIDGET_IN_24, DEFAULT_WIDGET_IN_24)
     isForcedIranTimeEnabled_.value = language.showIranTimeOption && preferences.getBoolean(
-        PREF_IRAN_TIME, DEFAULT_IRAN_TIME
+        PREF_IRAN_TIME, DEFAULT_IRAN_TIME,
     ) && TimeZone.getDefault().id != IRAN_TIMEZONE_ID
-    isDynamicIconEverEnabled = PREF_DYNAMIC_ICON_ENABLED in preferences
+    isDynamicIconEverEnabled_.value = PREF_DYNAMIC_ICON_ENABLED in preferences
     isDynamicIconEnabled_.value = preferences.getBoolean(
-        PREF_DYNAMIC_ICON_ENABLED, DEFAULT_DYNAMIC_ICON_ENABLED
+        PREF_DYNAMIC_ICON_ENABLED, DEFAULT_DYNAMIC_ICON_ENABLED,
     ) && supportsDynamicIcon(mainCalendar, language)
     isNotifyDateOnLockScreen_.value = preferences.getBoolean(
-        PREF_NOTIFY_DATE_LOCK_SCREEN, DEFAULT_NOTIFY_DATE_LOCK_SCREEN
+        PREF_NOTIFY_DATE_LOCK_SCREEN, DEFAULT_NOTIFY_DATE_LOCK_SCREEN,
     )
     isLargeDayNumberOnNotification_.value = preferences.getBoolean(
-        PREF_LARGE_DAY_NUMBER_ON_NOTIFICATION, DEFAULT_LARGE_ICON_ON_NOTIFICATION
+        PREF_LARGE_DAY_NUMBER_ON_NOTIFICATION, DEFAULT_LARGE_ICON_ON_NOTIFICATION,
     )
     isWidgetClock_.value = preferences.getBoolean(PREF_WIDGET_CLOCK, DEFAULT_WIDGET_CLOCK)
     isNotifyDate_.value = preferences.getBoolean(PREF_NOTIFY_DATE, DEFAULT_NOTIFY_DATE)
     notificationAthan_.value =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || preferences.getBoolean(
             PREF_NOTIFICATION_ATHAN,
-            isNotifyDate.value,
+            isNotifyDate,
         )
     athanVibration_.value = preferences.getBoolean(PREF_ATHAN_VIBRATION, DEFAULT_ATHAN_VIBRATION)
     ascendingAthan_.value =
@@ -564,21 +600,21 @@ fun updateStoredPreference(context: Context) {
     // We were using "Jafari" method but later found out Tehran is nearer to time.ir and others
     // so switched to "Tehran" method as default calculation algorithm
     calculationMethod_.value = CalculationMethod.valueOf(
-        preferences.getString(PREF_PRAY_TIME_METHOD, null) ?: DEFAULT_PRAY_TIME_METHOD
+        preferences.getString(PREF_PRAY_TIME_METHOD, null) ?: DEFAULT_PRAY_TIME_METHOD,
     )
-    asrMethod_.value = if (calculationMethod.value.isJafari || !preferences.getBoolean(
-            PREF_ASR_HANAFI_JURISTIC, language.isHanafiMajority
+    asrMethod_.value = if (calculationMethod.isJafari || !preferences.getBoolean(
+            PREF_ASR_HANAFI_JURISTIC, language.isHanafiMajority,
         )
     ) AsrMethod.Standard else AsrMethod.Hanafi
-    islamicCalendarOffset_.value = getIslamicCalendarOffset(preferences)
+    hijriCalendarOffset_.intValue = getIslamicCalendarOffset(preferences)
     midnightMethod_.value =
         preferences.getString(PREF_MIDNIGHT_METHOD, null)?.let(MidnightMethod::valueOf)
-            ?.takeIf { !it.isJafariOnly || calculationMethod.value.isJafari }
-            ?: calculationMethod.value.defaultMidnight
+            ?.takeIf { !it.isJafariOnly || calculationMethod.isJafari }
+            ?: calculationMethod.defaultMidnight
     highLatitudesMethod_.value = HighLatitudesMethod.valueOf(
-        if (coordinates.value?.isHighLatitude != true) DEFAULT_HIGH_LATITUDES_METHOD
+        if (coordinates?.isHighLatitude != true) DEFAULT_HIGH_LATITUDES_METHOD
         else preferences.getString(PREF_HIGH_LATITUDES_METHOD, null)
-            ?: DEFAULT_HIGH_LATITUDES_METHOD
+            ?: DEFAULT_HIGH_LATITUDES_METHOD,
     )
     athanSoundName_.value = preferences.getString(PREF_ATHAN_NAME, null)
 
@@ -586,6 +622,8 @@ fun updateStoredPreference(context: Context) {
     wallpaperDark_.value = preferences.getBoolean(PREF_WALLPAPER_DARK, DEFAULT_WALLPAPER_DARK)
     wallpaperAutomatic_.value =
         preferences.getBoolean(PREF_WALLPAPER_AUTOMATIC, DEFAULT_WALLPAPER_AUTOMATIC)
+    wallpaperAlternative_.value =
+        preferences.getBoolean(PREF_WALLPAPER_ALTERNATIVE, DEFAULT_WALLPAPER_ALTERNATIVE)
 
     preferredSwipeUpAction_.value = SwipeUpAction.entries.firstOrNull {
         it.name == preferences.getString(PREF_SWIPE_UP_ACTION, null)
@@ -607,25 +645,33 @@ fun updateStoredPreference(context: Context) {
         null,
     )?.takeIf { it.isNotEmpty() }
 
-    widgetTransparency_.value =
+    widgetTransparency_.floatValue =
         preferences.getFloat(PREF_WIDGET_TRANSPARENCY, DEFAULT_WIDGET_TRANSPARENCY)
 
     runCatching {
         val mainCalendar = Calendar.valueOf(
-            preferences.getString(PREF_MAIN_CALENDAR_KEY, null) ?: language.defaultCalendars[0].name
+            preferences.getString(PREF_MAIN_CALENDAR_KEY, null)
+                ?: language.defaultCalendars[0].name,
         )
         val otherCalendars = (preferences.getString(PREF_OTHER_CALENDARS_KEY, null)
             ?: language.defaultCalendars.drop(1).joinToString(",") { it.name }).splitFilterNotEmpty(
-            ","
+            ",",
         ).map(Calendar::valueOf)
-        enabledCalendars = (listOf(mainCalendar) + otherCalendars).distinct()
-        secondaryCalendarEnabled = preferences.getBoolean(
-            PREF_SECONDARY_CALENDAR_IN_TABLE, DEFAULT_SECONDARY_CALENDAR_IN_TABLE
+        enabledCalendars_.value = (listOf(mainCalendar) + otherCalendars).distinct()
+//            .let {
+//                val timesDismissed = preferences.getBoolean(PREF_DISMISSED_TIMES, false)
+//                val notSetExplicitly = PREF_OTHER_CALENDARS_KEY !in preferences
+//                if (language.isUserAbleToReadPersian && timesDismissed && notSetExplicitly && coordinates == null) (it - Calendar.ISLAMIC) else it
+//            }
+            .toImmutableList()
+        secondaryCalendarEnabled_.value = preferences.getBoolean(
+            PREF_SECONDARY_CALENDAR_IN_TABLE, DEFAULT_SECONDARY_CALENDAR_IN_TABLE,
         )
     }.onFailure(logException).onFailure {
         // This really shouldn't happen, just in case
-        enabledCalendars = listOf(Calendar.SHAMSI, Calendar.GREGORIAN, Calendar.ISLAMIC)
-        secondaryCalendarEnabled = false
+        enabledCalendars_.value =
+            persistentListOf(Calendar.SHAMSI, Calendar.GREGORIAN, Calendar.ISLAMIC)
+        secondaryCalendarEnabled_.value = false
     }.getOrNull().debugAssertNotNull
 
     isShowWeekOfYearEnabled_.value = preferences.getBoolean(PREF_SHOW_WEEK_OF_YEAR_NUMBER, false)
@@ -641,13 +687,13 @@ fun updateStoredPreference(context: Context) {
         preferences.getBoolean(PREF_SHOW_DEVICE_CALENDAR_EVENTS, false)
     eventCalendarsIdsToExclude_.value = if (isShowDeviceCalendarEvents_.value) longSetOf(
         *(preferences.getString(PREF_CALENDARS_IDS_TO_EXCLUDE, null).orEmpty()).splitFilterNotEmpty(
-            ","
-        ).mapNotNull { it.toLongOrNull() }.toLongArray()
+            ",",
+        ).mapNotNull { it.toLongOrNull() }.toLongArray(),
     ) else emptyLongSet()
     eventCalendarsIdsAsHoliday_.value = if (isShowDeviceCalendarEvents_.value) longSetOf(
         *(preferences.getString(PREF_CALENDARS_IDS_AS_HOLIDAY, null).orEmpty()).splitFilterNotEmpty(
-            ","
-        ).mapNotNull { it.toLongOrNull() }.toLongArray()
+            ",",
+        ).mapNotNull { it.toLongOrNull() }.toLongArray(),
     ) else emptyLongSet()
 
     whatToShowOnWidgets_.value =
@@ -655,24 +701,21 @@ fun updateStoredPreference(context: Context) {
 
     isAstronomicalExtraFeaturesEnabled_.value =
         preferences.getBoolean(PREF_ASTRONOMICAL_FEATURES, DEFAULT_ASTRONOMICAL_FEATURES)
-    showMoonInScorpio_.value = isAstronomicalExtraFeaturesEnabled_.value && preferences.getBoolean(
-        PREF_SHOW_MOON_IN_SCORPIO,
-        // It's true for the older users but the moment user enables astronomical features it disables this
-        true
-    )
+    showMoonInScorpio_.value = isAstronomicalExtraFeaturesEnabled_.value && run {
+        preferences.getBoolean(PREF_SHOW_MOON_IN_SCORPIO, DEFAULT_SHOW_MOON_IN_SCORPIO)
+    }
     numericalDatePreferred_.value =
         preferences.getBoolean(PREF_NUMERICAL_DATE_PREFERRED, DEFAULT_NUMERICAL_DATE_PREFERRED)
+    showQibla_.value = preferences.getBoolean(PREF_SHOW_QIBLA_IN_COMPASS, true)
+    showTrueNorth_.value = preferences.getBoolean(
+        PREF_TRUE_NORTH_IN_COMPASS,
+        DEFAULT_TRUE_NORTH_IN_COMPASS,
+    )
 
     // TODO: probably can be done in applyAppLanguage itself?
     if (language.language != context.getString(R.string.code)) applyAppLanguage(context)
 
-    shiftWorks =
-        (preferences.getString(PREF_SHIFT_WORK_SETTING, null).orEmpty()).splitFilterNotEmpty(",")
-            .map { it.splitFilterNotEmpty("=") }.filter { it.size == 2 }
-            .map { ShiftWorkRecord(it[0], it[1].toIntOrNull() ?: 1) }
-    shiftWorkPeriod = shiftWorks.sumOf { it.length }
-    shiftWorkStartingJdn = preferences.getJdnOrNull(PREF_SHIFT_WORK_STARTING_JDN)
-    shiftWorkRecurs = preferences.getBoolean(PREF_SHIFT_WORK_RECURS, true)
+    shiftWorkSettings_.value = ShiftWorkSettings(preferences)
 
     context.getSystemService<AccessibilityManager>()?.updateAccessibilityFlows()
 }
@@ -699,10 +742,12 @@ fun changeWeekDaysForTest(weekEnds: Set<WeekDay>, action: () -> Unit) {
 
 @VisibleForTesting
 fun initiateMonthNamesForTest() {
-    oldEraPersianMonths = Language.persianCalendarMonthsInDariOrPersianOldEra
+    oldEraPersianMonths_.value = Language.persianCalendarMonthsInDariOrPersianOldEra
 }
 
-// A very special case to trig coordinates mechanism in saveLocation
-fun overrideCoordinatesGlobalVariable(coordinates: Coordinates) {
-    coordinates_.value = coordinates
+private val isEventTabSelected_ = mutableStateOf(false)
+val isEventTabSelected by isEventTabSelected_
+
+fun updateSelectedTab(context: Context){
+    isEventTabSelected_.value = context.preferences.getInt(LAST_CHOSEN_BUTTON_KEY, 2) == 1
 }
